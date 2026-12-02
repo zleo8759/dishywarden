@@ -23,7 +23,6 @@
     <script defer src="assets/js/pages/satellites.js"></script>
     <script defer src="assets/js/pages/alignment.js"></script>
     <script defer src="assets/js/pages/diagnostics.js"></script>
-    <script defer src="assets/js/pages/report.js"></script>
     <script defer src="assets/js/pages/alert-tools.js"></script>
     <!-- alpinejs MUST stay LAST, after every dependency above.
      The vendored CDN build ends with `queueMicrotask(() => Alpine.start())`, so
@@ -1310,16 +1309,8 @@
 
           <!-- ===== DIAGNOSTICS ===== -->
           <section x-show="page==='diagnostics'" x-transition>
-            <!-- The "generate report" entry point sits at the top right: a report is a
-             page-level action and shouldn't be buried in the bottom cards. -->
-            <div class="flex-between mb-12">
+            <div class="mb-12">
               <span class="text-sm text-dim" x-text="t('diag_page_sub')"></span>
-              <div class="flex-row gap-8">
-                <!-- Opens the weekly report preview drawer. -->
-                <button class="btn btn-sm btn-primary" @click="openReport('weekly')">
-                  <i class="fa-solid fa-chart-column"></i><span x-text="t('gen_weekly')"></span>
-                </button>
-              </div>
             </div>
             <!-- Topology -->
             <div class="card mb-16">
@@ -2974,83 +2965,6 @@
       </div>
     </div>
 
-    <!-- ========== WEEKLY REPORT PREVIEW DRAWER ========== -->
-    <!-- "Generate weekly report" slides out an enriched preview drawer (summary tiles +
-     event timeline + slowdown heatmap + obstruction timeline). A preview only: it has no
-     export. -->
-    <div
-      class="modal-overlay"
-      x-show="reportOpen"
-      x-transition.opacity
-      @click.self="closeReport()"
-      @keydown.escape.window="closeReport()"
-      x-cloak
-    >
-      <div class="report-drawer" @click.stop>
-        <div class="flex-between mb-12">
-          <div class="modal-title" style="margin: 0" x-text="t('gen_weekly')"></div>
-          <button class="btn btn-sm btn-secondary" @click="closeReport()">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
-        </div>
-        <div class="text-xs text-muted mb-16" x-text="reportData.period"></div>
-
-        <!-- Summary tiles -->
-        <div class="rep-summary mb-16">
-          <div class="rep-tile">
-            <div class="rep-tile-label" x-text="t('rep_avail')"></div>
-            <div class="rep-tile-val" x-text="fmtPctRaw(reportData.availPct)"></div>
-          </div>
-          <div class="rep-tile">
-            <div class="rep-tile-label" x-text="t('rep_avg_lat')"></div>
-            <div class="rep-tile-val" x-text="fmtMs(reportData.avgLatency)"></div>
-          </div>
-          <div class="rep-tile">
-            <div class="rep-tile-label" x-text="t('rep_outages')"></div>
-            <div class="rep-tile-val" x-text="reportData.outages ?? '--'"></div>
-          </div>
-          <div class="rep-tile">
-            <div class="rep-tile-label" x-text="t('rep_events_n')"></div>
-            <div class="rep-tile-val" x-text="reportData.events.length"></div>
-          </div>
-        </div>
-
-        <!-- Slowdown heatmap -->
-        <div class="card mb-16">
-          <div class="card-header"><span class="card-title" x-text="t('rep_heatmap')"></span></div>
-          <div id="chart-week-heatmap" style="width: 100%; height: 230px"></div>
-        </div>
-
-        <!-- Obstruction timeline -->
-        <div class="card mb-16">
-          <div class="card-header">
-            <span class="card-title" x-text="t('rep_obs_timeline')"></span>
-          </div>
-          <div id="obs-timeline"></div>
-        </div>
-
-        <!-- Event timeline -->
-        <div class="card mb-16">
-          <div class="card-header"><span class="card-title" x-text="t('rep_events')"></span></div>
-          <div
-            x-show="reportData.events.length===0"
-            class="empty-sub"
-            style="padding: 12px 0"
-            x-text="t('rep_no_events')"
-          ></div>
-          <div class="rep-events" x-show="reportData.events.length>0">
-            <template x-for="(e,i) in reportData.events" :key="i">
-              <div class="rep-event">
-                <span class="rep-event-dot" :class="'sev-'+e.severity"></span>
-                <span class="rep-event-time mono" x-text="fmtTime(e.ts)"></span>
-                <span class="rep-event-type" x-text="e.typeKey ? t(e.typeKey) : e.type"></span>
-              </div>
-            </template>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <!-- ========== SERVICE STOPPED ========== -->
     <div class="modal-overlay" x-show="svcState==='stopped'" x-cloak role="alertdialog">
       <div class="modal-box svc-stopped">
@@ -3206,15 +3120,10 @@
           },
           traceroute: [],
           traceBusy: false,
-          /* Weekly report preview drawer: reportOpen toggles it; reportData is the drawer's
-       enriched data (summary tiles + event timeline). The heatmap/obstruction timeline are
-       drawn straight into DOM containers by report.js. */
-          reportOpen: false,
-          reportType: null,
-          reportData: { period: '', availPct: null, avgLatency: null, outages: null, events: [] },
           /* settings — only fields with a real backend endpoint behind them
        (/api/config/observer, /api/config/retention, /api/config/heartbeat,
         /api/notifications) */
+
           /* Encrypted heartbeat reporting: interval, plus what the heartbeat server
        should notify about (offline / fault). Where to comes from the push channels. */
           cfg: {
@@ -3426,9 +3335,6 @@
               delete this._charts[k];
             }
             this._onPageEnter(this.page);
-            // The report drawer is a modal, not a page — _onPageEnter won't rebuild
-            // its charts, so repaint them here if it's open (theme/lang switch).
-            if (this.reportOpen) this._afterPaint(() => this._renderReportCharts());
           },
 
           // page id -> canvas/ECharts initialiser defined by assets/js/pages/*.js
@@ -5468,92 +5374,6 @@
               this.positionReady = false;
               this.posSource = null;
             } else this.lockPosition();
-          },
-
-          /* ---- report ---- */
-          /**
-           * Open the weekly report preview drawer. Fetches summary + series from the
-           * existing aggregation endpoints (no new backend), fills the summary tiles
-           * and event timeline, then hands the raw rows to report.js to paint the
-           * slowdown heatmap + obstruction timeline once the drawer is laid out.
-           * Every fetch is .catch()-guarded so a cold DB yields empty states, not a
-           * broken drawer (same tolerance as _loadDiagnostics).
-           */
-          async openReport(type) {
-            this.reportType = type;
-            this.reportOpen = true;
-            const to = Date.now();
-            const from = to - 7 * 86400_000;
-            this._reportWindow = { from, to }; // cached for a theme/lang rebuild
-            this.reportData = {
-              period: this.fmtTime(from) + ' — ' + this.fmtTime(to),
-              availPct: null,
-              avgLatency: null,
-              outages: null,
-              events: [],
-            };
-            const [hist, obs, avail, alerts] = await Promise.all([
-              API.get('/api/history?from=' + from + '&to=' + to + '&buckets=84').catch(() => null),
-              API.raw(
-                'GET',
-                '/api/export?type=obstruction&format=json&from=' + from + '&to=' + to,
-              ).catch(() => null),
-              API.get('/api/alerts/availability?from=' + from + '&to=' + to + '&buckets=7').catch(
-                () => null,
-              ),
-              API.get('/api/alerts/range?from=' + from + '&to=' + to + '&limit=200').catch(
-                () => null,
-              ),
-            ]);
-            this._reportRows = {
-              hist: Array.isArray(hist) ? hist : [],
-              obs: obs && Array.isArray(obs.data) ? obs.data : [],
-            };
-
-            // Summary tiles: mean availability, mean latency, outage count.
-            if (Array.isArray(avail) && avail.length) {
-              const a = avail.map((r) => r.availabilityPct).filter((v) => v != null && isFinite(v));
-              this.reportData.availPct = a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
-              this.reportData.outages = avail.reduce(
-                (s, r) => s + (r.unavailableMs > 0 ? 1 : 0),
-                0,
-              );
-            }
-            const lats = this._reportRows.hist
-              .map((r) => r.pop_ping_latency_ms)
-              .filter((v) => v != null && isFinite(v));
-            this.reportData.avgLatency = lats.length
-              ? lats.reduce((s, v) => s + v, 0) / lats.length
-              : null;
-
-            // Event timeline: firing alerts in the window (most recent first, top 12).
-            if (Array.isArray(alerts)) {
-              this.reportData.events = alerts
-                .map((r) => ({ ts: r.ts, severity: r.severity, type: r.type, typeKey: r.typeKey }))
-                .sort((x, y) => y.ts - x.ts)
-                .slice(0, 12);
-            }
-
-            this._afterPaint(() => this._renderReportCharts());
-          },
-          /** (Re)paint the drawer's charts from cached rows — used on first open and
-           *  on a theme/language switch while the drawer is open. */
-          _renderReportCharts() {
-            if (!this.reportOpen || !this._reportRows) return;
-            if (typeof renderWeekHeatmap === 'function') renderWeekHeatmap(this._reportRows.hist);
-            if (typeof renderObsTimeline === 'function' && this._reportWindow)
-              renderObsTimeline(
-                this._reportRows.obs,
-                this._reportWindow.from,
-                this._reportWindow.to,
-              );
-          },
-          closeReport() {
-            this.reportOpen = false;
-            if (this._charts.weekHeatmap && !this._charts.weekHeatmap.isDisposed()) {
-              this._charts.weekHeatmap.dispose();
-              delete this._charts.weekHeatmap;
-            }
           },
 
           /* ---- format helpers ---- */

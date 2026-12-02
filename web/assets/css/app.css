@@ -1813,139 +1813,10 @@ input[type='range'] {
   font-size: 0.78rem;
   color: var(--sl-text-dim);
 }
-/* Alpine: hide x-cloak elements until the framework boots, so the export
-   modal doesn't flash open on first paint. */
+/* Alpine: hide x-cloak elements until the framework boots, so modals
+   don't flash open on first paint. */
 [x-cloak] {
   display: none !important;
-}
-/* Export-format picker rows: full-width buttons inside the modal. */
-.export-fmt-btn {
-  width: 100%;
-  justify-content: flex-start;
-  padding: 10px 14px;
-}
-.export-fmt-btn:hover {
-  background: var(--sl-border);
-  color: var(--sl-text);
-}
-.export-fmt-btn .export-fmt-note {
-  margin-left: auto;
-  padding-left: 12px;
-}
-
-/* ---- Weekly report drawer ---- */
-/* Right-side slide-in sheet. The shared .modal-overlay centres its child, so we
-   push this to the right edge and let it own the full height. */
-.report-drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  height: 100vh;
-  width: min(560px, 94vw);
-  background: var(--sl-card);
-  border-left: 1px solid var(--sl-border);
-  box-shadow: var(--shadow-lg);
-  padding: 20px;
-  overflow-y: auto;
-  margin-left: auto;
-  animation: repSlideIn 0.22s ease-out;
-}
-@keyframes repSlideIn {
-  from {
-    transform: translateX(24px);
-    opacity: 0.4;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
-.rep-summary {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-}
-.rep-tile {
-  background: var(--sl-bg);
-  border: 1px solid var(--sl-border);
-  border-radius: var(--radius-sm);
-  padding: 10px 12px;
-}
-.rep-tile-label {
-  font-size: 0.68rem;
-  color: var(--sl-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-.rep-tile-val {
-  font-size: 1.05rem;
-  font-weight: 700;
-  margin-top: 2px;
-  color: var(--sl-text);
-}
-/* Obstruction timeline: absolute-positioned coloured segments over a track. */
-.obs-tl-track {
-  position: relative;
-  height: 26px;
-  background: var(--sl-bg);
-  border: 1px solid var(--sl-border);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-.obs-tl-seg {
-  position: absolute;
-  top: 3px;
-  height: 20px;
-  border-radius: 3px;
-  cursor: default;
-  opacity: 0.9;
-}
-.obs-tl-axis {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 4px;
-  font-size: 0.66rem;
-  color: var(--sl-text-muted);
-}
-/* Event timeline rows. */
-.rep-events {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.rep-event {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.82rem;
-}
-.rep-event-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex: none;
-  background: var(--sl-text-muted);
-}
-.rep-event-dot.sev-critical {
-  background: #ef4444;
-}
-.rep-event-dot.sev-warning {
-  background: #f59e0b;
-}
-.rep-event-dot.sev-info {
-  background: #38bdf8;
-}
-.rep-event-time {
-  color: var(--sl-text-muted);
-  flex: none;
-}
-.rep-event-type {
-  color: var(--sl-text-dim);
-}
-@media (max-width: 520px) {
-  .rep-summary {
-    grid-template-columns: repeat(2, 1fr);
-  }
 }
 
 /* ---- Tooltip ---- */
@@ -2730,8 +2601,15 @@ input[type='range'] {
   align-items: start;
   margin-top: 16px;
 }
-.alerts-main {
+/* min-width: 0 lets a grid column shrink below its content, so a wide table
+   cannot push the page wider than the screen; the side panel's table scrolls
+   inside its 300px column instead. */
+.alerts-main,
+.alerts-side {
   min-width: 0;
+}
+.alerts-side {
+  overflow-x: auto;
 }
 @media (max-width: 1100px) {
   .alerts-layout {

@@ -51,7 +51,10 @@ export async function registerStatic(app: FastifyInstance, root: string): Promis
       stat = await tryStat(file);
     }
     // Unknown extension-less path -> SPA shell (client-side nav / deep links).
-    if (!stat && !path.extname(rel)) {
+    // Not under /api/: an unknown or removed API route must be a 404, not a
+    // 200 page that a script would take for a successful response.
+    const isApi = rel === 'api' || rel.startsWith('api' + path.sep) || rel.startsWith('api/');
+    if (!stat && !path.extname(rel) && !isApi) {
       file = path.join(root, 'index.html');
       stat = await tryStat(file);
     }

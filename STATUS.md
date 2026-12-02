@@ -4,6 +4,16 @@
 
 ## Recently completed
 
+### Weekly report and data export removed
+
+- **Weekly report**: removed the "Generate Weekly" button on the Diagnostics page and its preview drawer (summary tiles, slowdown heat-map, obstruction timeline, event timeline): `web/assets/js/pages/report.js`, the drawer markup, state and methods in `web/index.html`, and the `.report-drawer` / `.rep-*` / `.obs-tl-*` styles.
+- **Data export**: removed `GET /api/export` (CSV / JSON of metrics, alerts or obstruction stats). It had no UI entry; the weekly report was its only caller. The same data stays available through `/api/history`, `/api/alerts/range` and `/api/obstruction/history`.
+- **Text**: removed 20 keys in all 7 languages that only these used: `gen_weekly`, `rep_*`, `dow_*`, and the leftover `exp_fmt_*` from an export dialog removed earlier. Also the leftover `.export-fmt-btn` styles.
+- **Unknown API paths now return 404**: the static server used to answer any unknown extension-less path, `/api/...` included, with the page itself (200), so a script calling the removed `/api/export` would have seen a success. Paths under `/api/` now get a 404 (`server/src/static.ts`, with a test).
+- User manual (`README.md` and `docs/DishyWarden-User-Manual.md`): weekly report mentions removed.
+- Also: `.alerts-side` (alerts page side panel) now has a CSS rule (`min-width: 0`, table scrolls inside the 300px column); `scripts/audit-markup.js` reports no problems.
+- Verified: `npm run check` (260 tests); inline app script parses; markup and frontend audits pass; in a container the page no longer references the report, `report.js` is 404 and `/api/history` still works.
+
 ### Dependency vulnerability fixes (2026-12-02, `npm audit` 0 findings)
 
 Before the fix, `npm audit` reported 6 findings (1 critical, 5 high). Only `ws` ends up in the release package:

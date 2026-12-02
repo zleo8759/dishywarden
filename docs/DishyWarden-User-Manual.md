@@ -36,7 +36,7 @@ DishyWarden gives you a complete view of your Starlink connection:
 
 - **Live monitoring** — network quality, throughput, latency, packet loss, signal quality, obstruction and device health, updated in real time.
 - **History** — every sample is stored in a local SQLite database, so you can look back over hours, days or weeks.
-- **Analysis** — obstruction sky-maps, alignment guidance, visible satellites, a layered root-cause diagnosis and weekly reports.
+- **Analysis** — obstruction sky-maps, alignment guidance, visible satellites and a layered root-cause diagnosis.
 - **Alerts** — more than 20 built-in rules (offline, high latency, packet loss, overheating, frequent reconnects, router offline, service restricted and more), plus network probes you define yourself.
 - **Notifications** — email and webhook push (Telegram bots, Feishu, Bark, Home Assistant and others), with routing rules, do-not-disturb hours and an offline queue that delivers notices once the internet is back.
 - **Multi-site** — monitor several dishes from one console.
@@ -210,7 +210,7 @@ If your computer is connected to the Starlink network (directly or through the S
 | **Obstruction & Alignment** | Sky-map of obstructions, trends, and dish pointing guidance |
 | **Satellites** | Polar radar of Starlink satellites in view and a data table |
 | **Alerts** | Active and resolved alerts, statistics, snooze and false-positive marking |
-| **Diagnostics** | Network topology, fault root-cause tree, route trace, weekly report |
+| **Diagnostics** | Network topology, fault root-cause tree, route trace |
 | **Settings** | Devices, location, data retention, notifications, alert rules, probes, updates |
 
 On narrow screens the menu folds into a button at the top left.
@@ -350,7 +350,6 @@ Choose **Mark as false positive** on an occurrence that was not a real problem. 
   5. Starlink network (PoP latency)
 - **Historic Fault Correlation** — 7-day availability, total outages and recommendations.
 - **Route Trace** — the network path to a target, with hops, average latency and host names. Route tracing must first be enabled by adding a **Traceroute** probe under *Settings › Alerting › Network probes*.
-- **Generate Weekly** — creates a weekly report with availability, average latency, outages, event count, a slowdown heat-map by day and hour, an obstruction timeline and an event timeline.
 
 ---
 

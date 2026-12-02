@@ -73,6 +73,17 @@ test('a missing asset is a real 404', async () => {
   assert.equal(res.statusCode, 404);
 });
 
+test('an unknown API path is a 404, not the SPA shell', async () => {
+  for (const url of ['/api/export?type=metrics', '/api/no/such/route', '/api']) {
+    const res = await app.inject({ url });
+    assert.equal(res.statusCode, 404, url);
+    assert.notEqual(res.body, '<h1>shell</h1>', url);
+  }
+  // Paths that merely start with "api" are still client-side routes.
+  const page = await app.inject({ url: '/apiary' });
+  assert.equal(page.body, '<h1>shell</h1>');
+});
+
 test('API routes keep precedence over the wildcard', async () => {
   const res = await app.inject({ url: '/api/ping' });
   assert.deepEqual(res.json(), { pong: true });
