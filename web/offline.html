@@ -1,0 +1,135 @@
+<!doctype html>
+<!-- Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com> -->
+<!-- SPDX-License-Identifier: LGPL-3.0-or-later -->
+<!-- Shown instead of a browser error when the backend is not running: served by
+     the server itself while it shuts down, and by the service worker (sw.js)
+     once nothing answers any more. Self-contained on purpose: no other file can
+     be fetched in either case. Reloads by itself when the service is back. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DishyWarden</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #0b1120;
+        color: #e2e8f0;
+        font-family: 'Segoe UI', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      }
+      .box {
+        max-width: 460px;
+        margin: 24px;
+        padding: 32px 28px;
+        text-align: center;
+        background: #111b2e;
+        border: 1px solid #1e3348;
+        border-radius: 14px;
+      }
+      .icon {
+        width: 44px;
+        height: 44px;
+        margin: 0 auto 16px;
+        border: 3px solid #64748b;
+        border-top-color: transparent;
+        border-radius: 50%;
+        position: relative;
+      }
+      .icon::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: -9px;
+        width: 3px;
+        height: 22px;
+        margin-left: -1.5px;
+        background: #64748b;
+        border-radius: 2px;
+      }
+      h1 {
+        margin: 0 0 12px;
+        font-size: 1.25rem;
+      }
+      p {
+        margin: 0 0 10px;
+        font-size: 0.9rem;
+        line-height: 1.6;
+        color: #94a3b8;
+      }
+      code {
+        padding: 1px 6px;
+        border-radius: 4px;
+        background: #162032;
+        color: #e2e8f0;
+        font-family: Consolas, Menlo, monospace;
+        white-space: nowrap;
+      }
+      button {
+        margin-top: 12px;
+        padding: 8px 18px;
+        font-size: 0.9rem;
+        color: #e2e8f0;
+        background: #162032;
+        border: 1px solid #2a4058;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .wait {
+        margin-top: 14px;
+        font-size: 0.78rem;
+        color: #64748b;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="box">
+      <div class="icon"></div>
+      <h1 id="t">The service is not running</h1>
+      <p id="a">
+        The DishyWarden backend service has been stopped, so this page has nothing to show.
+      </p>
+      <p id="b">
+        To start it again on the computer it runs on, double-click the launcher or run
+        <code>sl-monitor start</code> in a terminal.
+      </p>
+      <button id="r" type="button">Retry</button>
+      <div class="wait" id="w">This page reloads by itself once the service is back.</div>
+    </div>
+    <script>
+      (function () {
+        // The language picked in the app's menu, else the browser's.
+        var lang = '';
+        try {
+          lang = localStorage.getItem('sl-lang') || '';
+          if (lang === 'en' && !localStorage.getItem('sl-lang-set')) lang = '';
+        } catch (e) {}
+        if (/^zh/i.test(lang || navigator.language || '')) {
+          document.documentElement.lang = 'zh';
+          document.getElementById('t').textContent = '服务未运行';
+          document.getElementById('a').textContent =
+            'DishyWarden 后端服务已停止，所以这个页面暂时没有内容可以显示。';
+          document.getElementById('b').innerHTML =
+            '需要时在运行它的那台电脑上重新启动：双击启动器，或在终端运行 <code>sl-monitor start</code>。';
+          document.getElementById('r').textContent = '重试';
+          document.getElementById('w').textContent = '服务恢复后，本页面会自动刷新。';
+        }
+        function check() {
+          fetch('/health', { cache: 'no-store' })
+            .then(function (res) {
+              if (res.ok) location.reload();
+            })
+            .catch(function () {});
+        }
+        document.getElementById('r').addEventListener('click', check);
+        setInterval(check, 3000);
+      })();
+    </script>
+  </body>
+</html>

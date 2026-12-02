@@ -1,0 +1,90 @@
+{
+  "name": "sl-monitor",
+  "version": "0.8.9",
+  "description": "Starlink monitoring and analysis (Node.js + SQLite + Web)",
+  "license": "LGPL-3.0-or-later",
+  "author": "Leo Zhang <zleo8759@gmail.com>",
+  "workspaces": [
+    "server"
+  ],
+  "bin": {
+    "sl-monitor": "scripts/start.mjs"
+  },
+  "files": [
+    "COPYING",
+    "COPYING.LESSER",
+    "THIRD-PARTY-NOTICES.md",
+    "scripts/start.mjs",
+    "scripts/service.mjs",
+    "scripts/autostart.mjs",
+    "scripts/update.mjs",
+    "scripts/platform.mjs",
+    "scripts/platform/",
+    "scripts/setup.mjs",
+    "scripts/migrate.mjs",
+    "server/dist/",
+    "server/migrations/",
+    "server/protos/",
+    "server/keys/",
+    "server/data/starlink_tle_snapshot.txt",
+    "server/.env.example",
+    "web/"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.14.7",
+    "@grpc/reflection": "^1.0.4",
+    "better-sqlite3": "^13.0.0",
+    "dotenv": "^17.4.2",
+    "fastify": "^5.12.8",
+    "nodemailer": "^10.6.1",
+    "protobufjs": "^7.6.6",
+    "satellite.js": "^7.0.0",
+    "ssh2": "^1.17.0",
+    "ws": "^8.23.1"
+  },
+  "scripts": {
+    "license:headers": "node scripts/license-headers.mjs",
+    "gen:alert-texts": "node scripts/gen-alert-texts.mjs",
+    "lint": "eslint server/src scripts web/assets/js eslint.config.mjs --max-warnings=0",
+    "lint:fix": "npm run lint -- --fix",
+    "format": "prettier --write server/src scripts web package.json server/package.json server/tsconfig*.json eslint.config.mjs .prettierrc.json README.md",
+    "format:check": "prettier --check server/src scripts web package.json server/package.json server/tsconfig*.json eslint.config.mjs .prettierrc.json README.md",
+    "typecheck": "npm -w server run typecheck",
+    "test": "npm -w server run test",
+    "check": "node scripts/license-headers.mjs --check && npm run lint && npm run format:check && npm run typecheck && npm run build && npm test",
+    "prepack": "npm run build",
+    "test:package": "node scripts/test-npm-package.mjs",
+    "test:service": "node scripts/test-service.mjs",
+    "test:autostart": "node scripts/test-autostart.mjs",
+    "test:archive": "node scripts/test-archive.mjs",
+    "test:platform": "node scripts/test-platform.mjs",
+    "dev": "npm -w server run dev",
+    "dev:server": "npm -w server run dev",
+    "build": "npm -w server run build",
+    "db:migrate": "npm -w server run db:migrate",
+    "setup": "node scripts/setup.mjs",
+    "start": "node scripts/start.mjs",
+    "pack": "node scripts/pack.mjs",
+    "pack:src": "node scripts/pack-source.mjs",
+    "pack:exe": "node scripts/pack-exe.mjs",
+    "pack:mac": "node scripts/pack-mac.mjs",
+    "pack:linux": "node scripts/pack-linux.mjs",
+    "release:github": "node scripts/release-github.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "concurrently": "^9.2.4",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^17.13.0",
+    "javascript-obfuscator": "^5.7.0",
+    "prettier": "^3.9.9",
+    "typescript-eslint": "^8.71.1"
+  },
+  "overrides": {
+    "zod": "^4.6.7"
+  }
+}

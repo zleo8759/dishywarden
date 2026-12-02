@@ -1,0 +1,81 @@
+// Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com>
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  angularSeparation,
+  EARTH_RADIUS_KM,
+  enuBasisEcef,
+  enuUnit,
+  lookFromObserver,
+  observerEcef,
+} from './geo.js';
+
+const near = (actual: number, expected: number, eps = 1e-9) =>
+  assert.ok(Math.abs(actual - expected) < eps, `${actual} is not within ${eps} of ${expected}`);
+const deg = (d: number) => (d * Math.PI) / 180;
+
+test('observerEcef places the equator/prime meridian on +X and the pole on +Z', () => {
+  const origin = observerEcef(0, 0, 0);
+  near(origin.x, EARTH_RADIUS_KM);
+  near(origin.y, 0);
+  near(origin.z, 0);
+
+  const east = observerEcef(0, 90, 0);
+  near(east.x, 0, 1e-6);
+  near(east.y, EARTH_RADIUS_KM);
+
+  const pole = observerEcef(90, 0, 10);
+  near(pole.z, EARTH_RADIUS_KM + 10);
+  near(pole.x, 0, 1e-6);
+});
+
+test('enuBasisEcef returns an orthonormal basis', () => {
+  const { e, n, u } = enuBasisEcef(35.6, 139.7);
+  const dot = (a: typeof e, b: typeof e) => a.x * b.x + a.y * b.y + a.z * b.z;
+  near(dot(e, e), 1);
+  near(dot(n, n), 1);
+  near(dot(u, u), 1);
+  near(dot(e, n), 0);
+  near(dot(e, u), 0);
+  near(dot(n, u), 0);
+});
+
+test('a satellite straight overhead is at 90 degrees elevation', () => {
+  const lat = 35.6;
+  const lon = 139.7;
+  const look = lookFromObserver(
+    observerEcef(lat, lon, 550),
+    observerEcef(lat, lon, 0),
+    enuBasisEcef(lat, lon),
+  );
+  near(look.el, Math.PI / 2, 1e-6);
+  near(look.range, 550, 1e-6);
+});
+
+test('azimuth is measured clockwise from north', () => {
+  const obs = observerEcef(0, 0, 0);
+  const basis = enuBasisEcef(0, 0);
+  const at = (lat: number, lon: number) =>
+    lookFromObserver(observerEcef(lat, lon, 550), obs, basis);
+  near(at(5, 0).az, 0, 1e-9); // north
+  near(at(0, 5).az, deg(90), 1e-9); // east
+  near(Math.abs(at(-5, 0).az), deg(180), 1e-9); // south
+  near(at(0, -5).az, deg(-90), 1e-9); // west
+  assert.ok(at(5, 0).el > 0);
+});
+
+test('enuUnit and angularSeparation agree on simple directions', () => {
+  const north = enuUnit(0, 0);
+  near(north.x, 0);
+  near(north.y, 1);
+  const up = enuUnit(deg(123), deg(90));
+  near(up.z, 1);
+
+  near(angularSeparation(0, 0, deg(90), 0), deg(90));
+  near(angularSeparation(deg(10), deg(20), deg(10), deg(20)), 0, 1e-7);
+  near(angularSeparation(0, 0, 0, deg(90)), deg(90));
+  // No wraparound artefact across the 0/360 seam.
+  near(angularSeparation(deg(359), 0, deg(1), 0), deg(2), 1e-9);
+});

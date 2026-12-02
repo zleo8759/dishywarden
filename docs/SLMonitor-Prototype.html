@@ -1,0 +1,2186 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SL Monitor · 星链监控</title>
+
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- FontAwesome -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+<!-- ECharts -->
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<!-- Alpine.js (defer) -->
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          ink: { 950:'#0a0c10', 900:'#0f172a', 850:'#0f1623', 800:'#111a28', 750:'#1a2433', 700:'#233044', 600:'#334155' },
+          accent: { DEFAULT:'#4ade80' },
+          danger: { DEFAULT:'#ef4444' },
+          warn:   { DEFAULT:'#f59e0b' },
+          sky:    { DEFAULT:'#38bdf8' },
+        },
+        fontFamily: { sans:['Inter','system-ui','sans-serif'], mono:['JetBrains Mono','ui-monospace','monospace'] },
+      },
+    },
+  };
+</script>
+
+<style>
+  :root { color-scheme: dark; }
+  html,body{ height:100%; max-width:100%; overflow-x:hidden; }
+  *,*::before,*::after{ box-sizing:border-box; }
+  body{ background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(74,222,128,.06), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(56,189,248,.05), transparent 60%), #0a0c10; }
+
+  /* ---------- LIGHT THEME (day mode) ---------- */
+  html.light{ color-scheme: light; }
+  html.light body{
+      color:#0f172a;
+      background:
+        radial-gradient(1200px 600px at 80% -10%, rgba(16,185,129,.10), transparent 60%),
+        radial-gradient(900px 500px at -10% 110%, rgba(2,132,199,.08), transparent 60%), #eef2f7; }
+  html.light .text-slate-200{ color:#1e293b !important; }
+  html.light .text-slate-300{ color:#334155 !important; }
+  html.light .text-slate-400{ color:#475569 !important; }
+  html.light .text-slate-500{ color:#64748b !important; }
+  html.light .text-slate-100{ color:#0f172a !important; }
+  html.light .card{
+      background:linear-gradient(180deg, #ffffff, #f8fafc);
+      border:1px solid rgba(15,23,42,.10);
+      box-shadow:0 1px 3px rgba(15,23,42,.06);
+      backdrop-filter:none; }
+  html.light .card:hover{ border-color:rgba(16,185,129,.45); }
+  html.light header{ background:rgba(255,255,255,.85) !important; border-color:rgba(15,23,42,.08) !important; }
+  html.light aside{ background:rgba(255,255,255,.7) !important; }
+  html.light .bg-slate-800\/40{ background:rgba(226,232,240,.6) !important; }
+  html.light .bg-slate-800\/70{ background:rgba(226,232,240,.9) !important; }
+  html.light .bg-slate-900\/30{ background:rgba(241,245,249,.7) !important; }
+  html.light .border-slate-700,html.light .border-slate-700\/50,html.light .border-slate-600{ border-color:rgba(15,23,42,.12) !important; }
+  html.light .seg{ background:rgba(226,232,240,.7); border-color:rgba(15,23,42,.12); }
+  html.light .nav-item.active{ background:linear-gradient(90deg,rgba(16,185,129,.14),rgba(16,185,129,0)); color:#0f172a; }
+  html.light ::-webkit-scrollbar-thumb{ background:#cbd5e1; }
+  ::-webkit-scrollbar{ width:9px; height:9px; }
+  ::-webkit-scrollbar-track{ background:transparent; }
+  ::-webkit-scrollbar-thumb{ background:#233044; border-radius:8px; }
+  ::-webkit-scrollbar-thumb:hover{ background:#334155; }
+  @keyframes blink{ 0%,100%{opacity:1} 50%{opacity:.25} }
+  .blink{ animation:blink 1s steps(2,start) infinite; }
+  @keyframes slidedown{ from{transform:translateY(-110%);opacity:0} to{transform:translateY(0);opacity:1} }
+  .banner-in{ animation:slidedown .45s cubic-bezier(.2,.8,.2,1); }
+  .card{ background:linear-gradient(180deg,rgba(26,36,51,.55),rgba(17,26,40,.55)); border:1px solid rgba(71,85,105,.22); backdrop-filter:blur(6px); }
+  .card:hover{ border-color:rgba(74,222,128,.28); }
+  .nav-item.active{ background:linear-gradient(90deg,rgba(74,222,128,.16),rgba(74,222,128,0)); border-left-color:#4ade80; color:#e5e7eb; }
+  .nav-item.active .nav-icon{ color:#4ade80; }
+  .glow-green{ box-shadow:0 0 18px rgba(74,222,128,.35); }
+  .glow-red{ box-shadow:0 0 22px rgba(239,68,68,.45); }
+  [x-cloak]{ display:none !important; }
+  .fade-page{ animation:fade .35s ease; }
+  @keyframes fade{ from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:translateY(0)} }
+  .topo-node.ok{ color:#4ade80; border-color:#4ade80; }
+  .topo-node.bad{ color:#ef4444; border-color:#ef4444; background:rgba(239,68,68,.08); }
+  .toggle{ width:42px; height:24px; border-radius:999px; background:#334155; position:relative; transition:.2s; cursor:pointer; }
+  .toggle.on{ background:#4ade80; }
+  .toggle::after{ content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:999px; background:#fff; transition:.2s; }
+  .toggle.on::after{ left:21px; }
+  .seg{ display:inline-flex; background:rgba(30,41,59,.6); border:1px solid rgba(51,65,85,.5); border-radius:8px; padding:2px; }
+  .seg button{ padding:3px 9px; border-radius:6px; font-size:11px; color:#94a3b8; transition:.15s; }
+  .seg button.on{ background:rgba(74,222,128,.2); color:#4ade80; }
+  .seg button:hover:not(.on){ color:#cbd5e1; }
+</style>
+</head>
+
+<body class="text-slate-200 font-sans antialiased" x-data="slMonitor()" x-init="init()" x-cloak>
+
+  <!-- ===================== HEADER ===================== -->
+  <header class="sticky top-0 z-40 h-14 flex items-center gap-3 px-4 border-b border-slate-700/50 bg-ink-950/80 backdrop-blur-md w-full max-w-full">
+    <div class="flex items-center gap-2.5 mr-2 shrink-0">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-accent to-sky grid place-items-center glow-green">
+        <i class="fa-solid fa-satellite-dish text-ink-950 text-sm"></i>
+      </div>
+      <div class="leading-tight">
+        <div class="font-bold text-slate-100 tracking-wide">SL Monitor</div>
+        <div class="text-[10px] text-slate-500 font-mono">v1.0.0 · local</div>
+      </div>
+    </div>
+
+    <div class="flex-1 min-w-0 flex justify-center overflow-hidden">
+      <div class="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full border text-sm font-medium whitespace-nowrap"
+           :class="disconnected ? 'border-danger/50 bg-danger/10 text-danger' : 'border-accent/40 bg-accent/10 text-accent'">
+        <span class="w-2 h-2 rounded-full blink" :class="disconnected ? 'bg-danger' : 'bg-accent'"></span>
+        <span x-text="disconnected ? t('offline') : t('online')"></span>
+        <span class="hidden md:inline text-slate-500 font-mono text-xs">| PoP <span x-text="disconnected?'—':'45ms'"></span> · <span x-text="t('loss')"></span> <span x-text="disconnected?'100%':'0.4%'"></span></span>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <!-- Language switcher -->
+      <div class="relative" @click.outside="langOpen=false">
+        <button @click="langOpen=!langOpen" class="flex items-center gap-1.5 h-9 px-2.5 rounded-lg border border-slate-700 hover:border-sky/50 hover:bg-slate-800/60 transition text-sm text-slate-200" :title="t('lang')">
+          <i class="fa-solid fa-globe text-sky"></i>
+          <span class="font-medium" x-text="langLabels[lang] || lang.toUpperCase()"></span>
+          <i class="fa-solid fa-chevron-down text-[9px] text-slate-500"></i>
+        </button>
+        <div x-show="langOpen" x-transition.origin.top.left class="absolute right-0 mt-1 w-36 max-h-72 overflow-y-auto rounded-lg border border-slate-700 bg-ink-850 shadow-xl py-1 z-50" style="display:none">
+          <template x-for="l in langList" :key="l.code">
+            <button @click="setLang(l.code)" class="w-full text-left px-3 py-1.5 text-sm hover:bg-slate-800 flex items-center gap-2" :class="lang===l.code?'text-accent':'text-slate-300'">
+              <i class="fa-solid fa-check w-3" x-show="lang===l.code" style="display:none"></i>
+              <span class="w-3" x-show="lang!==l.code"></span>
+              <span x-text="l.label"></span>
+            </button>
+          </template>
+        </div>
+      </div>
+
+      <!-- Time range selector -->
+      <div class="seg hidden sm:inline-flex" :title="t('range')">
+        <button :class="{ on: globalRange==='15m' }" @click="setGlobalRange('15m')">15m</button>
+        <button :class="{ on: globalRange==='1h' }" @click="setGlobalRange('1h')">1H</button>
+        <button :class="{ on: globalRange==='6h' }" @click="setGlobalRange('6h')">6H</button>
+      </div>
+
+      <!-- Auto-refresh interval -->
+      <div class="relative hidden md:block" @click.outside="refreshOpen=false">
+        <button @click="refreshOpen=!refreshOpen" class="flex items-center gap-1.5 h-9 px-2.5 rounded-lg border border-slate-700 hover:border-sky/50 hover:bg-slate-800/60 transition text-sm text-slate-200" :title="t('auto_refresh')">
+          <i class="fa-solid fa-rotate text-sky" :class="autoRefresh!=='manual'?'':'opacity-60'"></i>
+          <span class="font-mono text-xs" x-text="autoRefresh==='manual' ? t('manual') : autoRefresh"></span>
+          <i class="fa-solid fa-chevron-down text-[9px] text-slate-500"></i>
+        </button>
+        <div x-show="refreshOpen" x-transition.origin.top.left class="absolute right-0 mt-1 w-28 rounded-lg border border-slate-700 bg-ink-850 shadow-xl py-1 z-50" style="display:none">
+          <template x-for="opt in ['5s','30s','1m','manual']" :key="opt">
+            <button @click="setAutoRefresh(opt)" class="w-full text-left px-3 py-1.5 text-sm hover:bg-slate-800 flex items-center gap-2" :class="autoRefresh===opt?'text-accent':'text-slate-300'">
+              <i class="fa-solid fa-check w-3" x-show="autoRefresh===opt" style="display:none"></i>
+              <span class="w-3" x-show="autoRefresh!==opt"></span>
+              <span x-text="opt==='manual' ? t('manual') : opt"></span>
+            </button>
+          </template>
+        </div>
+      </div>
+
+      <!-- Manual refresh -->
+      <button @click="manualRefresh()"
+              class="w-9 h-9 grid place-items-center rounded-lg border border-slate-700 hover:border-accent/50 hover:bg-slate-800/60 transition text-slate-300"
+              :title="t('refresh_now')">
+        <i class="fa-solid fa-arrows-rotate" :class="refreshing?'fa-spin text-accent':''"></i>
+      </button>
+
+      <!-- theme (day/night) toggle -->
+      <button @click="toggleTheme()"
+              class="w-9 h-9 grid place-items-center rounded-lg border border-slate-700 hover:border-sky/50 hover:bg-slate-800/60 transition text-slate-300"
+              :title="t('theme_toggle')">
+        <i class="fa-solid" :class="theme==='dark' ? 'fa-moon text-sky' : 'fa-sun text-warn'"></i>
+      </button>
+
+      <!-- demo scenario toggle -->
+      <button @click="toggleScenario()"
+              class="flex items-center gap-1.5 h-9 px-2.5 rounded-lg border text-xs font-medium transition"
+              :class="disconnected ? 'border-danger/40 bg-danger/10 text-danger' : 'border-accent/40 bg-accent/10 text-accent'"
+              :title="t('demo_toggle')">
+        <i class="fa-solid" :class="disconnected ? 'fa-plug-circle-xmark' : 'fa-plug-circle-check'"></i>
+        <span class="hidden lg:inline" x-text="disconnected ? t('demo_offline') : t('demo_online')"></span>
+      </button>
+
+      <button @click="openUpgrade()" class="relative w-9 h-9 grid place-items-center rounded-lg border border-slate-700 hover:border-accent/50 hover:bg-slate-800/60 transition" :title="t('upgrade')">
+        <i class="fa-solid fa-gift text-slate-300"></i>
+        <span class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-danger text-[8px] grid place-items-center font-bold">1</span>
+      </button>
+      <a href="https://www.starlink.com" target="_blank" rel="noopener"
+         class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-sky/40 bg-sky/10 text-sky hover:bg-sky/20 transition text-sm">
+        <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+        <span class="font-medium" x-text="t('official')"></span>
+      </a>
+      <div class="w-px h-6 bg-slate-700/60 mx-1"></div>
+      <div class="w-8 h-8 rounded-full bg-gradient-to-br from-slate-600 to-slate-800 grid place-items-center text-xs font-bold text-slate-200">A</div>
+    </div>
+  </header>
+
+  <!-- ===================== GEOLOCATION PROMPT (minimal top bar) ===================== -->
+  <div x-show="!geoLocked && !geoDismissed" x-cloak x-transition.origin.top
+       class="sticky top-14 z-30 flex items-center justify-center gap-3 px-4 py-2 text-sm border-b border-sky/30 bg-sky/10 backdrop-blur-md">
+    <i class="fa-solid fa-location-crosshairs text-sky" :class="geoLoading?'fa-spin':''"></i>
+    <span class="text-slate-200" x-show="!geoError" x-text="t('geo_prompt')"></span>
+    <span class="text-danger" x-show="geoError" x-text="t('geo_error')"></span>
+    <button @click="requestGeo()" :disabled="geoLoading"
+            class="font-medium text-sky underline underline-offset-2 hover:text-sky/80 disabled:opacity-50"
+            x-text="geoLoading ? t('geo_loading') : t('geo_grant')"></button>
+    <button @click="geoDismissed=true" class="ml-1 w-6 h-6 grid place-items-center rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800/60" :title="t('later')">
+      <i class="fa-solid fa-xmark text-xs"></i>
+    </button>
+  </div>
+
+  <!-- ===================== GLOBAL ALERT BANNER ===================== -->
+  <div x-show="disconnected && !bannerDismissed" x-cloak x-transition.origin.top class="banner-in sticky top-0 z-30" style="display:none">
+    <div class="mx-4 mt-3 rounded-xl border border-danger/50 bg-gradient-to-r from-danger/20 via-danger/10 to-transparent px-5 py-3 flex items-start gap-4 glow-red">
+      <div class="w-10 h-10 rounded-lg bg-danger/20 grid place-items-center shrink-0">
+        <i class="fa-solid fa-triangle-exclamation text-danger text-lg blink"></i>
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="font-bold text-danger" x-text="disconnected ? '['+t('critical')+'] '+t('banner_title') : ''"></span>
+          <span class="text-xs px-1.5 py-0.5 rounded bg-danger/20 text-danger font-mono">firing</span>
+          <span class="text-xs text-slate-400 font-mono" x-text="bannerTime"></span>
+        </div>
+        <div class="text-sm text-slate-300 mt-1">
+          <span class="text-slate-400" x-text="t('evidence')+':'"></span> <span x-text="t('banner_evidence')"></span>
+        </div>
+        <div class="text-sm text-accent mt-1">
+          <i class="fa-solid fa-lightbulb mr-1"></i><span x-text="t('action')+':'"></span> <span x-text="t('banner_action')"></span>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button @click="openIncident()" class="px-3 py-1.5 rounded-lg text-sm bg-slate-800/70 hover:bg-slate-700 border border-slate-600 text-slate-200 transition">
+          <i class="fa-solid fa-file-circle-question mr-1"></i><span x-text="t('gen_incident')"></span>
+        </button>
+        <button @click="bannerDismissed=true" class="w-8 h-8 grid place-items-center rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition" :title="t('later')">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== BODY ===================== -->
+  <div class="flex w-full max-w-full overflow-x-hidden" style="min-height:calc(100vh - 56px)">
+
+    <!-- ===== SIDEBAR ===== -->
+    <aside class="w-60 shrink-0 border-r border-slate-700/50 bg-ink-950/60 backdrop-blur-md flex-col hidden lg:flex sticky top-14 self-start overflow-y-auto" style="height:calc(100vh - 56px)">
+      <nav class="flex-1 py-4 space-y-1 px-2">
+        <template x-for="item in menu" :key="item.id">
+          <a href="#" @click.prevent="go(item.id)"
+             class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-r-lg border-l-2 border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/40 transition"
+             :class="{ 'active': page === item.id }">
+            <i class="nav-icon fa-solid w-5 text-center text-base" :class="item.icon"></i>
+            <span class="text-sm font-medium" x-text="t(item.key)"></span>
+            <span x-show="item.badge || (item.badgeKey==='firing' && alertCount('all')>0)" class="ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-danger/20 text-danger font-mono" x-text="item.badgeKey==='firing' ? alertCount('all') : item.badge"></span>
+          </a>
+        </template>
+      </nav>
+
+      <div class="m-3 p-3 rounded-xl card">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-400"><i class="fa-solid fa-heart-pulse text-accent mr-1"></i><span x-text="t('heartbeat')"></span></span>
+          <span class="font-mono text-accent">alive</span>
+        </div>
+        <div class="mt-2 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+          <div class="h-full bg-accent glow-green" style="width:92%"></div>
+        </div>
+        <div class="mt-1.5 text-[10px] text-slate-500 font-mono flex justify-between">
+          <span>healthchecks.io</span><span x-text="t('every60s')"></span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ===== MAIN ===== -->
+    <main class="flex-1 min-w-0 overflow-x-hidden">
+
+      <!-- ============== PAGE: DASHBOARD ============== -->
+      <section x-show="page==='dashboard'" class="fade-page p-5 space-y-5">
+        <!-- System overview band — 5 status blocks -->
+        <div class="relative overflow-hidden rounded-2xl border border-slate-700/40"
+             :style="disconnected
+               ? 'background:radial-gradient(900px 300px at 12% -40%, rgba(239,68,68,.16), transparent 60%), linear-gradient(120deg,#12080a,#0a0c10)'
+               : 'background:radial-gradient(900px 300px at 12% -40%, rgba(74,222,128,.14), transparent 60%), linear-gradient(120deg,#08120d,#0a0c10)'">
+          <div class="absolute inset-0 opacity-[.06] pointer-events-none"
+               style="background-image:linear-gradient(rgba(148,163,184,.6) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,.6) 1px,transparent 1px);background-size:38px 38px"></div>
+          <div class="relative grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 divide-x divide-slate-700/30">
+            <!-- 1. Overall status -->
+            <div class="p-5">
+              <div class="flex items-center gap-2 text-sm uppercase tracking-[0.12em] font-semibold text-slate-200" x-text="t('ov_status')"></div>
+              <div class="mt-2 flex items-center gap-2 text-xl font-bold" :class="disconnected?'text-danger':'text-accent'">
+                <span class="w-2.5 h-2.5 rounded-full blink" :class="disconnected?'bg-danger':'bg-accent'"></span>
+                <span x-text="disconnected ? t('ov_down') : t('ov_ok')"></span>
+              </div>
+              <div class="text-xs text-slate-500 mt-1"><span x-text="t('avail_24h')"></span> <span class="font-mono" :class="disconnected?'text-danger':'text-accent'" x-text="disconnected?'—':'99.5%'"></span></div>
+            </div>
+            <!-- 2. Network quality -->
+            <div class="p-5">
+              <div class="flex items-center gap-2 text-sm uppercase tracking-[0.12em] font-semibold text-slate-200" x-text="t('m_netq')"></div>
+              <div class="mt-2 text-2xl font-extrabold text-slate-100 font-mono"><span x-text="disconnected?'—':'36.8'"></span><span class="text-sm text-slate-500 ml-1">ms</span></div>
+              <div class="text-xs text-slate-500 mt-1"><span x-text="t('loss')"></span> <span class="font-mono" x-text="disconnected?'100%':'0.25%'"></span></div>
+            </div>
+            <!-- 3. Active alerts -->
+            <div class="p-5">
+              <div class="flex items-center gap-2 text-sm uppercase tracking-[0.12em] font-semibold text-slate-200" x-text="t('active_alerts')"></div>
+              <div class="mt-2 text-2xl font-extrabold font-mono" :class="disconnected?'text-danger':'text-warn'">
+                <span x-text="disconnected?'1':'0'"></span><span class="text-sm text-slate-500 ml-1">Critical</span>
+              </div>
+              <div class="text-xs text-slate-500 mt-1"><span class="font-mono text-warn">1</span> Warning</div>
+            </div>
+            <!-- 4. Obstruction -->
+            <div class="p-5">
+              <div class="flex items-center gap-2 text-sm uppercase tracking-[0.12em] font-semibold text-slate-200" x-text="t('obstruction_rate')"></div>
+              <div class="mt-2 text-2xl font-extrabold text-warn font-mono">2.7<span class="text-sm text-slate-500 ml-0.5">%</span></div>
+              <div class="text-xs text-slate-500 mt-1" x-text="t('mild_obs')"></div>
+            </div>
+            <!-- 5. Uptime -->
+            <div class="p-5 col-span-2 md:col-span-3 lg:col-span-1">
+              <div class="flex items-center gap-2 text-sm uppercase tracking-[0.12em] font-semibold text-slate-200" x-text="t('sb_uptime')"></div>
+              <div class="mt-2 text-2xl font-extrabold text-slate-100 font-mono">2d 14h</div>
+              <div class="text-xs text-slate-500 mt-1">32m · <span x-text="t('sb_firmware')"></span> 2024.15.1</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6 metric cards row -->
+        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+          <template x-for="m in metricCards" :key="m.key">
+            <div class="card rounded-xl p-4 flex flex-col">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full shrink-0" :style="'background:'+m.dot"></span>
+                <span class="text-xs font-semibold text-slate-300" x-text="t(m.key)"></span>
+              </div>
+              <div class="mt-2 font-mono text-xl font-bold text-slate-100 leading-tight" x-text="m.main"></div>
+              <div class="text-[11px] text-slate-500 mt-0.5" x-text="m.sub"></div>
+              <svg class="mt-3 w-full h-8" :viewBox="'0 0 100 32'" preserveAspectRatio="none">
+                <template x-if="m.chart==='area'">
+                  <g>
+                    <polygon :points="'0,32 '+m.spark+' 100,32'" :fill="m.dot" fill-opacity="0.15"></polygon>
+                    <polyline :points="m.spark" fill="none" :stroke="m.dot" stroke-width="1.5"></polyline>
+                  </g>
+                </template>
+                <template x-if="m.chart==='line'">
+                  <polyline :points="m.spark" fill="none" :stroke="m.dot" stroke-width="1.5"></polyline>
+                </template>
+                <template x-if="m.chart==='bars'">
+                  <g>
+                    <template x-for="(b,bi) in m.bars" :key="bi">
+                      <rect :x="bi*(100/m.bars.length)+1" :y="32-b" :width="(100/m.bars.length)-2" :height="b" :fill="bi%2? '#a78bfa' : m.dot"></rect>
+                    </template>
+                  </g>
+                </template>
+              </svg>
+            </div>
+          </template>
+        </div>
+
+        <!-- ===== Two-column main area ===== -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- LEFT column (~65%) -->
+          <div class="lg:col-span-2 space-y-4">
+            <!-- Latency & loss card with Public/POP/Gateway tabs -->
+            <div class="card rounded-xl p-4">
+              <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
+                <h3 class="text-sm font-semibold text-slate-300">
+                  <i class="fa-solid fa-chart-line mr-2 text-accent"></i><span x-text="t('ch_latency')"></span>
+                  <i class="fa-solid fa-circle-info ml-1.5 text-slate-600 text-xs" :title="t('ch_latency')"></i>
+                </h3>
+                <div class="seg">
+                  <button :class="{ on: latTab==='public' }" @click="latTab='public'">Public</button>
+                  <button :class="{ on: latTab==='pop' }" @click="latTab='pop'">POP</button>
+                  <button :class="{ on: latTab==='gateway' }" @click="latTab='gateway'">Gateway</button>
+                </div>
+              </div>
+              <div class="flex gap-1 mb-1 text-[11px]">
+                <span class="px-2 py-0.5 rounded bg-accent/15 text-accent" x-text="t('latency')+' (ms)'"></span>
+                <span class="px-2 py-0.5 rounded bg-danger/15 text-danger" x-text="t('loss')+' (%)'"></span>
+                <span class="px-2 py-0.5 rounded bg-warn/15 text-warn">★ <span x-text="t('sat_switch')"></span></span>
+              </div>
+              <div id="chart-latency" style="height:260px"></div>
+              <div class="mt-2 flex items-center gap-2 text-xs text-slate-400 border-t border-slate-700/40 pt-2">
+                <span class="w-2 h-2 rounded-full bg-accent shrink-0"></span>
+                <span x-text="t('lat_status')"></span>
+              </div>
+            </div>
+
+            <!-- Realtime throughput card -->
+            <div class="card rounded-xl p-4">
+              <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
+                <h3 class="text-sm font-semibold text-slate-300"><i class="fa-solid fa-chart-area mr-2 text-sky"></i><span x-text="t('ch_thru')"></span></h3>
+                <div class="flex gap-1 text-[11px]">
+                  <span class="px-2 py-0.5 rounded bg-accent/15 text-accent" x-text="t('download')"></span>
+                  <span class="px-2 py-0.5 rounded bg-sky/15 text-sky" x-text="t('upload')"></span>
+                </div>
+              </div>
+              <div id="chart-throughput" style="height:260px"></div>
+            </div>
+
+          </div>
+
+          <!-- RIGHT column (~35%) -->
+          <div class="space-y-4">
+            <!-- Obstruction Insight card -->
+            <div class="card rounded-xl p-4">
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="text-sm font-semibold text-slate-300">
+                  <span x-text="t('obs_insight')"></span>
+                  <i class="fa-solid fa-circle-info ml-1.5 text-slate-600 text-xs" :title="t('obs_insight')"></i>
+                </h3>
+              </div>
+              <!-- small half-dome sky obstruction -->
+              <div class="relative mx-auto mt-1" style="width:180px;height:100px">
+                <svg viewBox="0 0 180 100" class="w-full h-full">
+                  <defs>
+                    <linearGradient id="domeGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#1e3a5f" stop-opacity="0.35"/>
+                      <stop offset="100%" stop-color="#0b1220" stop-opacity="0.15"/>
+                    </linearGradient>
+                  </defs>
+                  <path d="M5,95 A85,85 0 0 1 175,95 Z" fill="url(#domeGrad)" stroke="#334155" stroke-width="1"/>
+                  <path d="M48,95 A42,42 0 0 1 132,95" fill="none" stroke="#334155" stroke-width="0.6" stroke-dasharray="2 3"/>
+                  <line x1="90" y1="12" x2="90" y2="95" stroke="#334155" stroke-width="0.5" stroke-dasharray="2 3"/>
+                  <template x-for="(p,pi) in obsDots" :key="pi">
+                    <circle :cx="p.x" :cy="p.y" r="2.6" :fill="p.c"></circle>
+                  </template>
+                </svg>
+                <span class="absolute top-0 left-1/2 -translate-x-1/2 text-[9px] font-mono text-slate-500">N</span>
+                <span class="absolute bottom-0 left-1 text-[9px] font-mono text-slate-500">W</span>
+                <span class="absolute bottom-0 right-1 text-[9px] font-mono text-slate-500">E</span>
+                <span class="absolute bottom-0 left-1/2 -translate-x-1/2 text-[9px] font-mono text-slate-500">S</span>
+              </div>
+              <div class="mt-2 text-center">
+                <span class="font-mono text-2xl font-bold text-warn">2.7%</span>
+                <span class="text-sm text-slate-400 ml-1" x-text="t('mild_obs')"></span>
+              </div>
+              <div class="my-3 border-t border-slate-700/40"></div>
+              <div class="space-y-2 text-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-slate-400" x-text="t('main_dir')"></span>
+                  <span class="text-slate-200"><i class="fa-solid fa-location-arrow text-sky mr-1"></i><span x-text="t('dir_sw')"></span></span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-slate-400" x-text="t('impact')"></span>
+                  <span class="text-slate-200"><span class="inline-block w-2 h-2 rounded-full bg-accent mr-1.5"></span><span x-text="t('impact_low')"></span></span>
+                </div>
+              </div>
+              <button @click="go('diag')" class="mt-4 w-full flex items-center justify-center gap-2 py-2 rounded-lg border border-slate-600 hover:border-accent/50 hover:bg-accent/5 transition text-sm text-slate-200">
+                <span x-text="t('view_details')"></span><i class="fa-solid fa-arrow-right text-xs"></i>
+              </button>
+            </div>
+
+            <!-- Route trace card -->
+            <div class="card rounded-xl p-4">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-semibold text-slate-300">
+                  <i class="fa-solid fa-route mr-2 text-accent"></i><span x-text="t('route_trace')"></span>
+                  <i class="fa-solid fa-circle-info ml-1.5 text-slate-600 text-xs" :title="t('route_trace')"></i>
+                </h3>
+              </div>
+              <div class="space-y-0">
+                <template x-for="(hop,hi) in routeHops" :key="hi">
+                  <div class="flex items-center gap-3 py-1.5">
+                    <div class="relative flex flex-col items-center shrink-0" style="width:14px">
+                      <span class="w-2.5 h-2.5 rounded-full bg-accent glow-green z-10"></span>
+                      <span x-show="hi < routeHops.length-1" class="absolute top-2.5 w-px h-full bg-accent/40"></span>
+                    </div>
+                    <div class="w-6 text-[11px] font-mono text-slate-500 shrink-0" x-text="(hi+1)"></div>
+                    <div class="w-28 shrink-0">
+                      <div class="font-mono text-xs text-slate-200 truncate" x-text="hop.ip"></div>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <div class="text-xs text-slate-400 truncate" x-text="hop.name"></div>
+                      <div class="mt-1 h-1 rounded-full bg-slate-800 overflow-hidden">
+                        <div class="h-full rounded-full" :style="'width:'+Math.min(100, hop.ms/40*100)+'%;background:'+(hop.ms>30?'#f59e0b':hop.ms>10?'#38bdf8':'#4ade80')"></div>
+                      </div>
+                    </div>
+                    <div class="w-16 text-right font-mono text-xs shrink-0" :class="hop.ms>30?'text-warn':'text-slate-300'" x-text="hop.ms+' ms'"></div>
+                  </div>
+                </template>
+              </div>
+              <div class="mt-3 border-t border-slate-700/40 pt-2 text-[11px] text-slate-500 font-mono flex flex-wrap gap-x-4 gap-y-1">
+                <span><span x-text="t('rt_target')"></span>: example.com (93.184.216.34)</span>
+                <span><span x-text="t('rt_hops')"></span>: 7</span>
+                <span><span x-text="t('rt_avg')"></span>: 19.2 ms</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== Active alerts list (full-width horizontal card) ===== -->
+        <div class="card rounded-xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-semibold text-slate-300"><i class="fa-solid fa-bell mr-2 text-warn"></i><span x-text="t('active_alerts')"></span></h3>
+            <span class="text-xs text-slate-500"><span x-text="t('avail_24h')"></span> <span class="text-accent font-mono">99.5%</span></span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm min-w-[560px]">
+              <thead class="text-slate-500 text-xs border-b border-slate-700/50">
+                <tr class="text-left">
+                  <th class="py-2 font-medium" x-text="t('severity')"></th>
+                  <th class="font-medium" x-text="t('fault_type')"></th>
+                  <th class="font-medium" x-text="t('target')"></th>
+                  <th class="font-medium" x-text="t('status')"></th>
+                  <th class="font-medium" x-text="t('first_seen')"></th>
+                  <th class="font-medium text-right" x-text="t('count')"></th>
+                </tr>
+              </thead>
+              <tbody class="text-xs">
+                <tr class="border-b border-slate-800/60" :class="disconnected ? '' : 'opacity-50'">
+                  <td class="py-2"><span class="px-1.5 py-0.5 rounded bg-danger/20 text-danger">Critical</span></td>
+                  <td class="text-slate-200" x-text="t('router_offline')"></td>
+                  <td class="font-mono text-slate-400">192.168.100.1</td>
+                  <td><span class="font-mono" :class="disconnected?'text-danger':'text-slate-500'" x-text="disconnected?'firing':'resolved'"></span></td>
+                  <td class="font-mono text-slate-400" x-text="bannerTime"></td>
+                  <td class="font-mono text-slate-300 text-right">1</td>
+                </tr>
+                <tr class="border-b border-slate-800/60">
+                  <td class="py-2"><span class="px-1.5 py-0.5 rounded bg-warn/20 text-warn">Warning</span></td>
+                  <td class="text-slate-200" x-text="t('pop_high')"></td>
+                  <td class="font-mono text-slate-400">Starlink PoP</td>
+                  <td><span class="font-mono text-slate-500">resolved</span></td>
+                  <td class="font-mono text-slate-400">08-25 21:14</td>
+                  <td class="font-mono text-slate-300 text-right">3</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <button @click="go('alerts')" class="mt-3 w-full flex items-center justify-center gap-2 py-2 rounded-lg border border-slate-600 hover:border-warn/50 hover:bg-warn/5 transition text-sm text-slate-300">
+            <span x-text="t('nav_alerts')"></span><i class="fa-solid fa-arrow-right text-xs"></i>
+          </button>
+        </div>
+
+        <!-- ===== Bottom status bar (6 info blocks) ===== -->
+        <div class="card rounded-xl px-4 py-3">
+          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 text-sm">
+            <div class="flex items-center gap-2.5">
+              <i class="fa-solid fa-wifi text-accent w-5 text-center"></i>
+              <div><div class="text-[10px] text-slate-500 uppercase tracking-wide" x-text="t('sb_connection')"></div>
+                <div class="font-medium" :class="disconnected?'text-danger':'text-accent'" x-text="disconnected?t('offline_short'):t('online_short')"></div></div>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <i class="fa-solid fa-satellite text-sky w-5 text-center"></i>
+              <div><div class="text-[10px] text-slate-500 uppercase tracking-wide" x-text="t('sb_sats')"></div>
+                <div class="font-medium text-slate-200 font-mono">8</div></div>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <i class="fa-solid fa-microchip text-slate-400 w-5 text-center"></i>
+              <div><div class="text-[10px] text-slate-500 uppercase tracking-wide" x-text="t('sb_firmware')"></div>
+                <div class="font-medium text-slate-200 font-mono text-xs">2024.15.1.release</div></div>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <i class="fa-solid fa-clock text-slate-400 w-5 text-center"></i>
+              <div><div class="text-[10px] text-slate-500 uppercase tracking-wide" x-text="t('sb_uptime')"></div>
+                <div class="font-medium text-slate-200 font-mono">2d 14h 32m</div></div>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <i class="fa-solid fa-temperature-half text-warn w-5 text-center"></i>
+              <div><div class="text-[10px] text-slate-500 uppercase tracking-wide" x-text="t('sb_temp')"></div>
+                <div class="font-medium text-slate-200 font-mono">43.2 °C</div></div>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <i class="fa-solid fa-location-dot text-danger w-5 text-center"></i>
+              <div><div class="text-[10px] text-slate-500 uppercase tracking-wide" x-text="t('sb_location')"></div>
+                <div class="font-medium text-slate-200 font-mono text-xs">37.77° N, 122.42° W</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============== PAGE: OBSTRUCTION DETAILS ============== -->
+      <section x-show="page==='obstruction'" class="fade-page p-5 space-y-5">
+        <!-- page header -->
+        <div class="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-slate-100 tracking-tight"><i class="fa-solid fa-circle-radiation mr-2 text-warn"></i><span x-text="t('nav_obstruction')"></span></h2>
+            <p class="text-xs text-slate-500 mt-1" x-text="t('obs_page_sub')"></p>
+          </div>
+          <div class="flex items-center gap-2 px-3 py-1.5 rounded-full border border-warn/40 bg-warn/10 text-warn text-xs font-medium">
+            <span class="w-2 h-2 rounded-full bg-warn blink"></span>
+            <span x-text="t('obs_lvl_mild')"></span>
+          </div>
+        </div>
+        <!-- Top: big sky-map + summary -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- large half-dome / sky map -->
+          <div class="card rounded-xl p-4 lg:col-span-2">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-sm font-semibold text-slate-300"><i class="fa-solid fa-circle-radiation mr-2 text-warn"></i><span x-text="t('obs_title')"></span></h3>
+              <span class="text-[10px] text-slate-500 font-mono">123×123 grid · sky-view</span>
+            </div>
+            <div class="relative aspect-square w-full max-w-[440px] mx-auto rounded-full overflow-hidden border border-slate-700/60 ring-1 ring-slate-800/80">
+              <img src="Obstruction.png" alt="Obstruction sky-map" class="absolute inset-0 w-full h-full object-cover select-none" style="filter:saturate(1.05) contrast(1.03)">
+              <div class="absolute inset-0 rounded-full" style="background:radial-gradient(circle, transparent 55%, rgba(10,12,16,.55))"></div>
+              <div class="absolute inset-0 font-mono text-xs font-semibold pointer-events-none">
+                <span class="absolute top-2 left-1/2 -translate-x-1/2 text-slate-300/90" x-text="lang==='zh'?'北':'N'"></span>
+                <span class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-300/90" x-text="lang==='zh'?'东':'E'"></span>
+                <span class="absolute bottom-2 left-1/2 -translate-x-1/2 text-slate-300/90" x-text="lang==='zh'?'南':'S'"></span>
+                <span class="absolute left-2 top-1/2 -translate-y-1/2 text-slate-300/90" x-text="lang==='zh'?'西':'W'"></span>
+              </div>
+              <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-accent glow-green"></div>
+            </div>
+            <div class="mt-2 flex items-center justify-center gap-2 text-[10px] text-slate-500">
+              <span x-text="t('clear')"></span>
+              <span class="h-2 w-40 rounded-full" style="background:linear-gradient(90deg,#0b1220,#1e3a5f,#f59e0b,#f97316,#ef4444)"></span>
+              <span x-text="t('obstructed')"></span>
+            </div>
+          </div>
+          <!-- summary column -->
+          <div class="space-y-4">
+            <div class="card rounded-xl p-4 text-center">
+              <div class="text-xs text-slate-500 uppercase tracking-wide" x-text="t('obstruction_rate')"></div>
+              <div class="font-mono text-5xl font-extrabold text-warn mt-2">2.7<span class="text-2xl">%</span></div>
+              <div class="mt-1 inline-block px-2.5 py-0.5 rounded-full bg-warn/15 text-warn text-xs font-medium" x-text="t('obs_lvl_mild')"></div>
+            </div>
+            <div class="card rounded-xl p-4 space-y-2 text-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400" x-text="t('main_dir')"></span>
+                <span class="text-slate-200"><i class="fa-solid fa-location-arrow text-sky mr-1"></i><span x-text="t('dir_sw')"></span> · 135°</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400" x-text="t('worst_el')"></span>
+                <span class="text-slate-200 font-mono">25–40°</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400" x-text="t('clear_view')"></span>
+                <span class="text-accent font-mono">98.8%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Trend + by-direction + by-severity -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="card rounded-xl p-4 lg:col-span-2">
+            <h3 class="text-sm font-semibold text-slate-300 mb-3"><i class="fa-solid fa-chart-line mr-2 text-accent"></i><span x-text="t('obs_trend')"></span></h3>
+            <div id="chart-obstrend" style="height:220px"></div>
+          </div>
+          <div class="card rounded-xl p-4">
+            <h3 class="text-sm font-semibold text-slate-300 mb-3"><i class="fa-solid fa-compass mr-2 text-sky"></i><span x-text="t('obs_by_dir')"></span></h3>
+            <div class="space-y-2.5">
+              <template x-for="d in obsByDir" :key="d.dir">
+                <div class="flex items-center gap-2">
+                  <span class="w-6 text-xs font-mono text-slate-400" x-text="d.dir"></span>
+                  <div class="flex-1 h-2.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div class="h-full rounded-full" :style="'width:'+d.pct+'%;background:'+d.c"></div>
+                  </div>
+                  <span class="w-10 text-right text-xs font-mono text-slate-300" x-text="d.pct+'%'"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <!-- by-severity + impact -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="card rounded-xl p-4">
+            <h3 class="text-sm font-semibold text-slate-300 mb-3"><i class="fa-solid fa-layer-group mr-2 text-warn"></i><span x-text="t('obs_by_sev')"></span></h3>
+            <div class="grid grid-cols-4 gap-2 text-center">
+              <template x-for="s in obsBySev" :key="s.key">
+                <div class="rounded-lg bg-slate-800/40 p-3">
+                  <div class="w-3 h-3 rounded-full mx-auto" :style="'background:'+s.c"></div>
+                  <div class="font-mono text-lg font-bold text-slate-100 mt-1.5" x-text="s.pct+'%'"></div>
+                  <div class="text-[10px] text-slate-500 mt-0.5" x-text="t(s.key)"></div>
+                </div>
+              </template>
+            </div>
+          </div>
+          <div class="card rounded-xl p-4">
+            <h3 class="text-sm font-semibold text-slate-300 mb-3"><i class="fa-solid fa-wave-square mr-2 text-danger"></i><span x-text="t('obs_impact')"></span></h3>
+            <div class="space-y-3 text-sm">
+              <div class="flex items-center justify-between"><span class="text-slate-400" x-text="t('latency')"></span><span class="text-slate-200 font-mono">+8 ms <span class="text-warn">↑</span></span></div>
+              <div class="flex items-center justify-between"><span class="text-slate-400" x-text="t('loss')"></span><span class="text-slate-200 font-mono">+0.6% <span class="text-warn">↑</span></span></div>
+              <div class="flex items-center justify-between"><span class="text-slate-400" x-text="t('m_thru')"></span><span class="text-slate-200 font-mono">-12 Mbps <span class="text-danger">↓</span></span></div>
+              <div class="text-xs text-slate-500 pt-1 border-t border-slate-700/40" x-text="t('obs_impact_note')"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- recent events + advice -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="card rounded-xl p-4">
+            <h3 class="text-sm font-semibold text-slate-300 mb-3"><i class="fa-solid fa-clock-rotate-left mr-2 text-sky"></i><span x-text="t('obs_recent')"></span></h3>
+            <div class="space-y-2">
+              <template x-for="e in obsEvents" :key="e.t">
+                <div class="flex items-center gap-3 text-xs border-b border-slate-800/60 pb-2">
+                  <span class="w-2 h-2 rounded-full shrink-0" :style="'background:'+e.c"></span>
+                  <span class="font-mono text-slate-400 w-24 shrink-0" x-text="e.t"></span>
+                  <span class="text-slate-300 flex-1" x-text="e.dir"></span>
+                  <span class="font-mono text-slate-400" x-text="e.dur"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+          <div class="card rounded-xl p-4">
+            <h3 class="text-sm font-semibold text-slate-300 mb-3"><i class="fa-solid fa-lightbulb mr-2 text-warn"></i><span x-text="t('obs_advice_t')"></span></h3>
+            <div class="rounded-lg bg-warn/5 border-l-2 border-warn p-3 text-sm text-slate-300">
+              <i class="fa-solid fa-triangle-exclamation text-warn mr-1.5"></i><span x-text="t('obs_advice')"></span>
+            </div>
+            <ul class="mt-3 space-y-2 text-sm text-slate-400">
+              <li><i class="fa-solid fa-check text-accent mr-2"></i><span x-text="t('obs_adv1')"></span></li>
+              <li><i class="fa-solid fa-check text-accent mr-2"></i><span x-text="t('obs_adv2')"></span></li>
+              <li><i class="fa-solid fa-check text-accent mr-2"></i><span x-text="t('obs_adv3')"></span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============== PAGE: ALIGNMENT ============== -->
+      <section x-show="page==='alignment'" class="fade-page p-5 space-y-5">
+        <!-- header -->
+        <div class="flex items-start justify-between flex-wrap gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-slate-100 tracking-tight" x-text="t('align_title')"></h2>
+            <p class="mt-1 text-sm text-accent flex items-center gap-2">
+              <i class="fa-solid fa-circle-check"></i><span x-text="t('align_status')"></span>
+            </p>
+          </div>
+          <div class="flex items-center gap-3">
+            <a href="#" @click.prevent="page='satellites'" class="text-warn text-sm hover:text-warn/80 transition flex items-center gap-1">
+              <span x-text="t('align_liveview')"></span><i class="fa-solid fa-angle-right text-xs"></i>
+            </a>
+            <button @click="page='dashboard'" class="w-8 h-8 grid place-items-center rounded-full bg-slate-700 hover:bg-slate-600 text-slate-200 transition" :title="t('later')">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- two calibration panels -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- ROTATION -->
+          <div class="rounded-lg p-4" style="background:#171717">
+            <div class="flex items-center gap-2 mb-3">
+              <span class="w-2 h-2 rounded-full bg-accent"></span>
+              <span class="text-xs tracking-[0.22em] text-slate-400 font-semibold">ROTATION</span>
+            </div>
+            <div class="flex justify-center">
+              <svg viewBox="0 0 200 200" class="w-full max-w-[240px]">
+                <!-- dotted azimuth ring -->
+                <template x-for="deg in 72" :key="'r'+deg">
+                  <circle :cx="100 + 78*Math.cos((deg*5-90)*Math.PI/180)" :cy="100 + 78*Math.sin((deg*5-90)*Math.PI/180)" r="1" fill="#ffffff" fill-opacity="0.5"></circle>
+                </template>
+                <!-- recommended wedge (up, ~28deg) -->
+                <path d="M100,100 L100,14 A86,86 0 0 1 140,25 Z" fill="#ffffff" fill-opacity="0.06"></path>
+                <path d="M100,100 L100,14 A86,86 0 0 0 60,25 Z" fill="#ffffff" fill-opacity="0.06"></path>
+                <!-- compass letters -->
+                <text x="100" y="12" fill="#94a3b8" font-size="11" text-anchor="middle" font-family="monospace">N</text>
+                <text x="192" y="104" fill="#94a3b8" font-size="11" text-anchor="middle" font-family="monospace">E</text>
+                <text x="100" y="197" fill="#94a3b8" font-size="11" text-anchor="middle" font-family="monospace">S</text>
+                <text x="8" y="104" fill="#94a3b8" font-size="11" text-anchor="middle" font-family="monospace">W</text>
+                <!-- dish plate (slightly below center), tilted a bit -->
+                <g transform="translate(100,118) rotate(-4)">
+                  <rect x="-26" y="-8" width="52" height="16" rx="3" fill="#e5e7eb"></rect>
+                </g>
+                <!-- orange needle pointing up toward N -->
+                <line x1="100" y1="118" x2="100" y2="30" stroke="#f97316" stroke-width="2.5" stroke-linecap="round"></line>
+                <circle cx="100" cy="30" r="3" fill="#f97316"></circle>
+              </svg>
+            </div>
+          </div>
+          <!-- TILT -->
+          <div class="rounded-lg p-4" style="background:#171717">
+            <div class="flex items-center gap-2 mb-3">
+              <span class="w-2 h-2 rounded-full bg-accent"></span>
+              <span class="text-xs tracking-[0.22em] text-slate-400 font-semibold">TILT</span>
+            </div>
+            <div class="flex justify-center">
+              <svg viewBox="0 0 200 200" class="w-full max-w-[240px]">
+                <!-- dotted elevation arc (right side) -->
+                <template x-for="i in 40" :key="'t'+i">
+                  <circle :cx="40 + 130*Math.cos((-i*2.2)*Math.PI/180)" :cy="170 + 130*Math.sin((-i*2.2)*Math.PI/180)" r="1" fill="#ffffff" fill-opacity="0.5"></circle>
+                </template>
+                <!-- recommended tilt wedge -->
+                <path d="M40,170 L150,78 A130,130 0 0 0 165,120 Z" fill="#ffffff" fill-opacity="0.06"></path>
+                <!-- base / dish plate bottom-left -->
+                <rect x="20" y="164" width="46" height="12" rx="2" fill="#e5e7eb"></rect>
+                <!-- orange tilt needle -->
+                <line x1="43" y1="170" x2="150" y2="82" stroke="#f97316" stroke-width="2.5" stroke-linecap="round"></line>
+                <circle cx="150" cy="82" r="3" fill="#f97316"></circle>
+                <text x="150" y="150" fill="#94a3b8" font-size="10" text-anchor="middle" font-family="monospace">76°</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- params: two columns -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="card rounded-xl p-4">
+            <div class="text-xs tracking-[0.18em] text-slate-500 font-semibold mb-2">ROTATION</div>
+            <template x-for="row in rotationParams" :key="row.k">
+              <div class="flex items-center justify-between py-2 border-b border-slate-800/60 text-sm">
+                <span class="text-slate-400 flex items-center gap-1.5"><span x-text="t(row.k)"></span><i class="fa-regular fa-circle-question text-slate-600 text-[11px]"></i></span>
+                <span class="font-mono" :class="row.good?'text-accent':'text-slate-200'" x-text="row.v"></span>
+              </div>
+            </template>
+          </div>
+          <div class="card rounded-xl p-4">
+            <div class="text-xs tracking-[0.18em] text-slate-500 font-semibold mb-2">TILT</div>
+            <template x-for="row in tiltParams" :key="row.k">
+              <div class="flex items-center justify-between py-2 border-b border-slate-800/60 text-sm">
+                <span class="text-slate-400 flex items-center gap-1.5"><span x-text="t(row.k)"></span><i class="fa-regular fa-circle-question text-slate-600 text-[11px]"></i></span>
+                <span class="font-mono" :class="row.good?'text-accent':'text-slate-200'" x-text="row.v"></span>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <!-- how to read box -->
+        <div class="rounded-[10px] border border-slate-700/60 bg-slate-900/50 p-4">
+          <div class="text-slate-100 font-bold mb-1" x-text="t('align_howto_t')"></div>
+          <p class="text-xs text-slate-400 leading-relaxed" x-text="t('align_howto_b')"></p>
+        </div>
+      </section>
+
+      <!-- ============== PAGE: SATELLITES ============== -->
+      <section x-show="page==='satellites'" class="fade-page p-5 space-y-5" x-init="$nextTick(()=>initRadar())">
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+          <div class="lg:col-span-2 card rounded-xl p-4">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-sm font-semibold text-slate-300"><i class="fa-solid fa-satellite-dish mr-2 text-accent"></i><span x-text="t('sky_map')"></span></h3>
+              <span class="text-[10px] text-slate-500 font-mono" x-text="t('zenith_note')"></span>
+            </div>
+            <div id="chart-radar" style="height:380px"></div>
+            <p class="text-[11px] text-slate-500 mt-2 text-center" x-text="t('radar_sub')"></p>
+          </div>
+          <div class="lg:col-span-3 space-y-4">
+            <div class="grid grid-cols-2 gap-3">
+              <div class="card rounded-xl p-4 glow-green">
+                <div class="text-[11px] text-slate-400" x-text="t('serving')"></div>
+                <div class="font-mono text-2xl font-bold text-accent mt-1">STARLINK-3801</div>
+                <div class="text-xs text-slate-500 mt-1" x-text="t('serving_sub')"></div>
+              </div>
+              <div class="card rounded-xl p-4">
+                <div class="text-[11px] text-slate-400" x-text="t('sep_el')"></div>
+                <div class="font-mono text-2xl font-bold text-slate-100 mt-1">2.8° / 65.3°</div>
+                <div class="text-xs text-slate-500 mt-1" x-text="t('sep_el_sub')"></div>
+              </div>
+              <div class="card rounded-xl p-4">
+                <div class="text-[11px] text-slate-400" x-text="t('visible_now')"></div>
+                <div class="font-mono text-2xl font-bold text-slate-100 mt-1">70 <span class="text-sm text-slate-500" x-text="t('sats')"></span></div>
+                <div class="text-xs text-slate-500 mt-1" x-text="t('avg_el')"></div>
+              </div>
+              <div class="card rounded-xl p-4">
+                <div class="text-[11px] text-slate-400" x-text="t('distinct')"></div>
+                <div class="font-mono text-2xl font-bold text-sky mt-1">5 <span class="text-sm text-slate-500" x-text="t('sats')"></span></div>
+                <div class="text-xs text-slate-500 mt-1" x-text="t('distinct_sub')"></div>
+              </div>
+            </div>
+            <div class="card rounded-xl p-4">
+              <div class="text-xs text-slate-400 mb-1" x-text="t('runners_up')"></div>
+              <div class="flex flex-wrap gap-2">
+                <span class="px-2.5 py-1 rounded-lg bg-slate-800/70 text-xs font-mono">STARLINK-2680 <span class="text-warn ml-1">8.5°</span></span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-800/70 text-xs font-mono">STARLINK-4097 <span class="text-warn ml-1">14.8°</span></span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-800/70 text-xs font-mono">STARLINK-3055 <span class="text-warn ml-1">18.2°</span></span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-800/70 text-xs font-mono">STARLINK-6210 <span class="text-warn ml-1">21.6°</span></span>
+              </div>
+            </div>
+            <div class="card rounded-xl p-4">
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="text-sm font-semibold text-slate-300"><i class="fa-solid fa-table mr-2 text-accent"></i><span x-text="t('sat_table')"></span></h3>
+                <span class="text-[10px] text-slate-500 font-mono" x-text="t('sort_hint')"></span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs">
+                  <thead class="text-slate-500 border-b border-slate-700/50">
+                    <tr class="text-left">
+                      <th class="py-2 font-medium">SATELLITE / NORAD</th><th class="font-medium" x-text="t('min_best')"></th>
+                      <th class="font-medium" x-text="t('min_sep')"></th><th class="font-medium" x-text="t('max_el')"></th>
+                      <th class="font-medium" x-text="t('min_range')"></th><th class="font-medium" x-text="t('first_seen')"></th><th class="font-medium" x-text="t('last_seen')"></th>
+                    </tr>
+                  </thead>
+                  <tbody class="font-mono">
+                    <template x-for="s in sats" :key="s.name">
+                      <tr class="border-b border-slate-800/60 hover:bg-slate-800/30" :class="s.serving ? 'bg-accent/5 border-l-2 border-accent' : ''">
+                        <td class="py-2 pl-2">
+                          <span :class="s.serving?'text-accent font-bold':'text-accent'" x-text="s.name"></span>
+                          <span x-show="s.serving" class="ml-1.5 px-1 py-0.5 rounded bg-accent/20 text-accent text-[9px]" x-text="t('serving_tag')"></span>
+                          <br><span class="text-slate-500" x-text="s.norad"></span>
+                        </td>
+                        <td x-text="s.minutes"></td><td x-text="s.sep"></td><td x-text="s.el"></td><td x-text="s.range"></td>
+                        <td class="text-slate-400" x-text="s.first"></td><td class="text-slate-400" x-text="s.last"></td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============== PAGE: ALERTS ============== -->
+      <section x-show="page==='alerts'" class="fade-page p-5 space-y-5">
+        <!-- summary tiles -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="card rounded-xl p-4">
+            <div class="text-[11px] text-slate-400" x-text="t('al_firing_total')"></div>
+            <div class="font-mono text-3xl font-bold text-slate-100 mt-1" x-text="alertCount('all')"></div>
+          </div>
+          <div class="card rounded-xl p-4 border-danger/30">
+            <div class="text-[11px] text-danger" x-text="'Critical'"></div>
+            <div class="font-mono text-3xl font-bold text-danger mt-1" x-text="alertCount('critical')"></div>
+          </div>
+          <div class="card rounded-xl p-4 border-warn/30">
+            <div class="text-[11px] text-warn" x-text="'Warning'"></div>
+            <div class="font-mono text-3xl font-bold text-warn mt-1" x-text="alertCount('warning')"></div>
+          </div>
+          <div class="card rounded-xl p-4">
+            <div class="text-[11px] text-slate-400" x-text="t('avail_24h')"></div>
+            <div class="font-mono text-3xl font-bold text-accent mt-1">99.5%</div>
+          </div>
+        </div>
+
+        <!-- controls -->
+        <div class="card rounded-xl p-4">
+          <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
+            <div class="flex items-center gap-3 flex-wrap">
+              <div class="seg">
+                <button :class="{ on: alertGroup==='firing' }" @click="alertGroup='firing'; expandedAlert=null"><i class="fa-solid fa-fire mr-1"></i><span x-text="t('al_firing')"></span></button>
+                <button :class="{ on: alertGroup==='resolved' }" @click="alertGroup='resolved'; expandedAlert=null"><i class="fa-solid fa-circle-check mr-1"></i><span x-text="t('al_resolved')"></span></button>
+              </div>
+              <div class="seg">
+                <button :class="{ on: alertFilter==='all' }" @click="alertFilter='all'" x-text="t('al_all')"></button>
+                <button :class="{ on: alertFilter==='critical' }" @click="alertFilter='critical'">Critical</button>
+                <button :class="{ on: alertFilter==='warning' }" @click="alertFilter='warning'">Warning</button>
+                <button :class="{ on: alertFilter==='info' }" @click="alertFilter='info'">Info</button>
+              </div>
+            </div>
+            <span class="text-xs text-slate-500 font-mono" x-text="filteredAlerts.length + ' / ' + alerts.length"></span>
+          </div>
+
+          <!-- empty state -->
+          <div x-show="filteredAlerts.length===0" class="py-14 text-center">
+            <i class="fa-solid fa-shield-heart text-4xl text-accent/70"></i>
+            <div class="mt-3 text-slate-300 font-medium" x-text="t('al_empty_title')"></div>
+            <div class="text-xs text-slate-500 mt-1" x-text="t('al_empty_sub')"></div>
+          </div>
+
+          <!-- alert list -->
+          <div class="space-y-2" x-show="filteredAlerts.length>0">
+            <template x-for="a in filteredAlerts" :key="a.id">
+              <div class="rounded-xl border transition"
+                   :class="a.sev==='critical' ? 'border-danger/30 bg-danger/5' : a.sev==='warning' ? 'border-warn/25 bg-warn/5' : 'border-slate-700/50 bg-slate-800/20'">
+                <button @click="toggleAlert(a.id)" class="w-full flex items-center gap-3 px-4 py-3 text-left">
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0" :class="sevClass(a.sev)" x-text="sevLabel(a.sev)"></span>
+                  <span class="text-sm font-medium text-slate-200 shrink-0" x-text="t(a.typeKey)"></span>
+                  <span class="text-xs text-slate-500 font-mono truncate" x-text="a.target"></span>
+                  <span class="ml-auto flex items-center gap-3 shrink-0">
+                    <span class="text-xs font-mono px-1.5 py-0.5 rounded"
+                          :class="a.status==='firing' ? 'bg-danger/15 text-danger' : 'bg-slate-600/30 text-slate-400'"
+                          x-text="a.status==='firing' ? t('al_firing') : t('al_resolved')"></span>
+                    <span class="text-[11px] text-slate-500 font-mono hidden sm:inline" x-text="a.first"></span>
+                    <span class="text-[11px] text-slate-500 font-mono" x-text="'×'+a.count"></span>
+                    <i class="fa-solid fa-chevron-down text-[10px] text-slate-500 transition" :class="expandedAlert===a.id?'rotate-180':''"></i>
+                  </span>
+                </button>
+                <div x-show="expandedAlert===a.id" x-transition class="px-4 pb-4 border-t border-slate-700/40 pt-3 space-y-2 text-sm">
+                  <div><span class="text-slate-500 text-xs" x-text="t('evidence')+'：'"></span><span class="text-slate-300" x-text="t(a.eviKey)"></span></div>
+                  <div class="text-accent"><i class="fa-solid fa-lightbulb mr-1"></i><span class="text-slate-500 text-xs" x-text="t('action')+'：'"></span><span x-text="t(a.actKey)"></span></div>
+                  <div class="flex items-center gap-2 pt-1">
+                    <span class="text-[11px] text-slate-500 font-mono mr-auto" x-text="a.id"></span>
+                    <button x-show="a.incident" @click="openReport('incident')" class="px-3 py-1.5 rounded-lg text-xs bg-slate-800/70 hover:bg-slate-700 border border-slate-600 text-slate-200 transition"><i class="fa-solid fa-file-circle-question mr-1"></i><span x-text="t('gen_incident')"></span></button>
+                    <button class="px-3 py-1.5 rounded-lg text-xs border border-slate-600 text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition"><i class="fa-solid fa-bell-slash mr-1"></i><span x-text="t('al_silence')"></span></button>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============== PAGE: DIAGNOSTICS ============== -->
+      <section x-show="page==='diag'" class="fade-page p-5 space-y-5">
+        <!-- Topology chain (moved from dashboard) -->
+        <div class="card rounded-xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-semibold text-slate-300"><i class="fa-solid fa-diagram-project mr-2 text-accent"></i><span x-text="t('topo_title')"></span></h3>
+            <span class="text-xs text-slate-500 font-mono" x-text="t('auto_locate')"></span>
+          </div>
+          <div class="flex items-center gap-1 overflow-x-auto">
+            <template x-for="(n,i) in topo" :key="n.key">
+              <div class="flex items-center gap-1 shrink-0">
+                <div class="topo-node flex flex-col items-center justify-center gap-1 px-4 py-2 rounded-lg border-2 min-w-[110px] h-[78px]"
+                     :class="disconnected && n.bad ? 'bad' : 'ok'">
+                  <i class="fa-solid text-lg" :class="n.icon"></i>
+                  <span class="text-xs font-semibold whitespace-nowrap" x-text="t(n.key)"></span>
+                  <span class="text-[10px] font-mono" x-text="disconnected && n.bad ? 'OFFLINE' : 'OK'"></span>
+                </div>
+                <div class="w-8 h-0.5 rounded"
+                     :style="(!disconnected || i>=2) ? 'background:linear-gradient(90deg,#4ade80,#4ade8066)' : 'background:linear-gradient(90deg,#ef4444,transparent)'"></div>
+              </div>
+            </template>
+          </div>
+          <div x-show="disconnected" class="mt-3 text-xs text-danger">
+            <i class="fa-solid fa-circle-exclamation mr-1"></i><span x-text="t('root_located')"></span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="card rounded-xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-semibold text-slate-300"><i class="fa-solid fa-sitemap mr-2 text-accent"></i><span x-text="t('root_tree')"></span></h3>
+              <span class="text-xs" :class="disconnected?'text-danger':'text-accent'" x-text="disconnected?t('diagnosing'):t('healthy')"></span>
+            </div>
+            <div class="space-y-2 text-sm">
+              <div class="rounded-lg border-l-2 pl-3 py-2" :class="disconnected ? 'border-danger bg-danger/5' : 'border-accent bg-accent/5'">
+                <div class="font-semibold" :class="disconnected?'text-danger':'text-accent'" x-text="disconnected?t('diag_concl_bad'):t('diag_concl_ok')"></div>
+                <div class="text-slate-400 text-xs mt-1" x-text="disconnected?t('diag_evi_bad'):t('diag_evi_ok')"></div>
+              </div>
+              <div class="text-xs text-slate-400 pl-2">
+                <div class="py-1"><i class="fa-solid fa-circle-check text-accent mr-1.5"></i><span x-text="t('lyr_device')"></span></div>
+                <div class="py-1"><i class="fa-solid fa-circle-check text-accent mr-1.5"></i><span x-text="t('lyr_obstruction')"></span></div>
+                <div class="py-1"><i class="fa-solid fa-circle-check text-accent mr-1.5"></i><span x-text="t('lyr_starlink')"></span></div>
+                <div class="py-1" :class="disconnected ? 'text-danger' : ''">
+                  <i :class="disconnected?'fa-solid fa-circle-xmark text-danger':'fa-solid fa-circle-check text-accent'" class="mr-1.5"></i><span x-text="disconnected?t('lyr_local_bad'):t('lyr_local_ok')"></span>
+                </div>
+                <div class="py-1"><i class="fa-solid fa-circle-check text-accent mr-1.5"></i><span x-text="t('lyr_dns')"></span></div>
+              </div>
+            </div>
+          </div>
+          <div class="card rounded-xl p-4">
+            <h3 class="text-sm font-semibold text-slate-300 mb-3"><i class="fa-solid fa-file-export mr-2 text-sky"></i><span x-text="t('gen_report')"></span></h3>
+            <div class="grid grid-cols-2 gap-3">
+              <button @click="openReport('weekly')" class="rounded-xl border border-slate-600 hover:border-accent/50 hover:bg-accent/5 p-4 text-left transition">
+                <i class="fa-solid fa-calendar-week text-accent text-2xl"></i>
+                <div class="font-semibold mt-2 text-slate-100" x-text="t('gen_weekly')"></div>
+                <div class="text-xs text-slate-500 mt-0.5" x-text="t('weekly_sub')"></div>
+              </button>
+              <button @click="openReport('incident')" class="rounded-xl border border-slate-600 hover:border-danger/50 hover:bg-danger/5 p-4 text-left transition">
+                <i class="fa-solid fa-file-circle-question text-danger text-2xl"></i>
+                <div class="font-semibold mt-2 text-slate-100" x-text="t('gen_incident')"></div>
+                <div class="text-xs text-slate-500 mt-0.5" x-text="t('incident_sub')"></div>
+              </button>
+            </div>
+            <div class="mt-4">
+              <div class="text-xs text-slate-400 mb-2" x-text="t('export_fmt')"></div>
+              <div class="flex gap-2">
+                <button @click="fmt='md'" class="px-3 py-1.5 rounded-lg text-xs border transition" :class="fmt==='md'?'bg-accent/20 border-accent/50 text-accent':'border-slate-600 text-slate-400'"><i class="fa-brands fa-markdown mr-1"></i>Markdown</button>
+                <button @click="fmt='pdf'" class="px-3 py-1.5 rounded-lg text-xs border transition" :class="fmt==='pdf'?'bg-accent/20 border-accent/50 text-accent':'border-slate-600 text-slate-400'"><i class="fa-solid fa-file-pdf mr-1"></i>PDF</button>
+                <button @click="fmt='json'" class="px-3 py-1.5 rounded-lg text-xs border transition" :class="fmt==='json'?'bg-accent/20 border-accent/50 text-accent':'border-slate-600 text-slate-400'"><i class="fa-solid fa-code mr-1"></i>JSON</button>
+              </div>
+            </div>
+            <div class="mt-4 p-3 rounded-lg bg-slate-800/40 border border-slate-700/40 text-xs text-slate-400">
+              <i class="fa-solid fa-info-circle text-sky mr-1"></i><span x-text="t('incident_hint')"></span> <span class="font-mono text-slate-300">/data/reports/</span>
+            </div>
+          </div>
+        </div>
+        <div class="card rounded-xl p-4">
+          <h3 class="text-sm font-semibold text-slate-300 mb-3"><i class="fa-solid fa-clock-rotate-left mr-2 text-warn"></i><span x-text="t('history_corr')"></span></h3>
+          <div id="chart-history" style="height:240px"></div>
+        </div>
+      </section>
+
+      <!-- ============== PAGE: SETTINGS ============== -->
+      <section x-show="page==='settings'" class="fade-page p-5 space-y-5">
+        <div class="card rounded-xl p-3 text-xs text-slate-400 flex items-center gap-2">
+          <i class="fa-solid fa-circle-info text-sky"></i><span x-text="t('settings_note')"></span>
+        </div>
+
+        <div class="card rounded-xl p-5">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-1.5 h-5 rounded bg-sky"></span>
+            <h3 class="text-base font-bold text-slate-100" x-text="t('mod_global')"></h3>
+            <span class="text-xs text-slate-500">System Administration · Global</span>
+          </div>
+          <p class="text-xs text-slate-500 mb-4" x-text="t('mod_global_sub')"></p>
+          <div class="rounded-xl border border-slate-700/50 p-4 bg-slate-900/30">
+            <div class="flex items-center gap-2 mb-3"><i class="fa-solid fa-shield-halved text-sky"></i><h4 class="text-sm font-semibold text-slate-200" x-text="t('data_perm')"></h4></div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label class="text-sm"><span class="text-slate-400" x-text="t('access_level')"></span>
+                <select x-model="accessLevel" class="mt-1 w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-200 focus:border-sky outline-none">
+                  <option value="localhost" x-text="t('acc_localhost')"></option>
+                  <option value="lan" x-text="t('acc_lan')"></option>
+                  <option value="custom" x-text="t('acc_custom')"></option>
+                </select></label>
+              <label class="text-sm" x-show="accessLevel==='custom'" x-transition><span class="text-slate-400" x-text="t('ip_whitelist')"></span>
+                <input value="192.168.1.0/24, 10.0.0.0/8" class="mt-1 w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-sky outline-none"></label>
+              <div class="flex items-center justify-between bg-slate-800/40 rounded-lg px-3 py-2.5"><span class="text-sm text-slate-300" x-text="t('token_auth')"></span><div class="toggle" :class="{ on: permToken }" @click="permToken=!permToken"></div></div>
+              <div class="flex items-center justify-between bg-slate-800/40 rounded-lg px-3 py-2.5"><span class="text-sm text-slate-300" x-text="t('anon_telemetry')"></span><div class="toggle" :class="{ on: permAnon }" @click="permAnon=!permAnon"></div></div>
+            </div>
+
+            <!-- API Token management micro-panel (accordion) -->
+            <div x-show="permToken" x-transition.origin.top class="mt-3 rounded-lg border border-sky/30 bg-sky/5 p-3.5">
+              <div class="flex items-center gap-2 mb-2.5">
+                <i class="fa-solid fa-key text-sky text-sm"></i>
+                <span class="text-sm font-semibold text-slate-200" x-text="t('tok_title')"></span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-accent/20 text-accent font-mono" x-text="t('tok_active')"></span>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <code class="flex-1 min-w-[220px] bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-slate-200 select-all truncate"
+                      x-text="tokenShown ? apiToken : maskToken(apiToken)"></code>
+                <div class="flex items-center gap-1.5">
+                  <button @click="tokenShown=!tokenShown" class="w-9 h-9 grid place-items-center rounded-lg border border-slate-600 text-slate-300 hover:bg-slate-800 hover:border-sky/50 transition" :title="tokenShown?t('tok_hide'):t('tok_show')">
+                    <i class="fa-solid" :class="tokenShown?'fa-eye-slash':'fa-eye'"></i>
+                  </button>
+                  <button @click="copyToken()" class="w-9 h-9 grid place-items-center rounded-lg border border-slate-600 hover:bg-slate-800 hover:border-accent/50 transition" :class="tokenCopied?'text-accent border-accent/50':'text-slate-300'" :title="t('tok_copy')">
+                    <i class="fa-solid" :class="tokenCopied?'fa-check':'fa-copy'"></i>
+                  </button>
+                  <button @click="regenToken()" class="w-9 h-9 grid place-items-center rounded-lg border border-slate-600 text-slate-300 hover:bg-slate-800 hover:border-warn/50 transition" :title="t('tok_regen')">
+                    <i class="fa-solid fa-rotate" :class="tokenRegening?'fa-spin':''"></i>
+                  </button>
+                </div>
+              </div>
+              <p class="mt-2 text-[11px] text-slate-500"><i class="fa-solid fa-shield-halved mr-1"></i><span x-text="t('tok_hint')"></span></p>
+            </div>
+
+            <!-- terminal geo-coordinates -->
+            <div class="mt-4 pt-4 border-t border-slate-700/40">
+              <div class="flex items-center gap-2 mb-3 flex-wrap">
+                <i class="fa-solid fa-location-dot text-sky"></i>
+                <h4 class="text-sm font-semibold text-slate-200" x-text="t('geo_coords')"></h4>
+                <span class="text-[11px] px-1.5 py-0.5 rounded font-mono"
+                      :class="geoLocked ? 'bg-accent/20 text-accent' : 'bg-warn/20 text-warn'"
+                      x-text="geoLocked ? t('geo_locked') : t('geo_unlocked')"></span>
+                <span class="ml-auto text-[11px] text-slate-500" x-text="t('geo_source')+'：'+t(geoSource)"></span>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <label class="text-sm"><span class="text-slate-400" x-text="t('geo_lat')"></span>
+                  <input type="number" step="0.000001" x-model="geoLat" :disabled="geoLocked" placeholder="e.g. 39.904200"
+                         class="mt-1 w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-sky outline-none disabled:opacity-60"></label>
+                <label class="text-sm"><span class="text-slate-400" x-text="t('geo_lng')"></span>
+                  <input type="number" step="0.000001" x-model="geoLng" :disabled="geoLocked" placeholder="e.g. 116.407400"
+                         class="mt-1 w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-sky outline-none disabled:opacity-60"></label>
+                <div class="flex items-end gap-2">
+                  <button @click="requestGeo()" :disabled="geoLoading || geoLocked"
+                          class="flex-1 px-3 py-2 rounded-lg text-xs border border-sky/40 text-sky hover:bg-sky/10 transition disabled:opacity-50">
+                    <i class="fa-solid fa-location-crosshairs mr-1" :class="geoLoading?'fa-spin':''"></i><span x-text="t('geo_fetch')"></span>
+                  </button>
+                  <button @click="toggleGeoLock()"
+                          class="flex-1 px-3 py-2 rounded-lg text-xs font-semibold transition"
+                          :class="geoLocked ? 'border border-slate-600 text-slate-300 hover:bg-slate-800' : 'bg-accent text-ink-950 glow-green hover:bg-accent-glow'">
+                    <i class="fa-solid mr-1" :class="geoLocked ? 'fa-lock-open' : 'fa-lock'"></i><span x-text="geoLocked ? t('geo_unlock') : t('geo_lock')"></span>
+                  </button>
+                </div>
+              </div>
+              <p class="mt-2 text-[11px] text-slate-500"><i class="fa-solid fa-circle-info mr-1"></i><span x-text="t('geo_hint')"></span></p>
+            </div>
+          </div>
+          <div class="rounded-xl border border-slate-700/50 p-4 bg-slate-900/30 mt-4">
+            <div class="flex items-center gap-2 mb-3"><i class="fa-solid fa-database text-sky"></i><h4 class="text-sm font-semibold text-slate-200" x-text="t('retention')"></h4></div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <label class="text-sm"><span class="text-slate-400" x-text="t('raw_days')"></span><input type="number" value="7" class="mt-1 w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-sky outline-none"></label>
+              <label class="text-sm"><span class="text-slate-400" x-text="t('prom_days')"></span><input type="number" value="90" class="mt-1 w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-sky outline-none"></label>
+              <label class="text-sm"><span class="text-slate-400" x-text="t('archive_years')"></span><input type="number" value="1" class="mt-1 w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-sky outline-none"></label>
+            </div>
+            <div class="flex items-center justify-between mt-4 bg-slate-800/40 rounded-lg px-3 py-2.5"><span class="text-sm text-slate-300"><i class="fa-solid fa-hard-drive mr-1.5 text-slate-500"></i><span x-text="t('auto_backup')"></span></span><div class="toggle" :class="{ on: backupOn }" @click="backupOn=!backupOn"></div></div>
+          </div>
+        </div>
+
+        <div class="card rounded-xl p-5">
+          <div class="flex items-center gap-2 mb-1"><span class="w-1.5 h-5 rounded bg-accent"></span><h3 class="text-base font-bold text-slate-100" x-text="t('mod_business')"></h3><span class="text-xs text-slate-500">Business Configuration</span></div>
+          <p class="text-xs text-slate-500 mb-4" x-text="t('mod_business_sub')"></p>
+          <div class="rounded-xl border border-slate-700/50 p-4 bg-slate-900/30">
+            <div class="flex items-center justify-between mb-3"><div class="flex items-center gap-2"><i class="fa-solid fa-tower-cell text-accent"></i><h4 class="text-sm font-semibold text-slate-200" x-text="t('probe_mgmt')"></h4></div><button class="text-xs px-2.5 py-1 rounded-lg border border-accent/40 text-accent hover:bg-accent/10 transition"><i class="fa-solid fa-plus mr-1"></i><span x-text="t('add_probe')"></span></button></div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="text-slate-500 text-xs border-b border-slate-700/50"><tr class="text-left">
+                  <th class="py-2 font-medium" x-text="t('node_name')"></th><th class="font-medium" x-text="t('target')"></th><th class="font-medium" x-text="t('type')"></th><th class="font-medium" x-text="t('interval')"></th><th class="font-medium" x-text="t('timeout')"></th><th class="font-medium" x-text="t('status')"></th><th class="font-medium" x-text="t('actions')"></th>
+                </tr></thead>
+                <tbody class="font-mono text-xs">
+                  <tr class="border-b border-slate-800/60"><td class="py-2 text-slate-200" x-text="t('local_gw')"></td><td>192.168.100.1</td><td>ICMP</td><td>30s</td><td>10s</td><td><span class="px-1.5 py-0.5 rounded bg-accent/20 text-accent" x-text="t('enabled')"></span></td><td><i class="fa-solid fa-pen-to-square text-slate-400 hover:text-slate-200 mr-2"></i><i class="fa-solid fa-trash text-slate-400 hover:text-danger"></i></td></tr>
+                  <tr class="border-b border-slate-800/60"><td class="py-2 text-slate-200" x-text="t('public_ping')"></td><td>1.1.1.1</td><td>ICMP</td><td>60s</td><td>5s</td><td><span class="px-1.5 py-0.5 rounded bg-accent/20 text-accent" x-text="t('enabled')"></span></td><td><i class="fa-solid fa-pen-to-square text-slate-400 hover:text-slate-200 mr-2"></i><i class="fa-solid fa-trash text-slate-400 hover:text-danger"></i></td></tr>
+                  <tr class="border-b border-slate-800/60"><td class="py-2 text-slate-200" x-text="t('dns_probe')"></td><td>8.8.8.8</td><td>DNS</td><td>60s</td><td>5s</td><td><span class="px-1.5 py-0.5 rounded bg-accent/20 text-accent" x-text="t('enabled')"></span></td><td><i class="fa-solid fa-pen-to-square text-slate-400 hover:text-slate-200 mr-2"></i><i class="fa-solid fa-trash text-slate-400 hover:text-danger"></i></td></tr>
+                  <tr><td class="py-2 text-slate-200" x-text="t('tls_probe')"></td><td>www.cloudflare.com</td><td>TLS</td><td>120s</td><td>10s</td><td><span class="px-1.5 py-0.5 rounded bg-slate-600/40 text-slate-400" x-text="t('disabled')"></span></td><td><i class="fa-solid fa-pen-to-square text-slate-400 hover:text-slate-200 mr-2"></i><i class="fa-solid fa-trash text-slate-400 hover:text-danger"></i></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="rounded-xl border border-slate-700/50 p-4 bg-slate-900/30 mt-4">
+            <div class="flex items-center gap-2 mb-3"><i class="fa-solid fa-paper-plane text-accent"></i><h4 class="text-sm font-semibold text-slate-200" x-text="t('alert_endpoints')"></h4></div>
+            <div class="space-y-3">
+              <div class="flex items-center gap-3 bg-slate-800/40 rounded-lg px-3 py-2.5"><i class="fa-brands fa-telegram text-sky text-lg w-5"></i><div class="flex-1 grid grid-cols-2 gap-3"><input placeholder="Bot Token" class="bg-slate-900 border border-slate-600 rounded-lg px-3 py-1.5 text-xs font-mono focus:border-sky outline-none"><input placeholder="Chat ID" class="bg-slate-900 border border-slate-600 rounded-lg px-3 py-1.5 text-xs font-mono focus:border-sky outline-none"></div><div class="toggle" :class="{ on: epTg }" @click="epTg=!epTg"></div></div>
+              <div class="flex items-center gap-3 bg-slate-800/40 rounded-lg px-3 py-2.5"><i class="fa-solid fa-webhook text-warn text-lg w-5"></i><input placeholder="Webhook URL (POST)" class="flex-1 bg-slate-900 border border-slate-600 rounded-lg px-3 py-1.5 text-xs font-mono focus:border-warn outline-none"><div class="toggle" :class="{ on: epWh }" @click="epWh=!epWh"></div></div>
+              <div class="flex items-center gap-3 bg-slate-800/40 rounded-lg px-3 py-2.5"><i class="fa-solid fa-envelope text-slate-300 text-lg w-5"></i><div class="flex-1 grid grid-cols-3 gap-3"><input placeholder="SMTP" class="bg-slate-900 border border-slate-600 rounded-lg px-3 py-1.5 text-xs font-mono focus:border-slate-300 outline-none"><input placeholder="587" class="bg-slate-900 border border-slate-600 rounded-lg px-3 py-1.5 text-xs font-mono focus:border-slate-300 outline-none"><input :placeholder="t('recipients')" class="bg-slate-900 border border-slate-600 rounded-lg px-3 py-1.5 text-xs font-mono focus:border-slate-300 outline-none"></div><div class="toggle" :class="{ on: epMail }" @click="epMail=!epMail"></div></div>
+              <div class="flex items-center gap-3 bg-slate-800/40 rounded-lg px-3 py-2.5"><i class="fa-solid fa-house-signal text-accent text-lg w-5"></i><div class="flex-1 grid grid-cols-2 gap-3"><input placeholder="Home Assistant URL" class="bg-slate-900 border border-slate-600 rounded-lg px-3 py-1.5 text-xs font-mono focus:border-accent outline-none"><input placeholder="Access Token" class="bg-slate-900 border border-slate-600 rounded-lg px-3 py-1.5 text-xs font-mono focus:border-accent outline-none"></div><div class="toggle" :class="{ on: epHa }" @click="epHa=!epHa"></div></div>
+            </div>
+            <div class="mt-4 grid grid-cols-2 md:grid-cols-3 gap-3 text-xs">
+              <label class="flex items-center gap-2 text-slate-400"><input type="checkbox" checked class="accent-danger"> <span x-text="t('crit_all')"></span></label>
+              <label class="flex items-center gap-2 text-slate-400"><input type="checkbox" checked class="accent-warn"> <span x-text="t('warn_tg')"></span></label>
+              <label class="flex items-center gap-2 text-slate-400"><input type="checkbox" class="accent-slate-500"> <span x-text="t('night_dnd')"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== Maintenance module: update + heartbeat ===== -->
+        <div class="card rounded-xl p-5">
+          <div class="flex items-center gap-2 mb-1"><span class="w-1.5 h-5 rounded bg-warn"></span><h3 class="text-base font-bold text-slate-100" x-text="t('mod_maint')"></h3><span class="text-xs text-slate-500">Maintenance</span></div>
+          <p class="text-xs text-slate-500 mb-4" x-text="t('mod_maint_sub')"></p>
+
+          <!-- update -->
+          <div class="rounded-xl border border-slate-700/50 p-4 bg-slate-900/30">
+            <div class="flex items-center gap-2 mb-3"><i class="fa-solid fa-cloud-arrow-down text-warn"></i><h4 class="text-sm font-semibold text-slate-200" x-text="t('upd_title')"></h4></div>
+            <div class="flex items-center justify-between flex-wrap gap-3">
+              <div class="text-xs text-slate-400 space-x-4 font-mono">
+                <span><span x-text="t('upd_current')"></span>: <span class="text-slate-200">v1.0.0</span></span>
+                <span><span x-text="t('upd_last_checked')"></span>: <span class="text-slate-300" x-text="lastChecked"></span></span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button @click="checkUpdate()" :disabled="updateState==='checking'||updateState==='downloading'"
+                        class="px-3 py-1.5 rounded-lg text-xs border border-slate-600 text-slate-200 hover:bg-slate-800 transition disabled:opacity-50">
+                  <i class="fa-solid fa-rotate mr-1" :class="updateState==='checking'?'fa-spin':''"></i><span x-text="t('upd_check')"></span>
+                </button>
+                <button @click="checkUpdateNone()" class="px-3 py-1.5 rounded-lg text-[11px] border border-slate-700 text-slate-500 hover:bg-slate-800 transition" title="demo: no-update path">demo: no update</button>
+              </div>
+            </div>
+            <!-- states -->
+            <div class="mt-3 text-sm">
+              <div x-show="updateState==='checking'" class="text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1.5 text-sky"></i><span x-text="t('upd_checking')"></span></div>
+              <div x-show="updateState==='none'" class="rounded-lg bg-accent/5 border-l-2 border-accent p-3 text-slate-300"><i class="fa-solid fa-circle-check text-accent mr-1.5"></i><span x-text="t('upd_none')"></span></div>
+              <div x-show="updateState==='available'" class="rounded-lg bg-warn/5 border-l-2 border-warn p-3 flex items-center justify-between gap-3 flex-wrap">
+                <span class="text-slate-200"><i class="fa-solid fa-gift text-warn mr-1.5"></i><span x-text="t('upd_found')"></span></span>
+                <button @click="startDownload()" class="px-3 py-1.5 rounded-lg text-xs bg-warn/20 text-warn border border-warn/40 hover:bg-warn/30 transition"><i class="fa-solid fa-download mr-1"></i><span x-text="t('upd_download')"></span></button>
+              </div>
+              <div x-show="updateState==='downloading'">
+                <div class="flex items-center justify-between text-xs text-slate-400 mb-1"><span x-text="t('upd_downloading')"></span><span class="font-mono" x-text="updateProgress+'%'"></span></div>
+                <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-warn transition-all" :style="'width:'+updateProgress+'%'"></div></div>
+              </div>
+              <div x-show="updateState==='restart'" class="rounded-lg bg-sky/5 border-l-2 border-sky p-3 flex items-center justify-between gap-3 flex-wrap">
+                <span class="text-slate-200"><i class="fa-solid fa-circle-info text-sky mr-1.5"></i><span x-text="t('upd_restart')"></span></span>
+                <button @click="updateState='idle'; updateProgress=0" class="px-3 py-1.5 rounded-lg text-xs bg-sky/20 text-sky border border-sky/40 hover:bg-sky/30 transition"><i class="fa-solid fa-power-off mr-1"></i><span x-text="t('upd_restart_btn')"></span></button>
+              </div>
+            </div>
+            <p class="mt-3 text-[11px] text-slate-500"><i class="fa-solid fa-lock mr-1"></i><span x-text="t('upd_lock_note')"></span></p>
+            <p class="mt-1 text-[11px] text-slate-500"><i class="fa-solid fa-clock-rotate-left mr-1"></i><span x-text="t('upd_poll_note')"></span></p>
+          </div>
+
+          <!-- heartbeat -->
+          <div class="rounded-xl border border-slate-700/50 p-4 bg-slate-900/30 mt-4">
+            <div class="flex items-center gap-2 mb-3"><i class="fa-solid fa-heart-pulse text-accent"></i><h4 class="text-sm font-semibold text-slate-200" x-text="t('hb_title')"></h4><span class="ml-auto text-[11px] text-accent font-mono" x-text="t('hb_status')"></span></div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <label class="text-sm md:col-span-2"><span class="text-slate-400 text-xs" x-text="t('hb_url')"></span><input value="https://hc-ping.com/2f9a-…-4b71" class="mt-1 w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-200 font-mono text-xs focus:border-accent outline-none"></label>
+              <label class="text-sm"><span class="text-slate-400 text-xs" x-text="t('hb_interval')"></span><input value="60s" class="mt-1 w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-slate-200 font-mono text-xs focus:border-accent outline-none"></label>
+            </div>
+            <div class="mt-3 flex items-center justify-between gap-3 flex-wrap">
+              <p class="text-[11px] text-slate-500 flex-1 min-w-[220px]"><i class="fa-solid fa-circle-info mr-1"></i><span x-text="t('hb_note')"></span></p>
+              <button class="px-3 py-1.5 rounded-lg text-xs border border-accent/40 text-accent hover:bg-accent/10 transition shrink-0"><i class="fa-solid fa-paper-plane mr-1"></i><span x-text="t('hb_test')"></span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3">
+          <button class="px-4 py-2 rounded-lg border border-slate-600 text-slate-300 hover:bg-slate-800 transition text-sm" x-text="t('reset')"></button>
+          <button class="px-4 py-2 rounded-lg bg-accent text-ink-950 font-semibold hover:bg-accent-glow transition text-sm glow-green"><i class="fa-solid fa-floppy-disk mr-1"></i><span x-text="t('save')"></span></button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ===================== MODALS ===================== -->
+  <div x-show="upgradeOpen" x-cloak class="fixed inset-0 z-50 grid place-items-center bg-black/60 backdrop-blur-sm" style="display:none" @keydown.escape.window="upgradeOpen=false">
+    <div class="card rounded-2xl w-[420px] p-5" @click.outside="upgradeOpen=false">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-xl bg-accent/15 grid place-items-center glow-green"><i class="fa-solid fa-gift text-accent text-xl"></i></div>
+        <div><h3 class="font-bold text-slate-100" x-text="t('new_version')"></h3><p class="text-xs text-slate-500" x-text="t('verified')"></p></div>
+      </div>
+      <ul class="mt-4 text-sm text-slate-300 space-y-1.5">
+        <li><i class="fa-solid fa-check text-accent mr-1.5"></i><span x-text="t('up_fix1')"></span></li>
+        <li><i class="fa-solid fa-check text-accent mr-1.5"></i><span x-text="t('up_fix2')"></span></li>
+        <li><i class="fa-solid fa-check text-accent mr-1.5"></i><span x-text="t('up_fix3')"></span></li>
+      </ul>
+      <p class="mt-3 text-xs text-slate-500"><i class="fa-solid fa-circle-info mr-1"></i><span x-text="t('up_note')"></span></p>
+      <div class="mt-5 flex gap-3 justify-end">
+        <button @click="upgradeOpen=false" class="px-4 py-2 rounded-lg border border-slate-600 text-slate-300 hover:bg-slate-800 text-sm" x-text="t('later')"></button>
+        <button @click="upgradeOpen=false" class="px-4 py-2 rounded-lg bg-accent text-ink-950 font-semibold text-sm hover:bg-accent-glow glow-green" x-text="t('upgrade_now')"></button>
+      </div>
+    </div>
+  </div>
+
+  <div x-show="reportOpen" x-cloak class="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm" style="display:none" @keydown.escape.window="reportOpen=false">
+    <div class="w-[480px] max-w-full h-full card rounded-l-2xl rounded-r-none flex flex-col" @click.outside="reportOpen=false">
+      <div class="flex items-center justify-between p-4 border-b border-slate-700/50">
+        <h3 class="font-bold text-slate-100"><i class="fa-solid mr-1.5" :class="reportType==='weekly'?'fa-calendar-week text-accent':'fa-file-circle-question text-danger'"></i><span x-text="reportType==='weekly'?t('weekly_preview'):t('incident_preview')"></span></h3>
+        <button @click="reportOpen=false" class="w-8 h-8 grid place-items-center rounded-lg text-slate-400 hover:bg-slate-800"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-5 space-y-4 text-sm">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-lg bg-slate-800/40 p-3"><div class="text-xs text-slate-500" x-text="t('period')"></div><div class="font-mono text-slate-200" x-text="reportType==='weekly'?'2026-08-19 ~ 08-25':'2026-08-26 14:32'"></div></div>
+          <div class="rounded-lg bg-slate-800/40 p-3"><div class="text-xs text-slate-500" x-text="t('availability')"></div><div class="font-mono text-accent" x-text="reportType==='weekly'?'99.5%':'—'"></div></div>
+          <div class="rounded-lg bg-slate-800/40 p-3"><div class="text-xs text-slate-500" x-text="t('avg_latency')"></div><div class="font-mono text-slate-200">45 ms</div></div>
+          <div class="rounded-lg bg-slate-800/40 p-3"><div class="text-xs text-slate-500" x-text="t('total_outage')"></div><div class="font-mono text-slate-200" x-text="reportType==='weekly'?'8':'1'"></div></div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-500 mb-2" x-text="t('timeline')"></div>
+          <ol class="border-l-2 border-slate-700 ml-2 space-y-2.5 pl-4">
+            <li><span class="font-mono text-xs text-slate-500">14:32:15</span> <span class="text-slate-300" x-text="t('tl1')"></span></li>
+            <li><span class="font-mono text-xs text-slate-500">14:32:45</span> <span class="text-slate-300" x-text="t('tl2')"></span></li>
+            <li><span class="font-mono text-xs text-slate-500">14:32:50</span> <span class="text-slate-300" x-text="t('tl3')"></span></li>
+            <li><span class="font-mono text-xs text-accent">14:35:30</span> <span class="text-accent" x-text="t('tl4')"></span></li>
+            <li><span class="font-mono text-xs text-accent">14:35:42</span> <span class="text-accent" x-text="t('tl5')"></span></li>
+          </ol>
+        </div>
+        <!-- weekly-only: hourly slowdown heatmap -->
+        <div x-show="reportType==='weekly'">
+          <div class="text-xs text-slate-500 mb-2" x-text="t('rep_heatmap')"></div>
+          <div class="space-y-1">
+            <template x-for="(row,ri) in weeklyHeatmap" :key="ri">
+              <div class="flex items-center gap-1">
+                <span class="w-8 text-[10px] text-slate-500 font-mono shrink-0" x-text="row.day"></span>
+                <div class="flex gap-0.5 flex-1">
+                  <template x-for="(v,ci) in row.cells" :key="ci">
+                    <div class="h-4 flex-1 rounded-sm" :style="'background:'+heatColor(v)" :title="row.day+' '+(ci*2)+':00 · '+v+'%'"></div>
+                  </template>
+                </div>
+              </div>
+            </template>
+            <div class="flex items-center gap-1 pt-0.5">
+              <span class="w-8 shrink-0"></span>
+              <div class="flex-1 flex justify-between text-[9px] text-slate-600 font-mono"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+            </div>
+          </div>
+          <div class="flex items-center justify-end gap-1.5 mt-1 text-[10px] text-slate-500">
+            <span x-text="t('rep_fast')"></span>
+            <span class="h-2 w-24 rounded-full" style="background:linear-gradient(90deg,#14351f,#f59e0b,#ef4444)"></span>
+            <span x-text="t('rep_slow')"></span>
+          </div>
+        </div>
+
+        <!-- weekly-only: obstruction timeline -->
+        <div x-show="reportType==='weekly'">
+          <div class="text-xs text-slate-500 mb-2" x-text="t('rep_obs_tl')"></div>
+          <div class="relative h-8 rounded-lg bg-slate-800/50 overflow-hidden border border-slate-700/40">
+            <template x-for="(seg,si) in obsTimeline" :key="si">
+              <div class="absolute top-0 bottom-0 rounded-sm"
+                   :style="'left:'+seg.start+'%;width:'+seg.width+'%;background:'+seg.color+';'"
+                   :title="seg.label"></div>
+            </template>
+          </div>
+          <div class="flex justify-between text-[9px] text-slate-600 font-mono mt-1"><span>08-19</span><span>08-22</span><span>08-25</span></div>
+        </div>
+
+        <div><div class="text-xs text-slate-500 mb-1" x-text="t('root_judge')"></div><div class="rounded-lg bg-danger/5 border-l-2 border-danger p-3 text-slate-300" x-text="t('root_judge_body')"></div></div>
+        <div><div class="text-xs text-slate-500 mb-1" x-text="t('advice')"></div><ul class="text-slate-300 space-y-1 list-disc list-inside"><li x-text="t('adv1')"></li><li x-text="t('adv2')"></li></ul></div>
+      </div>
+      <div class="p-4 border-t border-slate-700/50 flex items-center justify-between">
+        <span class="text-xs text-slate-500"><span x-text="t('export_fmt')"></span>：<span class="text-accent font-mono uppercase" x-text="fmt"></span></span>
+        <button class="px-4 py-2 rounded-lg bg-accent text-ink-950 font-semibold text-sm glow-green"><i class="fa-solid fa-download mr-1"></i><span x-text="t('export')"></span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== SCRIPTS ===================== -->
+  <script>
+    const I18N = {
+      zh: {
+        online:'● ONLINE · 网络正常', offline:'● OFFLINE · 连接中断', loss:'丢包',
+        lang:'语言', upgrade:'检查更新', official:'星链服务大厅', later:'稍后', theme_toggle:'切换白天 / 黑夜模式',
+        auto_refresh:'自动刷新', manual:'手动', refresh_now:'立即刷新',
+        ov_status:'网络状态', ov_ok:'运行正常', ov_down:'连接中断',
+        m_netq:'网络质量', m_thru:'吞吐量', m_obs:'遮挡率', m_signal:'信号质量', m_alerts:'告警', m_device:'设备状态',
+        mild_obs:'轻度遮挡', sb_uptime:'运行时长', sb_firmware:'固件',
+        lat_status:'网络质量稳定。约 10:42 检测到轻微延迟抖动。',
+        route_trace:'路由跟踪', rt_target:'目标', rt_hops:'跳数', rt_avg:'平均延迟',
+        obs_insight:'遮挡概览', dir_sw:'西南', impact:'影响', impact_low:'低', view_details:'查看详情',
+        obs_page_sub:'天线遮挡分布、趋势与影响分析', obs_lvl_mild:'轻度遮挡',
+        obs_trend:'遮挡变化趋势（24 小时）', obs_by_dir:'按方向统计', obs_by_sev:'按严重程度统计',
+        obs_sev_clear:'清晰', obs_sev_mild:'轻度', obs_sev_moderate:'中度', obs_sev_severe:'严重',
+        obs_impact:'对性能的影响', obs_impact_note:'遮挡期间延迟、丢包上升，吞吐量下降，并伴随卫星切换抖动。',
+        obs_recent:'最近遮挡事件', obs_advice_t:'智能建议',
+        obs_adv1:'修剪东南方向低仰角的树木或障碍物。', obs_adv2:'将天线抬高或迁移到视野更开阔的位置。', obs_adv3:'避免屋檐、烟囱遮挡东南低空。',
+        align_title:'校准 Alignment', align_status:'Starlink 已对准 — 指向正确方向。',
+        align_liveview:'实时卫星视图', align_howto_t:'如何解读',
+        align_howto_b:'楔形区域表示期望的指向方向 ± 容差。天线板与橙色指针表示天线的实际指向。若指针位于楔形内，则表示已对准；若在楔形外，请朝楔形方向调整天线。数值每 2 秒实时更新。',
+        al_cur_rot:'当前旋转角', al_rot_rec:'旋转建议', al_tgt_az:'目标方位角', al_bore_err:'准直误差', al_att_unc:'姿态不确定度', al_att_state:'姿态估计状态', al_gps:'可见 GPS 卫星',
+        al_cur_tilt:'当前倾角', al_tilt_rec:'倾角建议', al_bore_el:'准直仰角', al_tgt_el:'目标仰角', al_el_range:'可接受仰角范围', al_actuators:'具备电机', al_act_state:'执行状态',
+        sb_connection:'连接', online_short:'在线', offline_short:'离线', sb_sats:'已连接卫星', sb_temp:'平均温度', sb_location:'位置',
+        demo_toggle:'演示：切换在线 / 断网场景', demo_online:'在线正常', demo_offline:'断网故障',
+        heartbeat:'心跳端点', every60s:'每 60s', auto_locate:'自动故障定位',
+        topo_title:'网络拓扑状态链', root_located:'根因定位：本地路由器节点异常，故障隔离在第 2 跳。',
+        c_ping:'Ping 延迟 / 丢包', c_thru:'吞吐量 (出/入)', c_dishy:'Dishy 物理状态',
+        local_gw:'本地网关', public:'公网', download:'下行', upload:'上行',
+        obstruction_rate:'遮挡率', power:'功耗', dns_time:'DNS 解析', tls_time:'TLS 握手',
+        obs_title:'障碍 / 遮挡天视图', obs_sub:'以天线为中心的遮挡分布热力图（圆心=天顶90°，外圈=地平线0°）',
+        obs_stats:'遮挡统计', main_dir:'主遮挡方向', worst_el:'最严重仰角', clear_view:'清晰视野',
+        clear:'清晰', obstructed:'严重遮挡', by_direction:'各方向遮挡占比',
+        obs_advice:'东南方向低仰角持续遮挡，建议修剪树木或微调天线朝向以改善视野。',
+        ch_latency:'延迟与丢包走势', ch_thru:'实时吞吐量', range:'范围', latency:'延迟', sat_switch:'卫星切换',
+        active_alerts:'活跃告警列表', avail_24h:'24h 可用性', severity:'严重程度', fault_type:'故障类型',
+        target:'影响对象', status:'状态', first_seen:'首次发生', count:'次数',
+        router_offline:'路由器离线', pop_high:'PoP 延迟偏高', critical:'CRITICAL',
+        banner_title:'本地路由器连接中断！', evidence:'判断依据', banner_evidence:'本地网关 ICMP Ping 100% 丢包，连续失败 3 次；Starlink 设备状态 Connected、PoP 延迟正常。',
+        banner_action:'请检查路由器电源与指示灯状态，尝试重启路由器，确认网线连接是否松动。', gen_incident:'生成事故报告',
+        sky_map:'极坐标雷达天顶图', zenith_note:'圆心 90° · 外圈 0°', radar_sub:'绿色荧光点 = 当前可视空域内的 Starlink 卫星实时位置',
+        serving:'SERVING CANDIDATE (主候选卫星)', serving_sub:'当前天线正在对准 / 最佳通信候选',
+        sep_el:'SEPARATION / ELEVATION (偏角 / 仰角)', sep_el_sub:'波束偏差 · 相对水平面仰角',
+        visible_now:'VISIBLE NOW (≥25°) 高仰角可见数', avg_el:'平均仰角 73.4°', distinct:'DISTINCT IN RANGE 有效覆盖数', distinct_sub:'最佳通信几何范围内', sats:'颗',
+        runners_up:'RUNNERS-UP (备选卫星)', sat_table:'详细卫星数据表', sort_hint:'点击表头排序', serving_tag:'主用',
+        r_serving:'主候选卫星', r_runner:'备选卫星', r_visible:'可见卫星', el:'仰角', az:'方位',
+        min_best:'MINUTES BEST', min_sep:'MIN SEP', max_el:'MAX EL', min_range:'MIN RANGE (km)', first_seen2:'FIRST SEEN', last_seen:'LAST SEEN',
+        first_seen:'FIRST SEEN', last_seen:'LAST SEEN',
+        root_tree:'故障根因分析树', diagnosing:'诊断中…', healthy:'健康',
+        diag_concl_bad:'结论：本地路由器离线', diag_concl_ok:'结论：各层链路正常',
+        diag_evi_bad:'判断依据：gRPC 采集正常，本地网关 ICMP 100% 丢包，连续失败 3 次，自动降级主动探测仍失败。',
+        diag_evi_ok:'判断依据：Dishy Connected、PoP 延迟 45ms、丢包 0.4%、本地网关可达。',
+        lyr_device:'设备层：starlink_dish_up=1, state=Connected', lyr_obstruction:'遮挡：currently_obstructed=0, 遮挡率 1.2%',
+        lyr_starlink:'Starlink 网络层：pop_ping_drop_ratio=0.004',
+        lyr_local_bad:'本地网络层：local_router_ping_loss=1.0 → 路由器无响应', lyr_local_ok:'本地网络层：local_router_ping_loss=0',
+        lyr_dns:'DNS/应用层：dns=12ms, tls=38ms',
+        gen_report:'一键生成报告', gen_weekly:'生成周报', weekly_sub:'可用性 · 降速热力图 · 中断分析',
+        incident_sub:'时间线 · 根因 · 证据 · 建议', export_fmt:'导出格式', incident_hint:'事故报告将在故障恢复后自动生成（持续时长 > 5 分钟）。存储：',
+        history_corr:'历史故障关联分析',
+        rep_heatmap:'按小时降速热力图（周一至周日 × 每 2 小时）', rep_fast:'流畅', rep_slow:'严重降速',
+        rep_obs_tl:'遮挡时间轴（本周遮挡事件分布）',
+        settings_note:'系统设置严格区分「全局配置」与「业务配置」两个模块，二者不可合并。',
+        mod_global:'系统管理 — 全局配置', mod_global_sub:'仅放置：数据权限配置 (Data Permissions) 与 历史数据留存设置。',
+        geo_prompt:'需要精准定位以渲染卫星雷达', geo_grant:'点击授权获取当前位置', geo_loading:'正在获取位置…', geo_error:'定位失败，请在下方手动输入终端经纬度',
+        geo_coords:'终端经纬度 (Terminal Location)', geo_lat:'纬度 Latitude', geo_lng:'经度 Longitude',
+        geo_fetch:'获取当前位置', geo_lock:'锁定坐标', geo_unlock:'解锁修改', geo_locked:'已锁定', geo_unlocked:'未锁定',
+        geo_source:'来源', geo_src_none:'未设置', geo_src_browser:'浏览器定位', geo_src_manual:'手动输入',
+        geo_hint:'锁定后该坐标将作为地面站位置用于星历与卫星过顶计算；如需修改请先解锁。',
+        data_perm:'数据权限配置 (Data Permissions)', access_level:'数据访问等级', local_only:'仅本地 (Local Only)', lan_ro:'局域网只读 (LAN Read-Only)', lan_rw:'局域网读写 (LAN Read/Write)',
+        acc_localhost:'仅本机 (Localhost)', acc_lan:'局域网 (LAN)', acc_custom:'自定义 (Custom)',
+        ip_whitelist:'允许访问的 IP 白名单', token_auth:'启用 API Token 访问鉴权', anon_telemetry:'遥测数据匿名化上报',
+        tok_title:'API Token 管理', tok_active:'已启用', tok_show:'显示', tok_hide:'隐藏', tok_copy:'复制', tok_regen:'重新生成',
+        tok_hint:'Token 为敏感凭证，默认打码仅显示头尾；重新生成后旧 Token 立即失效，请妥善保存。',
+        retention:'历史数据留存设置 (Retention)', raw_days:'原始数据保留 (天)', prom_days:'Prometheus 总保留 (天)', archive_years:'长期归档保留 (年)', auto_backup:'启用自动备份 (备份路径 /backup)',
+        mod_business:'业务配置', mod_business_sub:'仅放置：探针节点管理 (Probe Node Management) 与 外发告警端点设置。',
+        probe_mgmt:'探针节点管理 (Probe Node Management)', add_probe:'新增探针',
+        node_name:'节点名称', type:'类型', interval:'间隔', timeout:'超时', actions:'操作', enabled:'启用', disabled:'停用',
+        public_ping:'公网 Ping', dns_probe:'DNS 解析', tls_probe:'TLS 探测',
+        alert_endpoints:'外发告警端点设置 (Alert Endpoints)', recipients:'收件人列表',
+        crit_all:'Critical 走全部渠道', warn_tg:'Warning 仅走 Telegram', night_dnd:'夜间免打扰 (仅 Critical)',
+        reset:'还原默认', save:'保存配置',
+        new_version:'发现新版本 v1.1.0', verified:'后台已静默校验签名',
+        up_fix1:'修复遮挡地图渲染偏移', up_fix2:'新增 Windows 文件占用锁规避逻辑', up_fix3:'告警去重性能优化',
+        up_note:'更新将在后台静默替换文件，完成后自动重新拉起监控服务。', upgrade_now:'立即更新',
+        weekly_preview:'网络性能周报预览', incident_preview:'事故报告预览',
+        period:'统计周期', availability:'可用性', avg_latency:'平均延迟', total_outage:'总中断', timeline:'事故时间线',
+        tl1:'[检测] 本地网关 ping 丢包 100%', tl2:'[确认] 连续 3 次失败，确认路由器离线', tl3:'[告警] 发送 Telegram / 邮件告警',
+        tl4:'[恢复] 本地网关 ping 恢复', tl5:'[确认] 连续 3 次成功，故障恢复',
+        root_judge:'根因判断', root_judge_body:'故障类型：路由器离线 · 依据：本地网关 ICMP 100% 丢包，Starlink 设备正常，已排除遮挡 / Starlink 网络层 / 热降频。',
+        advice:'建议处理事项', adv1:'检查路由器电源稳定性，考虑配置 UPS', adv2:'启用路由器健康监测与自动切换', export:'导出报告',
+        nav_dashboard:'实时看板', nav_satellites:'卫星雷达', nav_alerts:'告警中心', nav_diag:'诊断与报告', nav_settings:'系统设置', nav_obstruction:'遮挡详情', nav_alignment:'校准',
+        tp_user:'用户终端', tp_router:'本地路由器', tp_dishy:'星链天线 Dishy', tp_internet:'互联网 / 公网',
+        al_firing_total:'活跃告警', al_firing:'触发中', al_resolved:'已恢复', al_all:'全部',
+        al_empty_title:'当前无告警', al_empty_sub:'所选条件下没有告警，链路一切正常。',
+        al_silence:'静默',
+        al_obstruct:'天线遮挡', al_thermal:'热降频', al_starlink_out:'Starlink 网络中断', al_dns_slow:'DNS 解析变慢',
+        al_evi_router:'本地网关 ICMP 100% 丢包，连续失败 3 次；Dishy 状态 Connected、PoP 延迟正常，故障隔离在第 2 跳。',
+        al_act_router:'检查路由器电源与网线，尝试重启；建议加装 UPS 并开启故障切换。',
+        al_evi_pop:'PoP 延迟由 45ms 升至 128ms，持续 6 分钟，丢包率 2.1%。',
+        al_act_pop:'多为 Starlink 侧拥塞，通常自动恢复；持续超 15 分钟可提交工单。',
+        al_evi_obs:'东南方向 135° 低仰角遮挡累计 12 次，遮挡率峰值 4.3%，伴随卫星切换抖动。',
+        al_act_obs:'修剪东南方向树木或微调天线朝向以改善视野。',
+        al_evi_therm:'Dishy 温度触发热降频，下行由 156Mbps 降至 92Mbps。',
+        al_act_therm:'改善天线散热或遮阳，高温时段属正常保护行为。',
+        al_evi_slout:'Dishy 状态 no_satellites，PoP 完全不可达，持续 3 分 12 秒。',
+        al_act_slout:'Starlink 侧中断，已随卫星过顶自动恢复，无需本地处理。',
+        al_evi_dns:'DNS 解析时间由 12ms 升至 210ms，命中 5 次。',
+        al_act_dns:'检查上游 DNS 或切换至 1.1.1.1 / 8.8.8.8。',
+        mod_maint:'系统维护 — 升级与心跳', mod_maint_sub:'仅放置：软件在线升级与外部心跳端点配置。',
+        upd_title:'软件在线升级', upd_current:'当前版本', upd_last_checked:'上次检查',
+        upd_check:'检查更新', upd_checking:'正在检查更新…', upd_none:'已是最新版本，暂无更新。',
+        upd_found:'发现新版本 v1.1.0', upd_download:'下载并安装', upd_downloading:'正在下载…',
+        upd_restart:'下载完成，需重启监控服务以完成升级。', upd_restart_btn:'立即重启服务',
+        upd_lock_note:'升级采用后台静默替换，自动规避 Windows 文件占用锁，完成后自动重新拉起服务。',
+        upd_poll_note:'后台每 6 小时轮询 https 云端检查更新；若访问失败则提示「暂无更新」。',
+        hb_title:'心跳端点 (Dead-man Switch)', hb_url:'心跳上报地址', hb_interval:'上报间隔',
+        hb_note:'Agent 定期心跳到外部端点，心跳消失即为最强断网信号。可用 healthchecks.io 或自建极简端点。',
+        hb_test:'发送测试心跳', hb_status:'状态：存活 · 最近 12s 前',
+      },
+      en: {
+        online:'● ONLINE · Network OK', offline:'● OFFLINE · Disconnected', loss:'loss',
+        lang:'Language', upgrade:'Check for updates', official:'Starlink Portal', later:'Later', theme_toggle:'Toggle light / dark mode',
+        auto_refresh:'Auto refresh', manual:'Manual', refresh_now:'Refresh now',
+        ov_status:'Network status', ov_ok:'All systems OK', ov_down:'Disconnected',
+        m_netq:'Network Quality', m_thru:'Throughput', m_obs:'Obstruction', m_signal:'Signal Quality', m_alerts:'Alerts', m_device:'Device Status',
+        mild_obs:'Mild obstruction', sb_uptime:'Uptime', sb_firmware:'Firmware',
+        lat_status:'Network quality is stable. Minor latency spikes detected around 10:42.',
+        route_trace:'Route Trace', rt_target:'Target', rt_hops:'Hops', rt_avg:'Avg latency',
+        obs_insight:'Obstruction Insight', dir_sw:'Southwest', impact:'Impact', impact_low:'Low', view_details:'View Details',
+        obs_page_sub:'Antenna obstruction distribution, trend & impact analysis', obs_lvl_mild:'Mild Obstruction',
+        obs_trend:'Obstruction Trend (24h)', obs_by_dir:'By Direction', obs_by_sev:'By Severity',
+        obs_sev_clear:'Clear', obs_sev_mild:'Mild', obs_sev_moderate:'Moderate', obs_sev_severe:'Severe',
+        obs_impact:'Impact on Performance', obs_impact_note:'During obstruction, latency & loss rise and throughput drops, with satellite-switch jitter.',
+        obs_recent:'Recent Obstruction Events', obs_advice_t:'Smart Advice',
+        obs_adv1:'Trim trees / obstacles at low elevation to the SE.', obs_adv2:'Raise the dish or relocate to a spot with a clearer view.', obs_adv3:'Avoid eaves and chimneys blocking the low SE sky.',
+        align_title:'Alignment', align_status:'Starlink is aligned — pointed in the correct direction.',
+        align_liveview:'Live satellite view', align_howto_t:'How to read this',
+        align_howto_b:'The wedge shows the desired pointing direction ± tolerance. The dish plate and orange needle show where the dish is actually pointing. If the needle is inside the wedge, the dish is aligned. If it’s outside, adjust the dish toward the wedge. Values update live every 2s.',
+        al_cur_rot:'Current rotation', al_rot_rec:'Rotate recommendation', al_tgt_az:'Target azimuth', al_bore_err:'Boresight error', al_att_unc:'Attitude uncertainty', al_att_state:'Attitude estimation state', al_gps:'Satellites in View (GPS)',
+        al_cur_tilt:'Current tilt', al_tilt_rec:'Tilt recommendation', al_bore_el:'Boresight elevation', al_tgt_el:'Target elevation', al_el_range:'Acceptable elevation range', al_actuators:'Has actuators', al_act_state:'Actuation state',
+        sb_connection:'Connection', online_short:'Online', offline_short:'Offline', sb_sats:'Satellites Connected', sb_temp:'Average Temp', sb_location:'Location',
+        demo_toggle:'Demo: toggle online / outage scenario', demo_online:'Online OK', demo_offline:'Outage',
+        heartbeat:'Heartbeat', every60s:'every 60s', auto_locate:'Auto fault location',
+        topo_title:'Network Topology Chain', root_located:'Root cause: local router node abnormal, fault isolated at hop 2.',
+        c_ping:'Ping Latency / Loss', c_thru:'Throughput (DL/UL)', c_dishy:'Dishy Status',
+        local_gw:'Local GW', public:'Public', download:'Down', upload:'Up',
+        obstruction_rate:'Obstruction', power:'Power', dns_time:'DNS time', tls_time:'TLS time',
+        obs_title:'Obstruction Sky-Map', obs_sub:'Obstruction heatmap centered on dish (center=zenith 90°, rim=horizon 0°)',
+        obs_stats:'Obstruction Statistics', main_dir:'Main Obstruction Dir', worst_el:'Worst Elevation', clear_view:'Clear View',
+        clear:'Clear', obstructed:'Heavily obstructed', by_direction:'Obstruction share by direction',
+        obs_advice:'Persistent low-elevation obstruction to the SE — trim trees or fine-tune dish orientation to improve the view.',
+        ch_latency:'Latency & Loss Trend', ch_thru:'Realtime Throughput', range:'Range', latency:'Latency', sat_switch:'Sat switch',
+        active_alerts:'Active Alerts', avail_24h:'24h availability', severity:'Severity', fault_type:'Fault type',
+        target:'Target', status:'Status', first_seen:'First seen', count:'Count',
+        router_offline:'Router offline', pop_high:'High PoP latency', critical:'CRITICAL',
+        banner_title:'Local router link down!', evidence:'Evidence', banner_evidence:'Local gateway ICMP 100% packet loss, 3 consecutive failures; Starlink dish Connected, PoP latency normal.',
+        banner_action:'Check router power & LEDs, try restarting the router, verify cable connections.', gen_incident:'Generate incident report',
+        sky_map:'Polar Sky-Map (Zenith)', zenith_note:'center 90° · rim 0°', radar_sub:'Green dots = live Starlink satellites currently in view',
+        serving:'SERVING CANDIDATE', serving_sub:'Dish is pointed at / best comm candidate',
+        sep_el:'SEPARATION / ELEVATION', sep_el_sub:'Beam offset · elevation above horizon',
+        visible_now:'VISIBLE NOW (≥25°)', avg_el:'avg elevation 73.4°', distinct:'DISTINCT IN RANGE', distinct_sub:'within best comm geometry', sats:'sats',
+        runners_up:'RUNNERS-UP', sat_table:'Satellite Data Table', sort_hint:'click header to sort', serving_tag:'SERVING',
+        r_serving:'Serving candidate', r_runner:'Runner-up', r_visible:'Visible', el:'Elevation', az:'Azimuth',
+        min_best:'MINUTES BEST', min_sep:'MIN SEP', max_el:'MAX EL', min_range:'MIN RANGE (km)', first_seen:'FIRST SEEN', last_seen:'LAST SEEN',
+        root_tree:'Fault Root-Cause Tree', diagnosing:'diagnosing…', healthy:'healthy',
+        diag_concl_bad:'Conclusion: local router offline', diag_concl_ok:'Conclusion: all layers healthy',
+        diag_evi_bad:'Evidence: gRPC OK, local gateway ICMP 100% loss, 3 consecutive failures, proactive probe fallback also failed.',
+        diag_evi_ok:'Evidence: Dishy Connected, PoP 45ms, loss 0.4%, local gateway reachable.',
+        lyr_device:'Device layer: starlink_dish_up=1, state=Connected', lyr_obstruction:'Obstruction: currently_obstructed=0, 1.2%',
+        lyr_starlink:'Starlink network: pop_ping_drop_ratio=0.004',
+        lyr_local_bad:'Local network: local_router_ping_loss=1.0 → router unresponsive', lyr_local_ok:'Local network: local_router_ping_loss=0',
+        lyr_dns:'DNS/app: dns=12ms, tls=38ms',
+        gen_report:'One-click Report', gen_weekly:'Generate Weekly', weekly_sub:'Availability · heatmap · outage analysis',
+        incident_sub:'Timeline · root cause · evidence · advice', export_fmt:'Export format', incident_hint:'Incident reports auto-generate after recovery (duration > 5 min). Stored at:',
+        history_corr:'Historic Fault Correlation',
+        rep_heatmap:'Hourly slowdown heatmap (Mon–Sun × 2h buckets)', rep_fast:'Fast', rep_slow:'Severe',
+        rep_obs_tl:'Obstruction timeline (this week)',
+        settings_note:'Settings is strictly split into "Global Config" and "Business Config" — never merged.',
+        mod_global:'System Administration — Global Config', mod_global_sub:'Only: Data Permissions + history data retention.',
+        geo_prompt:'Precise location is required to render the satellite radar', geo_grant:'Click to authorize current location', geo_loading:'Getting location…', geo_error:'Location failed — enter terminal coordinates manually below',
+        geo_coords:'Terminal Location', geo_lat:'Latitude', geo_lng:'Longitude',
+        geo_fetch:'Get current location', geo_lock:'Lock coordinates', geo_unlock:'Unlock to edit', geo_locked:'Locked', geo_unlocked:'Unlocked',
+        geo_source:'Source', geo_src_none:'Not set', geo_src_browser:'Browser GPS', geo_src_manual:'Manual entry',
+        geo_hint:'Once locked, these coordinates are used as the ground-station position for ephemeris and satellite-pass calculations. Unlock to edit.',
+        data_perm:'Data Permissions', access_level:'Access level', local_only:'Local Only', lan_ro:'LAN Read-Only', lan_rw:'LAN Read/Write',
+        acc_localhost:'Localhost only', acc_lan:'LAN', acc_custom:'Custom',
+        ip_whitelist:'Allowed IP whitelist', token_auth:'Enable API Token auth', anon_telemetry:'Anonymize telemetry',
+        tok_title:'API Token Management', tok_active:'Enabled', tok_show:'Show', tok_hide:'Hide', tok_copy:'Copy', tok_regen:'Regenerate',
+        tok_hint:'The token is a sensitive credential — masked by default, showing only head & tail. Regenerating invalidates the old token immediately; store it safely.',
+        retention:'Retention Settings', raw_days:'Raw data retention (days)', prom_days:'Prometheus total (days)', archive_years:'Long-term archive (years)', auto_backup:'Enable auto backup (path /backup)',
+        mod_business:'Business Configuration', mod_business_sub:'Only: Probe Node Management + alert endpoint settings.',
+        probe_mgmt:'Probe Node Management', add_probe:'Add probe',
+        node_name:'Node name', type:'Type', interval:'Interval', timeout:'Timeout', actions:'Actions', enabled:'Enabled', disabled:'Disabled',
+        public_ping:'Public Ping', dns_probe:'DNS Probe', tls_probe:'TLS Probe',
+        alert_endpoints:'Alert Endpoints', recipients:'Recipients',
+        crit_all:'Critical → all channels', warn_tg:'Warning → Telegram only', night_dnd:'Night DND (Critical only)',
+        reset:'Reset', save:'Save',
+        new_version:'New version v1.1.0', verified:'Signature verified silently',
+        up_fix1:'Fixed obstruction-map render offset', up_fix2:'Added Windows file-lock workaround', up_fix3:'Alert dedup perf optimization',
+        up_note:'Update replaces files silently in background, then auto-restarts the monitor service.', upgrade_now:'Update now',
+        weekly_preview:'Weekly Performance Preview', incident_preview:'Incident Report Preview',
+        period:'Period', availability:'Availability', avg_latency:'Avg latency', total_outage:'Total outages', timeline:'Incident timeline',
+        tl1:'[Detect] local gateway ping 100% loss', tl2:'[Confirm] 3 consecutive failures, router offline', tl3:'[Alert] sent Telegram / email',
+        tl4:'[Recover] local gateway ping restored', tl5:'[Confirm] 3 successes, fault resolved',
+        root_judge:'Root cause', root_judge_body:'Fault: router offline · Evidence: local gateway ICMP 100% loss, Starlink OK, excluded obstruction / Starlink network / thermal throttle.',
+        advice:'Recommendations', adv1:'Check router power stability, consider a UPS', adv2:'Enable router health monitoring & failover', export:'Export',
+        nav_dashboard:'Dashboard', nav_satellites:'Satellites', nav_alerts:'Alerts', nav_diag:'Diagnostics', nav_settings:'Settings', nav_obstruction:'Obstruction', nav_alignment:'Alignment',
+        tp_user:'User Device', tp_router:'Local Router', tp_dishy:'Starlink Dishy', tp_internet:'Internet',
+        al_firing_total:'Active alerts', al_firing:'Firing', al_resolved:'Resolved', al_all:'All',
+        al_empty_title:'No alerts', al_empty_sub:'Nothing matches the current filter — all links healthy.',
+        al_silence:'Silence',
+        al_obstruct:'Antenna obstruction', al_thermal:'Thermal throttle', al_starlink_out:'Starlink outage', al_dns_slow:'DNS slow',
+        al_evi_router:'Local gateway ICMP 100% loss, 3 consecutive failures; Dishy Connected, PoP normal — isolated to hop 2.',
+        al_act_router:'Check router power & cabling, restart it; consider a UPS and failover.',
+        al_evi_pop:'PoP latency rose 45ms→128ms for 6 min, loss 2.1%.',
+        al_act_pop:'Usually Starlink-side congestion and self-recovers; open a ticket if it persists >15 min.',
+        al_evi_obs:'SE 135° low-elevation obstruction hit 12 times, peak rate 4.3%, with satellite-switch jitter.',
+        al_act_obs:'Trim trees to the SE or nudge antenna aim to clear the view.',
+        al_evi_therm:'Dishy temperature triggered thermal throttle, downlink 156→92 Mbps.',
+        al_act_therm:'Improve cooling/shade; normal protective behavior in hot hours.',
+        al_evi_slout:'Dishy state no_satellites, PoP fully unreachable for 3m12s.',
+        al_act_slout:'Starlink-side outage, auto-recovered as satellites passed over. No local action.',
+        al_evi_dns:'DNS resolution rose 12ms→210ms, 5 hits.',
+        al_act_dns:'Check upstream DNS or switch to 1.1.1.1 / 8.8.8.8.',
+        mod_maint:'System Maintenance — Update & Heartbeat', mod_maint_sub:'Only: software online update + external heartbeat endpoint.',
+        upd_title:'Software Online Update', upd_current:'Current version', upd_last_checked:'Last checked',
+        upd_check:'Check for updates', upd_checking:'Checking for updates…', upd_none:'You are on the latest version.',
+        upd_found:'New version v1.1.0 available', upd_download:'Download & install', upd_downloading:'Downloading…',
+        upd_restart:'Download complete — restart the monitor service to finish.', upd_restart_btn:'Restart service now',
+        upd_lock_note:'Update replaces files silently in background, avoids the Windows file-lock, then auto-restarts the service.',
+        upd_poll_note:'Polls the https cloud endpoint every 6h; if unreachable it reports "no update".',
+        hb_title:'Heartbeat Endpoint (Dead-man Switch)', hb_url:'Heartbeat URL', hb_interval:'Interval',
+        hb_note:'The agent pings an external endpoint periodically — a missing heartbeat is the strongest outage signal. Use healthchecks.io or a tiny self-hosted endpoint.',
+        hb_test:'Send test ping', hb_status:'Status: alive · 12s ago',
+      },
+      ja: {
+        online:'● オンライン · ネットワーク正常', offline:'● オフライン · 接続切断', loss:'損失',
+        lang:'言語', upgrade:'更新を確認', official:'Starlink ポータル', later:'後で', theme_toggle:'ライト / ダークモード切替',
+        demo_toggle:'デモ：オンライン / 障害シナリオ切替', demo_online:'オンライン正常', demo_offline:'障害',
+        heartbeat:'ハートビート', every60s:'60秒ごと', auto_locate:'障害自動特定',
+        topo_title:'ネットワークトポロジ状態チェーン', root_located:'根本原因：ローカルルーターノード異常、障害は2ホップ目に隔離。',
+        c_ping:'Ping 遅延 / 損失', c_thru:'スループット (下り/上り)', c_dishy:'Dishy 状態',
+        local_gw:'ローカルGW', public:'パブリック', download:'下り', upload:'上り',
+        obstruction_rate:'障害物', power:'電力', dns_time:'DNS 時間', tls_time:'TLS 時間',
+        obs_title:'障害物スカイマップ', obs_stats:'障害物統計', main_dir:'主な障害物方向', worst_el:'最悪仰角', clear_view:'クリアビュー',
+        clear:'クリア', obstructed:'重度の障害', by_direction:'方向別障害物割合',
+        ch_latency:'遅延と損失の推移', ch_thru:'リアルタイムスループット', range:'範囲', latency:'遅延', sat_switch:'衛星切替',
+        active_alerts:'アクティブアラート', avail_24h:'24時間可用性', severity:'重大度', fault_type:'障害タイプ',
+        target:'対象', status:'状態', first_seen:'初回検出', count:'回数',
+        nav_dashboard:'ダッシュボード', nav_satellites:'衛星', nav_alerts:'アラート', nav_diag:'診断とレポート', nav_settings:'設定',
+        tp_user:'ユーザー端末', tp_router:'ローカルルーター', tp_dishy:'Starlink Dishy', tp_internet:'インターネット',
+        gen_report:'ワンクリックレポート', gen_weekly:'週次レポート生成', gen_incident:'インシデントレポート生成',
+        root_tree:'障害根本原因ツリー', diagnosing:'診断中…', healthy:'正常',
+      },
+      ko: {
+        online:'● 온라인 · 네트워크 정상', offline:'● 오프라인 · 연결 끊김', loss:'손실',
+        lang:'언어', upgrade:'업데이트 확인', official:'Starlink 포털', later:'나중에', theme_toggle:'라이트 / 다크 모드 전환',
+        demo_toggle:'데모: 온라인 / 장애 시나리오 전환', demo_online:'온라인 정상', demo_offline:'장애',
+        heartbeat:'하트비트', every60s:'60초마다', auto_locate:'장애 자동 위치',
+        topo_title:'네트워크 토폴로지 상태 체인', root_located:'근본 원인: 로컬 라우터 노드 이상, 장애는 2번째 홉에 격리됨.',
+        c_ping:'Ping 지연 / 손실', c_thru:'처리량 (다운/업)', c_dishy:'Dishy 상태',
+        local_gw:'로컬 GW', public:'공용', download:'다운', upload:'업',
+        obstruction_rate:'장애물', power:'전력', dns_time:'DNS 시간', tls_time:'TLS 시간',
+        obs_title:'장애물 스카이맵', obs_stats:'장애물 통계', main_dir:'주요 장애물 방향', worst_el:'최악 고도각', clear_view:'선명한 시야',
+        clear:'선명', obstructed:'심한 장애', by_direction:'방향별 장애물 비율',
+        ch_latency:'지연 및 손실 추이', ch_thru:'실시간 처리량', range:'범위', latency:'지연', sat_switch:'위성 전환',
+        active_alerts:'활성 알림', avail_24h:'24시간 가용성', severity:'심각도', fault_type:'장애 유형',
+        target:'대상', status:'상태', first_seen:'최초 감지', count:'횟수',
+        nav_dashboard:'대시보드', nav_satellites:'위성', nav_alerts:'알림', nav_diag:'진단 및 보고서', nav_settings:'설정',
+        tp_user:'사용자 기기', tp_router:'로컬 라우터', tp_dishy:'Starlink Dishy', tp_internet:'인터넷',
+        gen_report:'원클릭 보고서', gen_weekly:'주간 보고서 생성', gen_incident:'인시던트 보고서 생성',
+        root_tree:'장애 근본 원인 트리', diagnosing:'진단 중…', healthy:'정상',
+      },
+      vi: {
+        online:'● TRỰC TUYẾN · Mạng bình thường', offline:'● NGOẠI TUYẾN · Mất kết nối', loss:'mất gói',
+        lang:'Ngôn ngữ', upgrade:'Kiểm tra cập nhật', official:'Cổng Starlink', later:'Để sau', theme_toggle:'Chuyển chế độ Sáng / Tối',
+        demo_toggle:'Demo: chuyển kịch bản trực tuyến / sự cố', demo_online:'Trực tuyến OK', demo_offline:'Sự cố',
+        heartbeat:'Nhịp tim', every60s:'mỗi 60 giây', auto_locate:'Tự động định vị sự cố',
+        topo_title:'Chuỗi trạng thái cấu trúc mạng', root_located:'Nguyên nhân gốc: nút router nội bộ bất thường, sự cố cô lập ở chặng 2.',
+        c_ping:'Độ trễ Ping / Mất gói', c_thru:'Thông lượng (Xuống/Lên)', c_dishy:'Trạng thái Dishy',
+        local_gw:'GW nội bộ', public:'Công cộng', download:'Xuống', upload:'Lên',
+        obstruction_rate:'Che khuất', power:'Công suất', dns_time:'Thời gian DNS', tls_time:'Thời gian TLS',
+        obs_title:'Bản đồ bầu trời che khuất', obs_stats:'Thống kê che khuất', main_dir:'Hướng che khuất chính', worst_el:'Góc ngẩng tệ nhất', clear_view:'Tầm nhìn thông thoáng',
+        clear:'Thông thoáng', obstructed:'Che khuất nặng', by_direction:'Tỷ lệ che khuất theo hướng',
+        ch_latency:'Xu hướng độ trễ & mất gói', ch_thru:'Thông lượng thời gian thực', range:'Phạm vi', latency:'Độ trễ', sat_switch:'Chuyển vệ tinh',
+        active_alerts:'Cảnh báo đang hoạt động', avail_24h:'Khả dụng 24h', severity:'Mức độ', fault_type:'Loại sự cố',
+        target:'Đối tượng', status:'Trạng thái', first_seen:'Phát hiện đầu', count:'Số lần',
+        nav_dashboard:'Bảng điều khiển', nav_satellites:'Vệ tinh', nav_alerts:'Cảnh báo', nav_diag:'Chẩn đoán & Báo cáo', nav_settings:'Cài đặt',
+        tp_user:'Thiết bị người dùng', tp_router:'Router nội bộ', tp_dishy:'Starlink Dishy', tp_internet:'Internet',
+        gen_report:'Báo cáo một chạm', gen_weekly:'Tạo báo cáo tuần', gen_incident:'Tạo báo cáo sự cố',
+        root_tree:'Cây nguyên nhân gốc sự cố', diagnosing:'đang chẩn đoán…', healthy:'khỏe mạnh',
+      },
+      fr: {
+        online:'● EN LIGNE · Réseau OK', offline:'● HORS LIGNE · Déconnecté', loss:'perte',
+        lang:'Langue', upgrade:'Rechercher des mises à jour', official:'Portail Starlink', later:'Plus tard', theme_toggle:'Basculer mode clair / sombre',
+        demo_toggle:'Démo : basculer scénario en ligne / panne', demo_online:'En ligne OK', demo_offline:'Panne',
+        heartbeat:'Battement', every60s:'toutes les 60 s', auto_locate:'Localisation auto des pannes',
+        topo_title:'Chaîne d\'état de topologie réseau', root_located:'Cause racine : nœud routeur local anormal, panne isolée au saut 2.',
+        c_ping:'Latence Ping / Perte', c_thru:'Débit (DL/UL)', c_dishy:'État Dishy',
+        local_gw:'GW local', public:'Public', download:'Desc.', upload:'Mont.',
+        obstruction_rate:'Obstruction', power:'Puissance', dns_time:'Temps DNS', tls_time:'Temps TLS',
+        obs_title:'Carte du ciel d\'obstruction', obs_stats:'Statistiques d\'obstruction', main_dir:'Direction principale', worst_el:'Pire élévation', clear_view:'Vue dégagée',
+        clear:'Dégagé', obstructed:'Fortement obstrué', by_direction:'Obstruction par direction',
+        ch_latency:'Tendance latence & perte', ch_thru:'Débit en temps réel', range:'Plage', latency:'Latence', sat_switch:'Changement sat.',
+        active_alerts:'Alertes actives', avail_24h:'Disponibilité 24h', severity:'Gravité', fault_type:'Type de panne',
+        target:'Cible', status:'État', first_seen:'Première détection', count:'Nombre',
+        nav_dashboard:'Tableau de bord', nav_satellites:'Satellites', nav_alerts:'Alertes', nav_diag:'Diagnostic & Rapports', nav_settings:'Paramètres',
+        tp_user:'Appareil utilisateur', tp_router:'Routeur local', tp_dishy:'Starlink Dishy', tp_internet:'Internet',
+        gen_report:'Rapport en un clic', gen_weekly:'Générer hebdo', gen_incident:'Générer rapport d\'incident',
+        root_tree:'Arbre des causes racines', diagnosing:'diagnostic…', healthy:'sain',
+      },
+      de: {
+        online:'● ONLINE · Netzwerk OK', offline:'● OFFLINE · Getrennt', loss:'Verlust',
+        lang:'Sprache', upgrade:'Nach Updates suchen', official:'Starlink-Portal', later:'Später', theme_toggle:'Hell- / Dunkelmodus umschalten',
+        demo_toggle:'Demo: Online- / Ausfallszenario umschalten', demo_online:'Online OK', demo_offline:'Ausfall',
+        heartbeat:'Heartbeat', every60s:'alle 60 s', auto_locate:'Automatische Fehlerortung',
+        topo_title:'Netzwerktopologie-Statuskette', root_located:'Ursache: lokaler Router-Knoten anormal, Fehler an Hop 2 isoliert.',
+        c_ping:'Ping-Latenz / Verlust', c_thru:'Durchsatz (DL/UL)', c_dishy:'Dishy-Status',
+        local_gw:'Lokales GW', public:'Öffentlich', download:'Down', upload:'Up',
+        obstruction_rate:'Verdeckung', power:'Leistung', dns_time:'DNS-Zeit', tls_time:'TLS-Zeit',
+        obs_title:'Verdeckungs-Himmelskarte', obs_stats:'Verdeckungsstatistik', main_dir:'Hauptverdeckungsrichtung', worst_el:'Schlechtester Winkel', clear_view:'Freie Sicht',
+        clear:'Frei', obstructed:'Stark verdeckt', by_direction:'Verdeckung nach Richtung',
+        ch_latency:'Latenz- & Verlusttrend', ch_thru:'Echtzeit-Durchsatz', range:'Bereich', latency:'Latenz', sat_switch:'Sat-Wechsel',
+        active_alerts:'Aktive Warnungen', avail_24h:'24h-Verfügbarkeit', severity:'Schweregrad', fault_type:'Fehlertyp',
+        target:'Ziel', status:'Status', first_seen:'Erstmals erkannt', count:'Anzahl',
+        nav_dashboard:'Dashboard', nav_satellites:'Satelliten', nav_alerts:'Warnungen', nav_diag:'Diagnose & Berichte', nav_settings:'Einstellungen',
+        tp_user:'Benutzergerät', tp_router:'Lokaler Router', tp_dishy:'Starlink Dishy', tp_internet:'Internet',
+        gen_report:'Ein-Klick-Bericht', gen_weekly:'Wochenbericht erstellen', gen_incident:'Störungsbericht erstellen',
+        root_tree:'Fehler-Ursachenbaum', diagnosing:'Diagnose…', healthy:'gesund',
+      },
+    };
+
+    function slMonitor() {
+      return {
+        lang:'zh', langOpen:false,
+        theme:'dark',
+        langLabels:{ zh:'中文', en:'EN', ja:'日本語', ko:'한국어', vi:'Tiếng Việt', fr:'Français', de:'Deutsch' },
+        langList:[
+          { code:'zh', label:'中文' },
+          { code:'en', label:'English' },
+          { code:'ja', label:'日本語' },
+          { code:'ko', label:'한국어' },
+          { code:'vi', label:'Tiếng Việt' },
+          { code:'fr', label:'Français' },
+          { code:'de', label:'Deutsch' },
+        ],
+        page:'dashboard',
+        disconnected:false, bannerDismissed:false, bannerTime:'',
+        // ----- geolocation -----
+        geoDismissed:false, geoLoading:false, geoError:false, geoLocked:false,
+        geoLat:'', geoLng:'', geoSource:'geo_src_none',
+        upgradeOpen:false, reportOpen:false, reportType:'weekly', fmt:'md',
+        permToken:true, permAnon:false, backupOn:false, accessLevel:'localhost',
+        // ----- API token -----
+        apiToken:'demo-token-0000-not-a-real-key', tokenShown:false, tokenCopied:false, tokenRegening:false,
+        epTg:true, epWh:false, epMail:false, epHa:false,
+        latencyRange:'1h', throughputRange:'1h',
+        // ----- header controls -----
+        globalRange:'1h', autoRefresh:'30s', refreshOpen:false, refreshing:false, _refreshTimer:null,
+        // ----- dashboard sub-state -----
+        latTab:'public',
+        metricCards:[
+          { key:'m_netq',   dot:'#38bdf8', main:'36.8 ms',            sub:'Packet Loss 0.25%',       chart:'line', spark:'0,20 12,14 25,22 37,10 50,18 62,8 75,16 88,6 100,12' },
+          { key:'m_thru',   dot:'#38bdf8', main:'↓215 / ↑23.7',        sub:'Mbps',                    chart:'bars', bars:[10,22,14,26,18,28,16,24,20,30,15,25] },
+          { key:'m_obs',    dot:'#f59e0b', main:'2.7%',               sub:'Mild obstruction',        chart:'area', spark:'0,26 12,24 25,20 37,22 50,14 62,18 75,10 88,16 100,12' },
+          { key:'m_signal', dot:'#4ade80', main:'SNR 11.8 dB',        sub:'Satellites 8',            chart:'area', spark:'0,14 12,12 25,15 37,10 50,13 62,9 75,12 88,8 100,11' },
+          { key:'m_alerts', dot:'#f59e0b', main:'1 Warning',          sub:'No critical alerts',      chart:'line', spark:'0,28 12,28 25,26 37,20 50,24 62,18 75,22 88,16 100,20' },
+          { key:'m_device', dot:'#f97316', main:'43.2 °C',            sub:'Power 41.3 W',            chart:'area', spark:'0,18 12,16 25,20 37,14 50,17 62,12 75,15 88,11 100,13' },
+        ],
+        routeHops:[
+          { ip:'192.168.100.1', name:'本地网关 · Local gateway',            ms:1.2 },
+          { ip:'100.64.0.1',    name:'CGNAT 网关 · CGNAT gateway',          ms:2.1 },
+          { ip:'100.64.1.1',    name:'Carrier 级 NAT · Carrier NAT',        ms:2.8 },
+          { ip:'172.16.0.1',    name:'Starlink POP - Los Angeles, US',      ms:12.3 },
+          { ip:'198.51.100.1',  name:'Starlink 骨干网络 - US',              ms:28.1 },
+          { ip:'203.0.113.5',   name:'Telia 骨干 - Frankfurt, DE',          ms:36.4 },
+          { ip:'93.184.216.34', name:'目标服务器 - example.com',            ms:36.5 },
+        ],
+        obsDots:[
+          { x:70,  y:70, c:'#4ade80' }, { x:110, y:64, c:'#4ade80' }, { x:90, y:48, c:'#4ade80' },
+          { x:52,  y:78, c:'#f59e0b' }, { x:132, y:78, c:'#4ade80' }, { x:120, y:52, c:'#f59e0b' },
+          { x:60,  y:58, c:'#f97316' }, { x:44,  y:86, c:'#ef4444' }, { x:100, y:36, c:'#4ade80' },
+        ],
+        // ----- Obstruction details page -----
+        obsByDir:[
+          { dir:'N',  pct:8,  c:'#38bdf8' },
+          { dir:'E',  pct:18, c:'#f59e0b' },
+          { dir:'S',  pct:34, c:'#f97316' },
+          { dir:'W',  pct:14, c:'#38bdf8' },
+        ],
+        obsBySev:[
+          { key:'obs_sev_clear',    pct:88, c:'#4ade80' },
+          { key:'obs_sev_mild',     pct:8,  c:'#f59e0b' },
+          { key:'obs_sev_moderate', pct:3,  c:'#f97316' },
+          { key:'obs_sev_severe',   pct:1,  c:'#ef4444' },
+        ],
+        obsEvents:[
+          { t:'08-27 14:32', dir:'SE 135°', dur:'22 min', c:'#ef4444' },
+          { t:'08-26 09:14', dir:'S 160°',  dur:'6 min',  c:'#f97316' },
+          { t:'08-25 21:03', dir:'E 95°',   dur:'5 min',  c:'#f59e0b' },
+          { t:'08-24 18:41', dir:'SE 132°', dur:'14 min', c:'#ef4444' },
+        ],
+        // ----- Alignment page -----
+        rotationParams:[
+          { k:'al_cur_rot',   v:'-1.5°',        good:false },
+          { k:'al_rot_rec',   v:'1.57° ↻',      good:true  },
+          { k:'al_tgt_az',    v:'0.1° ±20°',    good:false },
+          { k:'al_bore_err',  v:'0.43° · ideal <5°', good:true },
+          { k:'al_att_unc',   v:'±0.52°',       good:false },
+          { k:'al_att_state', v:'Converged',    good:false },
+          { k:'al_gps',       v:'19 satellites',good:false },
+        ],
+        tiltParams:[
+          { k:'al_cur_tilt',  v:'14.5°',   good:false },
+          { k:'al_tilt_rec',  v:'0.22° ↓', good:true  },
+          { k:'al_bore_el',   v:'76.2°',   good:false },
+          { k:'al_tgt_el',    v:'76.0°',   good:false },
+          { k:'al_el_range',  v:'65–80°',  good:false },
+          { k:'al_actuators', v:'No',      good:false },
+          { k:'al_act_state', v:'Idle',    good:false },
+        ],
+        charts:{},
+        // ----- Alerts page state -----
+        alertFilter:'all',      // all | critical | warning | info
+        alertGroup:'firing',    // firing | resolved
+        expandedAlert:null,
+        // ----- Update / maintenance state -----
+        updateState:'idle',     // idle | checking | none | available | downloading | restart
+        updateProgress:0,
+        lastChecked:'2026-08-26 09:12',
+        menu:[
+          { id:'dashboard', key:'nav_dashboard', icon:'fa-chart-line' },
+          { id:'satellites', key:'nav_satellites', icon:'fa-satellite' },
+          { id:'obstruction', key:'nav_obstruction', icon:'fa-circle-radiation' },
+          { id:'alignment', key:'nav_alignment', icon:'fa-crosshairs' },
+          { id:'alerts', key:'nav_alerts', icon:'fa-bell', badgeKey:'firing' },
+          { id:'diag', key:'nav_diag', icon:'fa-stethoscope', badge:'1' },
+          { id:'settings', key:'nav_settings', icon:'fa-gear' },
+        ],
+        topo:[
+          { key:'tp_user', icon:'fa-laptop', bad:false },
+          { key:'tp_router', icon:'fa-network-wired', bad:true },
+          { key:'tp_dishy', icon:'fa-satellite-dish', bad:false },
+          { key:'tp_internet', icon:'fa-globe', bad:false },
+        ],
+        sats:[
+          { name:'STARLINK-3801', norad:'52356', minutes:'1.2', sep:'2.8°', el:'65.3°', range:'510.5', first:'14:18:02', last:'14:19:14', serving:true },
+          { name:'STARLINK-2680', norad:'48604', minutes:'0.9', sep:'8.5°', el:'58.1°', range:'547.2', first:'14:18:30', last:'14:19:22' },
+          { name:'STARLINK-4097', norad:'49233', minutes:'1.0', sep:'14.8°', el:'49.6°', range:'612.0', first:'14:17:55', last:'14:18:58' },
+          { name:'STARLINK-3055', norad:'47812', minutes:'0.7', sep:'18.2°', el:'44.3°', range:'638.4', first:'14:17:40', last:'14:18:25' },
+          { name:'STARLINK-6210', norad:'53110', minutes:'0.8', sep:'21.6°', el:'38.7°', range:'671.9', first:'14:17:12', last:'14:17:58' },
+        ],
+        // ----- Alerts sample data -----
+        alerts:[
+          { id:'INC-2043', sev:'critical', typeKey:'router_offline', target:'192.168.100.1', status:'firing', first:'2026-08-26 14:32:15', count:1,
+            eviKey:'al_evi_router', actKey:'al_act_router', incident:true },
+          { id:'INC-2039', sev:'warning', typeKey:'pop_high', target:'Starlink PoP', status:'firing', first:'2026-08-26 13:58:40', count:3,
+            eviKey:'al_evi_pop', actKey:'al_act_pop', incident:false },
+          { id:'INC-2035', sev:'warning', typeKey:'al_obstruct', target:'Dishy SE 135°', status:'firing', first:'2026-08-26 11:20:07', count:12,
+            eviKey:'al_evi_obs', actKey:'al_act_obs', incident:false },
+          { id:'INC-2028', sev:'info', typeKey:'al_thermal', target:'Dishy', status:'firing', first:'2026-08-26 12:44:31', count:2,
+            eviKey:'al_evi_therm', actKey:'al_act_therm', incident:false },
+          { id:'INC-2012', sev:'critical', typeKey:'al_starlink_out', target:'Starlink Net', status:'resolved', first:'2026-08-25 21:03:11', count:1,
+            eviKey:'al_evi_slout', actKey:'al_act_slout', incident:true },
+          { id:'INC-2007', sev:'warning', typeKey:'pop_high', target:'Starlink PoP', status:'resolved', first:'2026-08-25 21:14:02', count:3,
+            eviKey:'al_evi_pop', actKey:'al_act_pop', incident:false },
+          { id:'INC-1998', sev:'info', typeKey:'al_dns_slow', target:'8.8.8.8', status:'resolved', first:'2026-08-24 09:41:55', count:5,
+            eviKey:'al_evi_dns', actKey:'al_act_dns', incident:false },
+        ],
+        // ----- Weekly report: hourly slowdown heatmap (7 days × 12 two-hour buckets, value = % slowdown) -----
+        weeklyHeatmap:[
+          { day:'Mon', cells:[2,1,0,3,5,8,22,35,18,10,6,3] },
+          { day:'Tue', cells:[1,0,2,4,3,6,15,28,42,20,9,4] },
+          { day:'Wed', cells:[3,2,1,2,4,7,12,19,25,14,8,5] },
+          { day:'Thu', cells:[0,1,3,5,4,9,18,55,60,30,12,6] },
+          { day:'Fri', cells:[2,1,0,2,6,10,20,33,26,16,7,3] },
+          { day:'Sat', cells:[4,3,2,1,3,5,9,14,11,8,5,2] },
+          { day:'Sun', cells:[1,0,1,2,3,4,7,10,8,6,3,1] },
+        ],
+        // ----- Weekly report: obstruction timeline segments (% of 7-day span) -----
+        obsTimeline:[
+          { start:8,  width:4,  color:'#f59e0b', label:'08-19 SE 135° · 遮挡率 2.1% · 8min' },
+          { start:26, width:6,  color:'#ef4444', label:'08-21 SE 140° · 遮挡率 4.3% · 14min' },
+          { start:44, width:3,  color:'#f59e0b', label:'08-22 E 95° · 遮挡率 1.8% · 5min' },
+          { start:63, width:9,  color:'#ef4444', label:'08-24 SE 132° · 遮挡率 5.0% · 22min' },
+          { start:82, width:3,  color:'#f97316', label:'08-25 S 160° · 遮挡率 3.2% · 6min' },
+        ],
+        // radar point roles: serving | runner | visible
+        radarRoles:{ serving:'#4ade80', runner:'#f59e0b', visible:'#38bdf8' },
+        // 8 directional obstruction bars (N,NE,E,SE,S,SW,W,NW)
+        obstructionBars:[
+          {dir:'N', h:'12%', c:'#1e3a5f', style:'background:#0b1220'},
+          {dir:'NE', h:'18%', c:'#1e3a5f', style:'background:#0b1220'},
+          {dir:'E', h:'24%', c:'#f59e0b', style:'background:#0b1220'},
+          {dir:'SE', h:'78%', c:'#ef4444', style:'background:#0b1220'},
+          {dir:'S', h:'34%', c:'#f97316', style:'background:#0b1220'},
+          {dir:'SW', h:'20%', c:'#1e3a5f', style:'background:#0b1220'},
+          {dir:'W', h:'14%', c:'#1e3a5f', style:'background:#0b1220'},
+          {dir:'NW', h:'22%', c:'#1e3a5f', style:'background:#0b1220'},
+        ],
+
+        t(k){
+          const d=I18N[this.lang];
+          if(d && d[k]!==undefined) return d[k];
+          if(I18N.en && I18N.en[k]!==undefined) return I18N.en[k]; // graceful fallback
+          if(I18N.zh && I18N.zh[k]!==undefined) return I18N.zh[k];
+          return k;
+        },
+        setLang(l){ this.lang=l; this.langOpen=false; this.$nextTick(()=>{ this.updateChartTitles(); }); },
+        setAutoRefresh(opt){
+          this.autoRefresh=opt; this.refreshOpen=false;
+          if(this._refreshTimer){ clearInterval(this._refreshTimer); this._refreshTimer=null; }
+          if(opt!=='manual'){
+            const ms = opt==='5s'?5000 : opt==='30s'?30000 : 60000;
+            this._refreshTimer=setInterval(()=>this.manualRefresh(), ms);
+          }
+        },
+        manualRefresh(){
+          this.refreshing=true;
+          // re-render the currently visible charts to simulate a data refresh
+          if(this.page==='dashboard'){ this.initLatency(); this.initThroughput(); }
+          if(this.page==='satellites'){ this.initRadar(); }
+          if(this.page==='diag'){ this.initHistory(); }
+          setTimeout(()=>{ this.refreshing=false; }, 600);
+        },
+        toggleTheme(){
+          this.theme = this.theme==='dark' ? 'light' : 'dark';
+          this.applyTheme();
+          this.$nextTick(()=>{ this.reinitCharts(); });
+        },
+        applyTheme(){
+          const root=document.documentElement;
+          if(this.theme==='light'){ root.classList.remove('dark'); root.classList.add('light'); root.style.colorScheme='light'; }
+          else { root.classList.remove('light'); root.classList.add('dark'); root.style.colorScheme='dark'; }
+        },
+        reinitCharts(){
+          // dispose so ECharts picks up the new light/dark theme, then rebuild whatever is visible
+          Object.keys(this.charts).forEach(k=>{ try{ this.charts[k]&&this.charts[k].dispose(); }catch(e){} delete this.charts[k]; });
+          if(this.page==='dashboard'){ this.initLatency(); this.initThroughput(); }
+          if(this.page==='satellites'){ this.initRadar(); }
+          if(this.page==='diag'){ this.initHistory(); }
+          if(this.page==='obstruction'){ this.initObsTrend(); }
+        },
+
+        init() {
+          this.applyTheme();
+          // default to ONLINE/normal sample; use the header toggle to preview the outage scenario
+          this.bannerTime=new Date().toLocaleString('zh-CN',{hour12:false});
+          this.$nextTick(()=>{ this.initLatency(); this.initThroughput(); });
+          this.setAutoRefresh(this.autoRefresh);
+          window.addEventListener('resize', ()=>{ Object.values(this.charts).forEach(c=>c&&c.resize()); });
+        },
+
+        go(id){
+          this.page=id;
+          this.$nextTick(()=>{
+            if(id==='dashboard'){ this.resizeCharts(); }
+            if(id==='satellites') this.initRadar();
+            if(id==='diag'){ this.initHistory(); }
+            if(id==='obstruction'){ this.initObsTrend(); }
+          });
+        },
+
+        // ---------- alerts ----------
+        get filteredAlerts(){
+          return this.alerts.filter(a =>
+            a.status===this.alertGroup &&
+            (this.alertFilter==='all' || a.sev===this.alertFilter));
+        },
+        alertCount(sev){ return this.alerts.filter(a=>a.status==='firing' && (sev==='all'||a.sev===sev)).length; },
+        heatColor(v){
+          // 0..60% slowdown → dark-green → amber → red
+          const t=Math.min(1, v/60);
+          if(t<0.5){ const k=t/0.5; return `rgb(${Math.round(20+215*k)},${Math.round(53+92*k)},${Math.round(31*(1-k)+11*k)})`; }
+          const k=(t-0.5)/0.5; return `rgb(${Math.round(245-6*k)},${Math.round(158-90*k)},${Math.round(11+57*k)})`;
+        },
+        toggleAlert(id){ this.expandedAlert = this.expandedAlert===id ? null : id; },
+        sevClass(sev){
+          return sev==='critical' ? 'bg-danger/20 text-danger'
+               : sev==='warning'  ? 'bg-warn/20 text-warn'
+               : 'bg-sky/20 text-sky';
+        },
+        sevLabel(sev){ return sev==='critical'?'Critical':sev==='warning'?'Warning':'Info'; },
+
+        // ---------- API token ----------
+        maskToken(tok){
+          if(!tok) return '';
+          const m=tok.match(/^(sk_live_)?(.*)$/);
+          const prefix = m[1] || '';
+          const body = m[2] || tok;
+          if(body.length<=8) return prefix+'*'.repeat(body.length);
+          return prefix + body.slice(0,4) + '*'.repeat(Math.max(6, body.length-8)) + body.slice(-4);
+        },
+        copyToken(){
+          const done=()=>{ this.tokenCopied=true; setTimeout(()=>this.tokenCopied=false, 1500); };
+          if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(this.apiToken).then(done).catch(done); }
+          else { done(); }
+        },
+        regenToken(){
+          this.tokenRegening=true;
+          setTimeout(()=>{
+            const hex='0123456789abcdef';
+            let s=''; for(let i=0;i<28;i++) s+=hex[Math.floor(Math.random()*16)];
+            this.apiToken='sk_live_'+s;
+            this.tokenShown=false; this.tokenRegening=false;
+          }, 700);
+        },
+
+        // ---------- geolocation ----------
+        requestGeo(){
+          if(this.geoLocked) return;
+          this.geoError=false; this.geoLoading=true;
+          if(!('geolocation' in navigator)){
+            // fallback: fill sample coordinates (Beijing) so the prototype stays demoable
+            setTimeout(()=>{ this.geoLat='39.904200'; this.geoLng='116.407400'; this.geoSource='geo_src_manual'; this.geoLoading=false; }, 600);
+            return;
+          }
+          navigator.geolocation.getCurrentPosition(
+            pos=>{
+              this.geoLat = pos.coords.latitude.toFixed(6);
+              this.geoLng = pos.coords.longitude.toFixed(6);
+              this.geoSource='geo_src_browser';
+              this.geoLoading=false; this.geoDismissed=true;
+            },
+            err=>{
+              // permission denied / unavailable → drop sample data so user can still proceed
+              this.geoLoading=false; this.geoError=true;
+              this.geoLat='39.904200'; this.geoLng='116.407400'; this.geoSource='geo_src_manual';
+            },
+            { enableHighAccuracy:true, timeout:8000, maximumAge:0 }
+          );
+        },
+        toggleGeoLock(){
+          if(this.geoLocked){ this.geoLocked=false; return; }
+          if(this.geoLat==='' || this.geoLng===''){ this.geoError=true; this.page='settings'; return; }
+          this.geoLocked=true; this.geoDismissed=true;
+          if(this.geoSource==='geo_src_none') this.geoSource='geo_src_manual';
+          // coordinates locked → radar/ephemeris would recompute here
+          this.$nextTick(()=>{ if(this.page==='satellites') this.initRadar(); });
+        },
+
+        // ---------- update / maintenance ----------
+        checkUpdate(){
+          this.updateState='checking';
+          setTimeout(()=>{
+            // demo: pretend a new version is found
+            this.updateState='available';
+            this.lastChecked=new Date().toLocaleString('zh-CN',{hour12:false});
+          }, 1600);
+        },
+        checkUpdateNone(){
+          this.updateState='checking';
+          setTimeout(()=>{ this.updateState='none'; this.lastChecked=new Date().toLocaleString('zh-CN',{hour12:false}); }, 1600);
+        },
+        startDownload(){
+          this.updateState='downloading'; this.updateProgress=0;
+          const t=setInterval(()=>{
+            this.updateProgress=Math.min(100, this.updateProgress+Math.round(8+Math.random()*14));
+            if(this.updateProgress>=100){ clearInterval(t); this.updateState='restart'; }
+          }, 260);
+        },
+        setRange(which, r){
+          if(which==='latency'){ this.latencyRange=r; this.initLatency(); }
+          else { this.throughputRange=r; this.initThroughput(); }
+        },
+        setGlobalRange(r){
+          this.globalRange=r; this.latencyRange=r; this.throughputRange=r;
+          if(this.page==='dashboard'){ this.$nextTick(()=>{ this.initLatency(); this.initThroughput(); }); }
+        },
+        toggleScenario(){
+          this.disconnected=!this.disconnected;
+          if(this.disconnected){ this.bannerDismissed=false; this.bannerTime=new Date().toLocaleString('zh-CN',{hour12:false}); }
+          this.$nextTick(()=>{ this.initLatency(); this.initThroughput(); });
+        },
+        openUpgrade(){ this.upgradeOpen=true; },
+        openIncident(){ this.reportType='incident'; this.reportOpen=true; this.page='diag'; },
+        openReport(t){ this.reportType=t; this.reportOpen=true; },
+
+        // ---------- helpers: fake series ----------
+        genLatency(range){
+          let n, step, fmt;
+          if(range==='15m'){ n=15; step=1; fmt=i=>this._clk(-i*1, 'min'); }
+          else if(range==='1h'){ n=24; step=5; fmt=i=>this._clk(-i*5,'min'); }
+          else { n=24; step=15; fmt=i=>this._clk(-i*15,'min'); }
+          const times=[], lat=[], loss=[];
+          for(let i=n-1;i>=0;i--){ times.push(fmt(i));
+            const base = 30 + Math.round(Math.sin(i/3)*15) + Math.round(Math.random()*10) + 20; lat.push(base);
+            loss.push(+(Math.random()*2).toFixed(1));
+          }
+          const ev = (range==='15m')?[4,9,12] : (range==='1h')?[3,11,19] : [4,11,18];
+          const events = ev.map(i=>[i, lat[i]]);
+          return { times, lat, loss, events };
+        },
+        genThroughput(range){
+          let n, step, fmt;
+          if(range==='15m'){ n=15; step=1; fmt=i=>this._clk(-i*1,'min'); }
+          else if(range==='1h'){ n=24; step=5; fmt=i=>this._clk(-i*5,'min'); }
+          else { n=24; step=15; fmt=i=>this._clk(-i*15,'min'); }
+          const times=[], dl=[], ul=[];
+          for(let i=n-1;i>=0;i--){ times.push(fmt(i)); dl.push(100+Math.round(Math.random()*50)); ul.push(10+Math.round(Math.random()*10)); }
+          return { times, dl, ul };
+        },
+        _clk(offMin, unit){
+          const d = new Date(Date.now()+offMin*60*1000);
+          const hh=d.getHours().toString().padStart(2,'0'), mm=d.getMinutes().toString().padStart(2,'0');
+          return unit==='min' ? hh+':'+mm : hh+':00';
+        },
+
+        // ---------- charts ----------
+        resizeCharts(){ Object.values(this.charts).forEach(c=>c&&c.resize()); },
+
+        initLatency(){
+          const el=document.getElementById('chart-latency'); if(!el) return;
+          if(!this.charts.latency) this.charts.latency=echarts.init(el, this.theme==='dark'?'dark':null);
+          const ch=this.charts.latency;
+          const { times, lat, loss, events } = this.genLatency(this.latencyRange);
+          ch.setOption({
+            backgroundColor:'transparent',
+            tooltip:{ trigger:'axis', backgroundColor:'#111a28', borderColor:'#334155', textStyle:{color:'#e2e8f0'} },
+            grid:{ left:46, right:46, top:18, bottom:30 },
+            xAxis:{ type:'category', data:times, axisLine:{lineStyle:{color:'#334155'}}, axisLabel:{color:'#64748b', fontSize:10} },
+            yAxis:[
+              { type:'value', name:'ms', min:20, max:100, nameTextStyle:{color:'#64748b'}, splitLine:{lineStyle:{color:'#1e293b'}}, axisLabel:{color:'#64748b'} },
+              { type:'value', name:'%', min:0, max:5, splitLine:{show:false}, axisLabel:{color:'#ef4444'} },
+            ],
+            series:[
+              { name:this.t('latency'), type:'line', smooth:true, symbol:'none', data:lat,
+                lineStyle:{color:'#4ade80', width:2.5},
+                areaStyle:{ color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'rgba(74,222,128,.25)'},{offset:1,color:'rgba(74,222,128,0)'}]) } },
+              { name:this.t('loss'), type:'line', yAxisIndex:1, smooth:true, symbol:'none', data:loss, lineStyle:{color:'#ef4444', width:1.5, type:'dashed'} },
+              { name:this.t('sat_switch'), type:'scatter', data:events, symbolSize:11,
+                itemStyle:{ color:'#f59e0b', borderColor:'#fff', borderWidth:1, shadowBlur:8, shadowColor:'#f59e0b' },
+                tooltip:{ formatter:p=>'★ '+this.t('sat_switch')+'<br/>'+times[p.data[0]]+' · '+p.data[1]+'ms' } },
+            ],
+          }, true);
+        },
+
+        initThroughput(){
+          const el=document.getElementById('chart-throughput'); if(!el) return;
+          if(!this.charts.throughput) this.charts.throughput=echarts.init(el, this.theme==='dark'?'dark':null);
+          const ch=this.charts.throughput;
+          const { times, dl, ul } = this.genThroughput(this.throughputRange);
+          ch.setOption({
+            backgroundColor:'transparent',
+            tooltip:{ trigger:'axis', backgroundColor:'#111a28', borderColor:'#334155', textStyle:{color:'#e2e8f0'}, valueFormatter:v=>v+' Mbps' },
+            grid:{ left:46, right:20, top:18, bottom:30 },
+            xAxis:{ type:'category', boundaryGap:false, data:times, axisLine:{lineStyle:{color:'#334155'}}, axisLabel:{color:'#64748b', fontSize:10} },
+            yAxis:{ type:'value', name:'Mbps', nameTextStyle:{color:'#64748b'}, splitLine:{lineStyle:{color:'#1e293b'}}, axisLabel:{color:'#64748b'} },
+            series:[
+              { name:this.t('download'), type:'line', smooth:true, symbol:'none', data:dl,
+                lineStyle:{color:'#4ade80', width:2.5},
+                areaStyle:{ color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'rgba(74,222,128,.45)'},{offset:1,color:'rgba(74,222,128,.02)'}]) } },
+              { name:this.t('upload'), type:'line', smooth:true, symbol:'none', data:ul,
+                lineStyle:{color:'#38bdf8', width:2.5},
+                areaStyle:{ color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'rgba(56,189,248,.40)'},{offset:1,color:'rgba(56,189,248,.02)'}]) } },
+            ],
+          }, true);
+        },
+
+        updateChartTitles(){
+          if(this.charts.latency) this.initLatency();
+          if(this.charts.throughput) this.initThroughput();
+          if(this.charts.history) this.initHistory();
+        },
+
+        initRadar(){
+          const el=document.getElementById('chart-radar'); if(!el) return;
+          if(this.charts.radar){ this.charts.radar.resize(); return; }
+          const ch=echarts.init(el, this.theme==='dark'?'dark':null); this.charts.radar=ch;
+          // build three role-based series so points read differently
+          const mk=(az,el0,name)=>({ value:[az, 90-el0], name, el:el0.toFixed(1) });
+          const runnersData=[
+            mk(60, 58.1, 'STARLINK-2680'), mk(150, 49.6, 'STARLINK-4097'),
+            mk(240, 44.3, 'STARLINK-3055'), mk(310, 38.7, 'STARLINK-6210') ];
+          const visibleData=[];
+          for(let i=0;i<66;i++){ visibleData.push(mk(Math.random()*360, 25+Math.random()*60, 'STARLINK-'+(1000+Math.floor(Math.random()*8000)))); }
+          const servingData=[ mk(12, 65.3, 'STARLINK-3801') ];
+          const tf = p => '<b>'+p.data.name+'</b><br/>'+this.t('el')+': '+p.data.el+'° · '+this.t('az')+': '+Math.round(p.data.value[0])+'°';
+          ch.setOption({
+            backgroundColor:'transparent', polar:{ center:['50%','52%'], radius:'80%' },
+            legend:{ bottom:0, textStyle:{color:'#94a3b8', fontSize:10}, itemWidth:9, itemHeight:9,
+              data:[ this.t('r_serving'), this.t('r_runner'), this.t('r_visible') ] },
+            angleAxis:{ min:0, max:360, startAngle:90, axisLine:{lineStyle:{color:'#233044'}}, axisLabel:{color:'#475569', fontSize:9, formatter:'{value}°'}, splitLine:{lineStyle:{color:'#1a2433'}} },
+            radiusAxis:{ min:0, max:90, inverse:true, axisLine:{show:false}, axisLabel:{color:'#475569', fontSize:9, formatter:v=>v+'°'}, splitLine:{lineStyle:{color:'#1a2433', type:'dashed'}} },
+            tooltip:{ trigger:'item', backgroundColor:'#111a28', borderColor:'#334155', textStyle:{color:'#e2e8f0', fontSize:11}, formatter:tf },
+            series:[
+              { name:this.t('r_visible'), type:'scatter', coordinateSystem:'polar', data:visibleData,
+                symbolSize:6, itemStyle:{ color:'#38bdf8', opacity:.55 }, emphasis:{ scale:1.6 } },
+              { name:this.t('r_runner'), type:'scatter', coordinateSystem:'polar', data:runnersData,
+                symbolSize:11, itemStyle:{ color:'#f59e0b', shadowBlur:8, shadowColor:'#f59e0b' }, emphasis:{ scale:1.5 } },
+              { name:this.t('r_serving'), type:'effectScatter', coordinateSystem:'polar', data:servingData,
+                symbolSize:17, rippleEffect:{ scale:3, brushType:'stroke' },
+                itemStyle:{ color:'#4ade80', shadowBlur:14, shadowColor:'#4ade80' } },
+            ],
+          });
+        },
+
+        initHistory(){
+          const el=document.getElementById('chart-history'); if(!el) return;
+          if(this.charts.history){ this.charts.history.resize(); return; }
+          const ch=echarts.init(el, this.theme==='dark'?'dark':null); this.charts.history=ch;
+          const causes = this.lang==='zh' ? ['天线遮挡','Starlink网络','路由器问题','热降频','WiFi信号','DNS/VPN'] : ['Obstruction','Starlink net','Router','Thermal','WiFi','DNS/VPN'];
+          const counts=[3,2,2,1,1,1];
+          ch.setOption({
+            backgroundColor:'transparent',
+            tooltip:{ trigger:'axis', axisPointer:{type:'shadow'}, backgroundColor:'#111a28', borderColor:'#334155', textStyle:{color:'#e2e8f0'} },
+            grid:{ left:90, right:24, top:16, bottom:24 },
+            xAxis:{ type:'value', splitLine:{lineStyle:{color:'#1e293b'}}, axisLabel:{color:'#64748b'} },
+            yAxis:{ type:'category', data:causes, axisLine:{lineStyle:{color:'#334155'}}, axisLabel:{color:'#cbd5e1'} },
+            series:[{ type:'bar', data:counts, barWidth:14, itemStyle:{ color: new echarts.graphic.LinearGradient(0,0,1,0,[{offset:0,color:'#22c55e'},{offset:1,color:'#4ade80'}]), borderRadius:[0,4,4,0] }, label:{show:true, position:'right', color:'#94a3b8'} }],
+          });
+        },
+
+        initObsTrend(){
+          const el=document.getElementById('chart-obstrend'); if(!el) return;
+          if(this.charts.obstrend){ this.charts.obstrend.dispose(); delete this.charts.obstrend; }
+          const ch=echarts.init(el, this.theme==='dark'?'dark':null); this.charts.obstrend=ch;
+          const times=[], vals=[];
+          for(let i=23;i>=0;i--){ const d=new Date(Date.now()-i*3600*1000); times.push(d.getHours().toString().padStart(2,'0')+':00'); }
+          const seed=[1.2,1.0,0.8,1.1,1.5,2.0,2.7,3.4,2.9,2.2,1.8,2.5,3.1,2.6,2.0,1.6,1.3,1.9,2.4,2.8,2.7,2.1,1.7,1.4];
+          seed.forEach(v=>vals.push(v));
+          ch.setOption({
+            backgroundColor:'transparent',
+            tooltip:{ trigger:'axis', backgroundColor:'#111a28', borderColor:'#334155', textStyle:{color:'#e2e8f0'}, valueFormatter:v=>v+'%' },
+            grid:{ left:40, right:16, top:16, bottom:28 },
+            xAxis:{ type:'category', data:times, boundaryGap:false, axisLine:{lineStyle:{color:'#334155'}}, axisLabel:{color:'#64748b', interval:3} },
+            yAxis:{ type:'value', name:'%', splitLine:{lineStyle:{color:'#1e293b'}}, axisLabel:{color:'#64748b'} },
+            series:[{ type:'line', data:vals, smooth:true, symbol:'none', lineStyle:{color:'#f59e0b',width:2},
+              areaStyle:{ color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'rgba(245,158,11,.35)'},{offset:1,color:'rgba(245,158,11,0)'}]) } }],
+          });
+        },
+
+        // ---------- Obstruction sky-map (canvas) ----------
+      };
+    }
+  </script>
+</body>
+</html>

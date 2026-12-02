@@ -1,0 +1,125 @@
+// Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com>
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
+/**
+ * SL Monitor HTTP client.
+ *
+ * Every API endpoint returns { data: ... } — this module unwraps that envelope
+ * so callers always receive the inner payload. Errors are thrown as objects
+ * with { code, message, status } for the UI to localize via t().
+ */
+const API = (() => {
+  const BASE = '';
+  // The device group this browser is looking at (several can be active). Sent
+  // with every request as X-Device-Id so the server answers for that device;
+  // empty means the server's default device.
+  let device = (typeof localStorage !== 'undefined' && localStorage.getItem('sl-device')) || '';
+  const withDevice = (headers) => {
+    if (device) headers['X-Device-Id'] = device;
+    return headers;
+  };
+
+  /**
+   * Thin fetch wrapper that unwraps { data } and normalises errors.
+   * Never sends Content-Type on bodyless requests (Fastify 400 otherwise).
+   */
+  async function request(method, path, body) {
+    const opts = { method, headers: withDevice({}) };
+    if (body !== undefined && body !== null) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(body);
+    }
+
+    let res;
+    try {
+      res = await fetch(BASE + path, opts);
+    } catch (e) {
+      throw { code: 'NETWORK', message: e.message || 'Network error', status: 0 };
+    }
+
+    // 204 No Content — success with no body
+    if (res.status === 204) return null;
+
+    let payload;
+    try {
+      payload = await res.json();
+    } catch (e) {
+      payload = null;
+    }
+
+    if (!res.ok) {
+      throw {
+        code: payload?.error || 'HTTP_' + res.status,
+        message: payload?.error || res.statusText,
+        status: res.status,
+        params: payload?.errorParams || {},
+      };
+    }
+
+    // Unwrap { data } envelope — all API responses use this shape
+    return payload?.data !== undefined ? payload.data : payload;
+  }
+
+  return {
+    get(path) {
+      return request('GET', path);
+    },
+    put(path, body) {
+      return request('PUT', path, body);
+    },
+    /** Select the device to look at ('' = the server's default device). */
+    setDevice(id) {
+      device = id || '';
+      if (device) localStorage.setItem('sl-device', device);
+      else localStorage.removeItem('sl-device');
+    },
+    getDevice() {
+      return device;
+    },
+    /** `path` with the selected device as a query parameter — for downloads and
+     *  links, which cannot carry the header. */
+    withDeviceQuery(path) {
+      if (!device) return path;
+      return path + (path.includes('?') ? '&' : '?') + 'device=' + encodeURIComponent(device);
+    },
+    post(path, body) {
+      return request('POST', path, body);
+    },
+    del(path) {
+      return request('DELETE', path);
+    },
+
+    /**
+     * Envelope-preserving variant for endpoints that report VALIDATION failures
+     * as HTTP 200 + { data: null, error: '<i18n key>' } rather than a 4xx —
+     * /api/notifications and /api/devices both do this. request() would hand
+     * back null and drop the key, leaving the UI unable to say *what* was wrong,
+     * so those callers use this and localize `error` via t().
+     *
+     * Returns { data, error, status }; never throws.
+     */
+    async raw(method, path, body) {
+      const opts = { method, headers: withDevice({}) };
+      if (body !== undefined && body !== null) {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(body);
+      }
+      let res;
+      try {
+        res = await fetch(BASE + path, opts);
+      } catch (e) {
+        return { data: null, error: 'NETWORK', status: 0 };
+      }
+      let payload = null;
+      try {
+        payload = await res.json();
+      } catch (e) {
+        payload = null;
+      }
+      const data = payload && payload.data !== undefined ? payload.data : payload;
+      let error = (payload && payload.error) || null;
+      if (!error && !res.ok) error = 'HTTP_' + res.status;
+      return { data, error, status: res.status };
+    },
+  };
+})();

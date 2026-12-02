@@ -1,0 +1,15 @@
+node_modules/
+dist-pack/
+server/dist/
+.package-smoke/
+.npm-test-cache/
+.claude/
+.mxDev/
+_diag/
+web/assets/vendor/
+server/data/
+package-lock.json
+docs/SLMonitor-Prototype.html
+*.zip
+*.tgz
+*.db*

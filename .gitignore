@@ -1,0 +1,13 @@
+node_modules/
+.npm-test-cache/
+.package-smoke/
+dist/
+dist-pack/
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.DS_Store
+.mxDev/
+_pdf_extract.txt
