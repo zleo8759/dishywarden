@@ -25,6 +25,11 @@ try {
       throw new Error('Usage: sl-monitor autostart [enable|disable|status]');
     const { manageAutostart } = await import('./autostart.mjs');
     await manageAutostart(args[1]);
+  } else if (command === 'uninstall') {
+    if (args[0] !== 'uninstall' || args.slice(1).some((arg) => arg !== '--purge'))
+      throw new Error('Usage: sl-monitor uninstall [--purge]');
+    const { uninstall } = await import('./uninstall.mjs');
+    await uninstall({ purge: args.includes('--purge') });
   } else {
     if (
       !['start', 'stop', 'restart', 'status'].includes(command) ||
@@ -34,7 +39,7 @@ try {
       )
     ) {
       throw new Error(
-        'Usage: sl-monitor [start|stop|restart|status|autostart] [--foreground] [--debug]',
+        'Usage: sl-monitor [start|stop|restart|status|autostart|uninstall] [--foreground] [--debug]',
       );
     }
     if (

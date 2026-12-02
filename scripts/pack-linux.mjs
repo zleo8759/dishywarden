@@ -81,6 +81,8 @@ const readme = (arch) =>
     `  ./${LAUNCHER} autostart enable   start when you log in (systemd user unit)`,
     '                                   (disable turns it off, status shows the state)',
     '  To start at boot without logging in, also run once: sudo loginctl enable-linger $USER',
+    `  ./${LAUNCHER} uninstall           turn off autostart, stop, delete this program`,
+    '                                   (data is kept; add --purge to delete it too)',
     '',
     'Configuration, database and logs are kept in ~/.config/sl-monitor/.',
     'To upgrade, stop the program and replace the app folder with the one from the new main',

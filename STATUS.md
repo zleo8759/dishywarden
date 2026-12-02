@@ -4,6 +4,16 @@
 
 ## Recently completed
 
+### Uninstall command (portable packages included)
+
+- Added `sl-monitor uninstall [--purge]` (`scripts/uninstall.mjs`, dispatched from `scripts/start.mjs`). Portable users run it through the launcher: `SL-Monitor.exe uninstall`, `./SL-Monitor.command uninstall`, `./SL-Monitor.sh uninstall`.
+- Order: turn off autostart (errors such as "no platform package" are only reported) → stop the service (if that fails, nothing is deleted) → remove program files → with `--purge`, delete `~/.config/sl-monitor` (database, settings with stored passwords, logs). Without `--purge` the data is kept and a later install picks it up.
+- Portable detection matches `classifyInstall`: the package root is `app/` beside `runtime/node(.exe)` and `platform/`. Only the entries the packagers create are removed (`app`, `app.new`, `app.old`, `runtime`, `platform`, `README.txt`, `SL-Monitor.exe|.command|.sh`); other files the user kept there stay, and the folder is removed only if it ends up empty.
+- Windows cannot delete running programs (the `node.exe` running the command and the `SL-Monitor.exe` waiting to show its message box are both in the folder), so removal is handed to a detached hidden PowerShell that retries every 2 s for up to 10 minutes.
+- npm global install and source checkouts: program files are not touched; the output says to run `npm uninstall -g sl-monitor` or delete the folder.
+- `uninstall.mjs` added to the npm `files`, the `pack.mjs` staging list and `test-npm-package`; the three portable README.txt texts and the launcher comments mention the command; user manual (`README.md` and `docs/DishyWarden-User-Manual.md`) gets section 4.5 "Uninstalling".
+- Verified: `npm run check` (260 tests); new `npm run test:uninstall` (fake layouts: data kept / purged, user files kept, nothing deleted when stop fails, npm install untouched, Windows script quoting); in a Debian 12 container (no network) the 0.9.0 Linux portable package with the new scripts started, then `uninstall` and `uninstall --purge` removed it as described. **Not yet tested on Windows or macOS.**
+
 ### Weekly report and data export removed
 
 - **Weekly report**: removed the "Generate Weekly" button on the Diagnostics page and its preview drawer (summary tiles, slowdown heat-map, obstruction timeline, event timeline): `web/assets/js/pages/report.js`, the drawer markup, state and methods in `web/index.html`, and the `.report-drawer` / `.rep-*` / `.obs-tl-*` styles.

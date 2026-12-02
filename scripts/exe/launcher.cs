@@ -7,7 +7,8 @@
 // Runs the bundled runtime\node.exe on app\scripts\start.mjs:
 //   no arguments -> start the background service (or reuse a running one), then
 //                   open the dashboard in the default browser;
-//   arguments    -> passed through (stop, status, restart, autostart enable|...)
+//   arguments    -> passed through (stop, status, restart, autostart enable|...,
+//                   uninstall [--purge])
 //                   and the output is shown in a message box.
 // SL_MONITOR_HEADLESS=1 opens no browser and no message boxes (pack smoke test);
 // output then goes to the exit code only.

@@ -81,6 +81,8 @@ const readme = (arch) =>
     `  ./${LAUNCHER} restart   restart`,
     `  ./${LAUNCHER} autostart enable   start when you log in to macOS`,
     '                                        (disable turns it off, status shows the state)',
+    `  ./${LAUNCHER} uninstall          turn off autostart, stop, delete this program`,
+    '                                        (data is kept; add --purge to delete it too)',
     '',
     'Configuration, database and logs are kept in ~/.config/sl-monitor/.',
     'To upgrade, stop the program and replace the app folder with the one from the new main',

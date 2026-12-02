@@ -11,7 +11,7 @@ DishyWarden (package name `sl-monitor`) collects live data from your Starlink di
 1. Introduction
 2. System Requirements
 3. Installation
-4. Starting, Stopping and Auto-start
+4. Starting, Stopping, Auto-start and Uninstalling
 5. First Run
 6. The Interface at a Glance
 7. Dashboard
@@ -52,7 +52,7 @@ All data stays on your computer. Nothing is sent to an outside service unless yo
 | ---------------- | --------------------------------------------------------------------------------------------------------- |
 | Operating system | Windows 10/11 (x64, arm64), macOS (Apple silicon or Intel), Linux (x64, arm64)                            |
 | Node.js          | Version 22 or later — **only** for the npm install; the portable packages include their own runtime       |
-| Linux C library  | glibc 2.34 or later (Debian 12, Ubuntu 22.04, RHEL 9 or newer)                                            |
+| Linux C library  | glibc 2.29 or later (Debian 11, Ubuntu 20.04, RHEL 9 or newer; not Alpine)                                |
 | Browser          | A current version of Chrome or Edge (other modern browsers generally work)                                |
 | Network          | The computer must be able to reach the dish (normally `192.168.100.1`). For remote sites, see Section 15. |
 | Port             | `8731` must be free on the computer running DishyWarden                                                   |
@@ -132,7 +132,7 @@ The script installs dependencies, checks that SQLite loads, builds the service a
 
 ---
 
-## 4. Starting, Stopping and Auto-start
+## 4. Starting, Stopping, Auto-start and Uninstalling
 
 ### 4.1 Opening the web interface
 
@@ -150,13 +150,14 @@ The service runs in the background by default; closing the terminal does not sto
 | `sl-monitor status`                | Show whether the service is running                                                |
 | `sl-monitor stop`                  | Stop the service                                                                   |
 | `sl-monitor restart`               | Restart the service                                                                |
+| `sl-monitor uninstall`             | Remove the program (see 4.5)                                                       |
 | `sl-monitor --foreground --debug`  | Run in the current terminal with debug logging (stop the background service first) |
 
-With the portable package on macOS, replace `sl-monitor` with `./SL-Monitor.command`.
+With the portable package, replace `sl-monitor` with the launcher in the program folder: `SL-Monitor.exe` on Windows (from a command prompt in that folder; the result is shown in a message box), `./SL-Monitor.command` on macOS, `./SL-Monitor.sh` on Linux.
 
 You can also stop the service from the web page: **Settings › Notifications & Maintenance › Backend service › Stop service**. After that, the service can only be started again on the computer itself.
 
-### 4.3 Start automatically at login (Windows and macOS)
+### 4.3 Start automatically at login
 
 ```bash
 sl-monitor autostart enable    # turn on
@@ -166,8 +167,9 @@ sl-monitor autostart disable   # turn off
 
 - No administrator rights are needed. The service starts after **you** log in, not before.
 - Disabling auto-start does not stop a service that is already running.
-- If you move Node.js or the program folder, run `enable` again. Run `disable` before uninstalling.
-- Auto-start is not available on Linux.
+- If you move Node.js or the program folder, run `enable` again. `sl-monitor uninstall` turns it off for you.
+- How it is set up: Windows uses a sign-in entry for your user, macOS a LaunchAgent (`~/Library/LaunchAgents/com.sl-monitor.autostart.plist`), Linux a systemd user service (`~/.config/systemd/user/sl-monitor.service`).
+- **Linux** needs systemd. The service starts when you log in (also over SSH). To start it at boot without anyone logging in, run once: `sudo loginctl enable-linger $USER`.
 
 ### 4.4 Where files are kept
 
@@ -179,6 +181,23 @@ sl-monitor autostart disable   # turn off
 | `~/.config/sl-monitor/autostart-error.log` | Auto-start launcher errors                |
 
 On Windows, `~` means your user folder, e.g. `C:\Users\<you>`.
+
+### 4.5 Uninstalling
+
+```bash
+sl-monitor uninstall           # remove the program, keep your data
+sl-monitor uninstall --purge   # remove the program and all data
+```
+
+With the portable package, run the launcher with the same words: `SL-Monitor.exe uninstall` (Windows, from a command prompt in the program folder), `./SL-Monitor.command uninstall` (macOS) or `./SL-Monitor.sh uninstall` (Linux).
+
+The command turns off auto-start, stops the service and then:
+
+- **Portable package** — deletes the program files (`app`, `runtime`, `platform`, the launcher and `README.txt`). Other files you put in that folder are kept; the folder itself is removed when it ends up empty. On Windows the files disappear a few seconds after you close the message box.
+- **npm install** — leaves the program in place and tells you to run `npm uninstall -g sl-monitor`.
+- **Source checkout** — leaves the program in place; delete the folder yourself.
+
+Your data in `~/.config/sl-monitor/` (database, settings including stored passwords, logs) is kept, so a later install continues where this one left off. Add `--purge` to delete it as well. If the service cannot be stopped, nothing is deleted.
 
 ---
 
@@ -577,7 +596,7 @@ All settings are optional. To customise, copy `server/.env.example` (included in
 | New labels show as raw keys (e.g. `notify_delivery`) after an update | Reload the page (Ctrl+F5 / Cmd+Shift+R).                                                                                                                                                                    |
 | npm install: `node-gyp rebuild` failed                               | Reinstall with `--ignore-scripts`.                                                                                                                                                                          |
 | Windows: `EPERM … node_modules`                                      | Stop the service (`sl-monitor stop`), close editors using the folder, delete `node_modules` and reinstall.                                                                                                  |
-| Linux: `GLIBC_2.xx not found`                                        | Use a newer distribution (glibc 2.34+) or run in a container.                                                                                                                                               |
+| Linux: `GLIBC_2.xx not found`                                        | Use a newer distribution (glibc 2.29+: Debian 11, Ubuntu 20.04, RHEL 9 or newer) or run in a container.                                                                                                     |
 | `ERR_DLOPEN_FAILED`                                                  | Use Node.js 22+ on an x64 or arm64 CPU.                                                                                                                                                                     |
 | Need more detail                                                     | `sl-monitor stop`, then `sl-monitor --foreground --debug`, and watch the output.                                                                                                                            |
 

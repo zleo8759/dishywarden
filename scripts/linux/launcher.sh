@@ -7,7 +7,8 @@
 # Runs the bundled runtime/node on app/scripts/start.mjs:
 #   no arguments -> start the background service (or reuse a running one), then
 #                   open the dashboard in the default browser;
-#   arguments    -> passed through (stop, status, restart, autostart enable|...).
+#   arguments    -> passed through (stop, status, restart, autostart enable|...,
+#                   uninstall [--purge]).
 # SL_MONITOR_HEADLESS=1 opens no browser (pack smoke test).
 DIR="$(cd "$(dirname "$0")" && pwd)"
 NODE="$DIR/runtime/node"

@@ -38,6 +38,7 @@ for (const required of [
   'scripts/start.mjs',
   'scripts/service.mjs',
   'scripts/autostart.mjs',
+  'scripts/uninstall.mjs',
   'COPYING',
   'COPYING.LESSER',
   'THIRD-PARTY-NOTICES.md',

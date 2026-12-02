@@ -139,6 +139,8 @@ fs.writeFileSync(
       '  SL-Monitor.exe restart            restart',
       '  SL-Monitor.exe autostart enable   start when you log in to Windows',
       '                                    (disable turns it off, status shows the state)',
+      '  SL-Monitor.exe uninstall          turn off autostart, stop, delete this program',
+      '                                    (data is kept; add --purge to delete it too)',
       '',
       'Configuration, database and logs are kept in %USERPROFILE%\\.config\\sl-monitor\\.',
       'To upgrade, stop the program and replace the app folder with the one from the new',
