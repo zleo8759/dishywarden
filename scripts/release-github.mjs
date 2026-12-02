@@ -108,9 +108,10 @@ if (!assets.some((f) => /-win-(arm64|x64)\.zip$/.test(f)) && process.platform !=
 // ---- 2. Checksums -----------------------------------------------------------------
 const sha256 = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const sums = assets.map((f) => `${sha256(path.join(distPack, f))}  ${f}`).join('\n') + '\n';
-const sumsName = `SHA256SUMS-${process.platform === 'win32' ? 'windows' : 'macos'}.txt`;
+const hostName = { win32: 'windows', darwin: 'macos' }[process.platform] ?? process.platform;
+const sumsName = `SHA256SUMS-${hostName}.txt`;
 // One checksum file per build host, so the Windows run does not replace the
-// list written by the macOS / Linux run (and the other way round).
+// list written by the macOS or Linux run (and the other way round).
 const sumsFile = path.join(distPack, sumsName);
 if (!dryRun) fs.writeFileSync(sumsFile, sums);
 

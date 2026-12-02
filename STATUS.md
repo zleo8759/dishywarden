@@ -1,386 +1,385 @@
-# 项目状态（v0.7.0）
+# Project status
 
-> 更新日期：2026-11-25。功能清单与待办事项见 [README.md](./README.md#当前状态v060)。
+> Last updated: 2026-12-02. For the feature list and to-do items, see [README.md](./README.md).
 
-## 最近完成
+## Recently completed
 
-### 依赖漏洞修复（2026-12-02，`npm audit` 0 条）
+### Dependency vulnerability fixes (2026-12-02, `npm audit` 0 findings)
 
-修复前 `npm audit` 报 6 条（1 严重、5 高危），其中进入发布包的只有 `ws` 一条：
+Before the fix, `npm audit` reported 6 findings (1 critical, 5 high). Only `ws` ends up in the release package:
 
-| 包 | 漏洞 | 来源 | 是否随产品发布 | 处理 |
-| --- | --- | --- | --- | --- |
-| `ws` 8.21.3 | 高危：自动回复 pong 无上限，可耗尽内存（GHSA-37g9-w4hg-h9qr） | 运行时依赖，`/ws` 实时推送 | 是 | 升到 8.23.1；两个 `package.json` 最低版本改为 `^8.23.1` |
-| `cross-spawn` 7.0.6 | 严重：Windows 上调用批处理文件时可命令注入（GHSA-ghv9-86vm-4v8m） | eslint、混淆工具 | 否（开发用） | 升到 7.1.2 |
-| `zod` 4.1.11 | 高危：校验超大集合时耗尽内存（GHSA-mrhx-c7xc-m3w5） | `javascript-obfuscator` → `@vercel/blob` → `@vercel/cli-config`（锁死 4.1.11） | 否（打包用） | 根 `package.json` 加 `overrides: { zod: ^4.6.7 }` |
+| Package             | Vulnerability                                                                           | Source                                                                             | Shipped with the product | Action                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------- |
+| `ws` 8.21.3         | High: automatic pong replies are unbounded and can exhaust memory (GHSA-37g9-w4hg-h9qr) | Runtime dependency, `/ws` real-time push                                           | Yes                      | Upgraded to 8.23.1; minimum version in both `package.json` files set to `^8.23.1` |
+| `cross-spawn` 7.0.6 | Critical: command injection when invoking batch files on Windows (GHSA-ghv9-86vm-4v8m)  | eslint, obfuscation tool                                                           | No (development only)    | Upgraded to 7.1.2                                                                 |
+| `zod` 4.1.11        | High: memory exhaustion when validating very large collections (GHSA-mrhx-c7xc-m3w5)    | `javascript-obfuscator` → `@vercel/blob` → `@vercel/cli-config` (pinned to 4.1.11) | No (packaging only)      | Added `overrides: { zod: ^4.6.7 }` to the root `package.json`                     |
 
-- `javascript-obfuscator` 试过升到 5.11.0，会新引入 3 条 minimatch 高危漏洞，所以保持 5.7.0。
-- 验证：`npm audit` 和 `npm audit --omit=dev` 都是 0；lint、类型检查、构建、259 项测试通过；混淆工具和 ws 收发实测正常。需要重新打包、发布后用户才能拿到修复。
+- Tried upgrading `javascript-obfuscator` to 5.11.0, but it introduces 3 new high-severity minimatch findings, so it stays at 5.7.0.
+- Verification: `npm audit` and `npm audit --omit=dev` both report 0; lint, type check, build and 259 tests pass; the obfuscation tool and ws send/receive were tested and work. Users get the fix only after a new package is built and released.
 
-### 处理 npm 安全扫描提示：`clearServiceState` 可删除任意文件
+### npm security scan finding: `clearServiceState` can delete arbitrary files
 
-- **提示内容**：npm 扫描（2026-12-01）认为 `clearServiceState(instance, file)` 删除调用方给定路径的文件，调用方能同时控制两个参数时存在任意文件删除风险（中等）。
-- **实际情况**：唯一调用方是 `POST /api/service/stop`（仅本机），只传环境变量里的实例 ID，路径用默认的 `service.json`，原先就不能被利用；`file` 参数只给测试用。
-- **修改**（`server/src/lifecycle.ts`）：去掉 `file` 参数，函数只能删除固定的 `~/.config/sl-monitor/service.json`；“记录是否属于本实例”拆成纯函数 `isOwnServiceRecord`（`instance` 必须是非空字符串且完全相等），测试改为测这个纯函数，不再读写文件。
-- **验证**：类型检查、构建、259 项测试通过。需要发布新版本后扫描结果才会更新。
+- **Finding**: the npm scan (2026-12-01) flagged that `clearServiceState(instance, file)` deletes a file at a caller-supplied path, so a caller controlling both arguments could delete arbitrary files (moderate).
+- **Actual situation**: the only caller is `POST /api/service/stop` (local only), which passes only the instance ID from an environment variable and uses the default path `service.json`, so it was never exploitable; the `file` parameter existed only for tests.
+- **Change** (`server/src/lifecycle.ts`): removed the `file` parameter; the function can only delete the fixed `~/.config/sl-monitor/service.json`. The "does this record belong to this instance" check is split out into the pure function `isOwnServiceRecord` (`instance` must be a non-empty string and match exactly); tests now test this pure function and no longer read or write files.
+- **Verification**: type check, build and 259 tests pass. The scan result updates only after a new version is released.
 
-### Windows exe：启动时不再“没反应”
+### Windows exe: no more "nothing happens" on startup
 
-- **现象**：exe 第一次打开时没有任何提示，也没打开浏览器。
-- **原因**：启动器是无窗口程序，要等服务就绪（最长 60 秒）后才打开浏览器，等待期间什么都不显示；首次运行时 Defender 会扫描刚解压的 `node.exe` 和原生模块，等待时间更长。用户再次双击会起多个启动过程抢同一端口；打开浏览器失败时启动器直接崩溃，也没有提示。
-- **修改**（`scripts/exe/launcher.cs`）：
-  - 启动期间显示“正在启动”小窗口（带滚动进度条），浏览器打开或报错时关闭。系统界面语言为中文时显示中文，否则显示英文；报错弹窗同样双语。
-  - 同一时间只允许一个启动器（命名互斥量 `Local\DishyWarden.Launcher`），后打开的等前一个完成后直接打开页面。
-  - 打开浏览器失败时弹窗给出页面地址。
-  - `scripts/pack-exe.mjs` 编译时加引用 `System.Drawing.dll`（窗口图标）。
-- **验证**：用 Mono `mcs -langversion:5` 编译通过。**尚未在 Windows 上实测**，需要在 Windows 上重新运行 `node scripts/pack-exe.mjs` 打包后确认。
+- **Symptom**: the first time the exe is opened, there is no feedback and no browser opens.
+- **Cause**: the launcher is a windowless program that waits for the service to be ready (up to 60 seconds) before opening the browser, and shows nothing while waiting; on first run Defender scans the freshly extracted `node.exe` and native modules, so the wait is even longer. Double-clicking again starts multiple launchers competing for the same port; if opening the browser fails, the launcher crashes with no message.
+- **Change** (`scripts/exe/launcher.cs`):
+  - Shows a small "Starting" window (with a marquee progress bar) during startup, closed when the browser opens or an error occurs. Shows Chinese (zh) when the system UI language is Chinese, otherwise English; error dialogs are bilingual too.
+  - Only one launcher at a time (named mutex `Local\DishyWarden.Launcher`); a later one waits for the earlier one to finish and then opens the page directly.
+  - If opening the browser fails, a dialog shows the page URL.
+  - `scripts/pack-exe.mjs` adds a reference to `System.Drawing.dll` at compile time (window icon).
+- **Verification**: compiles with Mono `mcs -langversion:5`. **Not yet tested on Windows**; needs to be confirmed by rerunning `node scripts/pack-exe.mjs` on Windows to build the package.
 
-### Linux 便携版（离线安装包）
+### Linux portable build (offline installer)
 
-- 新增 `npm run pack:linux`（`scripts/pack-linux.mjs`）：输出 `dist-pack/sl-monitor-<版本>-linux-{x64,arm64}.tar.gz`，自带官方 Node 与 better-sqlite3，目标机无需 Node / npm、不联网。布局与 macOS 便携版相同（`SL-Monitor.sh` + `runtime/` + `platform/` + `app/`）。环境变量 `SL_LINUX_ARCH`、`SL_NODE_VERSION`、`SL_LINUX_SMOKE`。
-- 新增平台模块 `scripts/platform/linux.mjs`：登录自启用 systemd 用户单元 `~/.config/systemd/user/sl-monitor.service`（`WantedBy=default.target`，无需 root；不登录也随开机启动需 `loginctl enable-linger`）。`autostart.mjs` 提示改为 Windows / macOS / Linux。
-- 要求 glibc ≥ 2.29（better-sqlite3 预编译文件的要求）：Debian 11+、Ubuntu 20.04+、RHEL/Rocky 9+，不支持 Alpine。
-- `PLATFORMS`（npm 平台包列表）未加 Linux，npm 发布不受影响；源码里的 `linux.mjs` 让源码检出也能用自启。
-- 测试：`test-platform` / `test-autostart` 中“没有平台包”的例子从 linux 改为 freebsd，新增 Linux 自启生命周期测试；Debian 12 容器断网实测：启动、`/api/version`、status、stop 正常。
-- 云端下载页与一键安装脚本见 CloudServer README「客户端离线安装包下载」。
+- Added `npm run pack:linux` (`scripts/pack-linux.mjs`): outputs `dist-pack/sl-monitor-<version>-linux-{x64,arm64}.tar.gz`, bundling the official Node and better-sqlite3, so the target machine needs no Node / npm and no network. Layout matches the macOS portable build (`SL-Monitor.sh` + `runtime/` + `platform/` + `app/`). Environment variables `SL_LINUX_ARCH`, `SL_NODE_VERSION`, `SL_LINUX_SMOKE`.
+- Added platform module `scripts/platform/linux.mjs`: autostart at login uses the systemd user unit `~/.config/systemd/user/sl-monitor.service` (`WantedBy=default.target`, no root needed; starting at boot without logging in requires `loginctl enable-linger`). The `autostart.mjs` message now says Windows / macOS / Linux.
+- Requires glibc ≥ 2.29 (required by the better-sqlite3 prebuilt binaries): Debian 11+, Ubuntu 20.04+, RHEL/Rocky 9+; Alpine is not supported.
+- Linux was not added to `PLATFORMS` (the npm platform package list), so npm releases are unaffected; `linux.mjs` in the source tree lets source checkouts use autostart as well.
+- Tests: in `test-platform` / `test-autostart` the "no platform package" example changed from linux to freebsd, and a Linux autostart lifecycle test was added; tested offline in a Debian 12 container: startup, `/api/version`, status and stop work.
+- For the cloud download page and the one-line install script, see the CloudServer README section "Client offline installer download".
 
+### Cloud push off by default
 
-### 云端推送默认关闭
+- The toggle to the right of the "Cloud push" card title (`heartbeat_notify.offline`) is now **off by default**: if the value was never saved it counts as off, and it is on only when explicitly saved as `true` (changed together: `getHeartbeatNotify` in `payload.ts`, `PUT /api/config/heartbeat`, the page's `_applyHeartbeat` and the form default).
+- When off, registration carries no email / Webhook, and the cloud sends no notifications and only records liveness; cloud registration itself remains always on.
+- Upgrade impact: installs that never saved this toggle become off after upgrading; those that saved it on the settings page before (value stored as `true`) stay on.
+- Verification: `npm run check` passes (258 tests).
 
-- “云端推送”卡片标题右侧的开关（`heartbeat_notify.offline`）改为**默认关闭**：没有保存过这个值时视为关闭，只有明确保存为 `true` 才开启（`payload.ts` 的 `getHeartbeatNotify`、`PUT /api/config/heartbeat`、页面 `_applyHeartbeat` 和表单默认值一并修改）。
-- 关闭时注册不带邮箱 / Webhook，云端不发通知，只记录存活；云端注册本身照旧常开。
-- 升级影响：从没保存过这个开关的安装，升级后变为关闭；之前在设置页保存过（值已存为 `true`）的保持开启。
-- 验证：`npm run check` 通过（258 项测试）。
+### Email channel gains "Sent by cloud": cloud push no longer needs SMTP
 
-### 邮件渠道新增“云端发送”：云端推送不需要 SMTP
+- **Delivery**: the email channel gains a "Delivery" dropdown: "Local SMTP" (default) / "Sent by cloud". Stored as `EmailChannel.delivery`, written only when it is `'cloud'`; old channels lack the field and are treated as SMTP, with unchanged behaviour.
+- **Sent by cloud**: only recipients are needed, no SMTP host, port, account, password or sender (`validateNotifyConfig` skips those checks; recipients are still required and must be valid). Mail is sent by the cloud server, and only for "heartbeat lost" notifications; the cloud has no relay API, so local alerts (including test pushes and the offline resend queue) always skip such channels (filtered by `isCloudEmail` in `push.ts`). When switching from cloud back to SMTP, the previously saved SMTP password is kept.
+- **Cloud contact**: `contactsFromPush` prefers the first recipient of the first enabled "Sent by cloud" email channel, falling back to the first enabled email channel only if there is none (page `_hbContacts` kept in sync).
+- **Settings page**: cloud-delivered channels show only recipients, with a note that the cloud sends the mail and only on heartbeat loss; the test button and "minimum severity" are hidden. The label shows "Cloud email"; the add button and label "SMTP email" are renamed to "Email".
+- **Strings**: added `notify_type_email_cloud`, `notify_delivery`, `notify_delivery_smtp`, `notify_delivery_cloud`, `notify_delivery_smtp_hint`, `notify_delivery_cloud_hint`, `notify_to_cloud_hint`; rewrote `notify_type_email` (7 languages).
+- **Fix: new strings showed as key names after upgrade** (e.g. `notify_delivery`). Cause: `index.html` was revalidated every time, but JS/CSS were cached for 60 seconds with unversioned URLs, so the browser combined the new page with the old `i18n.js`. `server/src/static.ts` now sends `Cache-Control: no-cache` with `Last-Modified` for all files and replies 304 when the file is unchanged (new test).
+- **Verification**: `npm run check` passes (258 tests, 5 new: a cloud channel with only recipients can be saved, recipients are still required, SMTP channels still need a host, cloud channels are preferred as the contact). Tested with the build output: with only a cloud channel, neither real alerts nor test pushes are sent. Settings page not viewed in a browser.
 
-- **发送方式**：邮件渠道新增“发送方式”下拉：本机 SMTP（默认）/ 云端发送。存为 `EmailChannel.delivery`，只有 `'cloud'` 时才写入；旧渠道没有这个字段，视为 SMTP，行为不变。
-- **云端发送**：只需填收件人，不要 SMTP 服务器、端口、账号、密码、发件人（`validateNotifyConfig` 跳过这些检查，收件人仍必填且要合法）。邮件由云端服务器发出，只有“心跳中断”通知；云端没有代发接口，所以本机告警（含测试推送和离线补发队列）一律跳过这种渠道（`push.ts` 的 `isCloudEmail` 过滤）。从云端切回 SMTP 时，之前保存的 SMTP 密码仍保留。
-- **云端联系人**：`contactsFromPush` 优先用第一个已启用的“云端发送”邮件渠道的第一个收件人，没有时才用第一个已启用邮件渠道（页面 `_hbContacts` 同步）。
-- **设置页**：云端发送的渠道只显示收件人，并说明由云端发送、只在心跳中断时通知；隐藏测试按钮和“最低级别”。标签显示“云端邮件”；新增按钮和标签“SMTP 邮件”改为“邮件”。
-- **文案**：新增 `notify_type_email_cloud`、`notify_delivery`、`notify_delivery_smtp`、`notify_delivery_cloud`、`notify_delivery_smtp_hint`、`notify_delivery_cloud_hint`、`notify_to_cloud_hint`，改写 `notify_type_email`（7 种语言）。
-- **修复：升级后新文案显示成键名**（如 `notify_delivery`）。原因是 `index.html` 每次重新验证，JS/CSS 却缓存 60 秒且地址不带版本号，浏览器会把新页面和旧的 `i18n.js` 拼在一起。`server/src/static.ts` 改为所有文件 `Cache-Control: no-cache` 并带 `Last-Modified`，文件没变时回 304（新增测试）。
-- **验证**：`npm run check` 通过（258 项测试，新增 5 项：云端渠道只填收件人可保存、收件人仍必填、SMTP 渠道仍要服务器、云端渠道优先作为联系人）。用编译产物实测：只有云端渠道时，正式告警和测试推送都不发送。设置页未在浏览器里查看。
+### Cloud registration always on; cloud push options merged into alert push
 
-### 云端注册常开；云端推送选项并入告警推送
+- **Notification language reported with registration**: on page load and on language switch the page calls the new endpoint `PUT /api/config/ui-lang` (local only; 403 from LAN browsers is ignored), stored as `app_config.ui_lang`; a change triggers immediate re-registration. The registration body gains `lang` (`cloudLang()` in `heartbeat/payload.ts`): the language chosen in the browser, falling back to the alert push language. The cloud sends single-language email / Webhook accordingly (7 languages); old clients that do not send it get bilingual Chinese/English.
+- **Cloud email format** (`describe` in `/opt/sl/CloudServer/server/heartbeat.js`): HTML + plain-text parts; header colored by state (offline red / recovered green), a one-line summary (how long offline, detection threshold / duration of this outage), a table with device ID, state, last heartbeat or recovery time, time marked offline, report interval, IP; offline emails include troubleshooting tips; the footer explains why it was received and where to turn it off (path matches the UI wording). All times shown in UTC. The Webhook payload gains `lang` and `downtime_s`.
 
-- **通知语言随注册上报**：页面加载和切换语言时调用新接口 `PUT /api/config/ui-lang`（仅本机，局域网浏览器的 403 忽略），存为 `app_config.ui_lang`；变了立即重新注册。注册体新增 `lang`（`heartbeat/payload.ts` 的 `cloudLang()`）：浏览器选择的语言，没有时用告警推送语言。云端按它发单语邮件 / Webhook（7 种语言），旧客户端不带则中英双语。
-- **云端邮件格式**（`/opt/sl/CloudServer/server/heartbeat.js` 的 `describe`）：HTML + 纯文本两份；顶部按状态着色（离线红 / 恢复绿），一句话说明（离线多久、判定阈值 / 本次离线时长），表格列设备 ID、状态、最后心跳或恢复时间、判定离线时间、上报间隔、IP；离线邮件附排查建议；页脚说明为什么收到、在哪关闭（路径与界面文字一致）。时间统一显示 UTC。Webhook 载荷新增 `lang`、`downtime_s`。
+- **Cloud service sync** (`/opt/sl/CloudServer`, separate directory): no longer sends fault / fault_cleared notifications, `notify_on_fault` is always stored as false, heartbeat `status` is ignored (old clients sending it get no error); latitude/longitude are not stored and admin endpoints do not return them; DB version v3 clears old coordinates on startup and maps the fault state to online. `docs/superpowers/api.yaml` marks `latitude` / `longitude` / `notify_on_fault` / `status` as deprecated and adds `heartbeat_interval`. Cloud self-checks (122) and real-client end-to-end tests (27) pass (local instance, not deployed to the VPS).
 
-- **云端服务同步**（`/opt/sl/CloudServer`，独立目录）：不再发 fault / fault_cleared 通知，`notify_on_fault` 一律存 false，心跳 `status` 忽略（旧客户端带了不报错）；不保存经纬度，管理接口不返回；库版本 v3 启动时清空旧坐标、把 fault 状态归为 online。`docs/superpowers/api.yaml` 相应标注 `latitude` / `longitude` / `notify_on_fault` / `status` 为已废弃，补上 `heartbeat_interval`。云端自检 122 项、真实客户端端到端 27 项通过（本地实例，未部署到 VPS）。
+- **Changed to a "Cloud heartbeat monitoring" toggle**: the card title changed from "Cloud push" to "Cloud heartbeat monitoring", and the former "Notify on heartbeat loss" checkbox became a toggle to the right of the title, on by default (still stored in `heartbeat_notify.offline`; string `hb_notify_offline` deleted). When on and a usable push channel exists, it re-registers with email and Webhook (`notify_on_offline: true`); when off, registration carries no contact info and the cloud only records liveness. Registration itself is not affected by this toggle. `effectiveContacts` of `GET /api/config/heartbeat` is empty when off.
 
-- **改为“云端心跳检测”开关**：卡片标题由“云端推送”改为“云端心跳检测”，原来的“心跳中断时通知”勾选项换成标题右侧的开关，默认开启（仍存在 `heartbeat_notify.offline`，文案 `hb_notify_offline` 已删除）。开启且有可用推送渠道时，带邮箱和 Webhook 重新注册（`notify_on_offline: true`）；关闭时注册不带联系方式，云端只记录存活。注册本身不受这个开关影响。`GET /api/config/heartbeat` 的 `effectiveContacts` 在关闭时为空。
+- **Register on startup** (`server/src/collector/heartbeat.ts`): about 1 second after the service starts, every enabled device group registers with the cloud, then sends heartbeats at the report interval. The "Cloud monitoring" toggle is no longer consulted (`heartbeat_enabled` is no longer read). Registration happens whether or not push is configured: without a push channel, registration carries no contact info, both notification flags are false, and the cloud only records liveness. There is no opt-out and no consent dialog before enabling: this is a confirmed product decision (2026-12-01), not an oversight.
+- **Push via cloud**: when alert push is on and a usable channel exists (first recipient of the first enabled email channel, first enabled https Webhook), registration includes these addresses and both options, and the cloud sends notifications. When a channel is deleted or push is turned off, the registration content changes and it automatically re-registers without contact info. The former "withdraw contact info" mechanism (`heartbeat_contact_registered`, `legacyHeartbeatContacts`, `hasHeartbeatContact`) is no longer needed and was deleted.
+- **Settings page**: removed the "Cloud monitoring" card (toggle, server / report status, report interval, health check, test heartbeat). With alert push on, a "Cloud push" card appears below the channel card, with a "Notify on heartbeat loss" checkbox (the former "Notify on device fault" was removed, see below) and a read-only display of the addresses the cloud will use. Saving push channels or this option re-registers immediately.
+- **Faults use local push only**: the cloud no longer sends "device fault" notifications. `notify_on_fault` in registration is fixed to false and heartbeats no longer carry `status`; the settings page drops the "Notify on device fault" checkbox and string `hb_notify_fault`, and `notify` in `PUT /api/config/heartbeat` accepts only `offline`. Cloud push is left with just "Notify on heartbeat loss"; faults are sent locally through the alert push gates and channels.
+- **No latitude/longitude reported** (`server/src/heartbeat/payload.ts`): registration no longer includes `latitude` / `longitude`; the site location stays on the local machine. The IP address is still reported.
+- **API**: `PUT /api/config/heartbeat` no longer accepts `enabled`; every save re-registers (when device groups exist). `GET` no longer returns `enabled`. `/api/tools/heartbeat/test` and `/health` are kept but no longer used by the page.
+- **Strings**: rewrote `cm_title` ("Cloud push"), `cm_nocontact_warn`, `hb_notify_offline`; the "Cloud push" card shows no description, `cm_enable_hint` deleted. Deleted unused `cm_enable`, `cm_server`, `cm_report`, `cm_notify_what`, `cm_off_hint`, `cm_dns_*`, `cm_net_*`, `cm_registered`, `cm_key_*`, `hb_enable_confirm`, `hb_test`, `hb_testing`, `hb_health*`, `hb_interval`, `hb_ok`, `hb_bad`, `hb_stat_unregistered` (7 languages).
+- **Verification**: `npm run check` passes (253 tests). Tested in a container against a local fake cloud: registers without channels after startup → configuring an https Webhook + email and checking both options registers immediately with contacts → turning push off immediately re-registers without contacts → registers immediately after restart. Settings page not viewed in a browser.
 
-- **启动即注册**（`server/src/collector/heartbeat.ts`）：服务启动约 1 秒后，每个已启用的设备组都向云端注册，然后按上报间隔发心跳。不再看“云端监测”开关（`heartbeat_enabled` 已不读取）。是否配置推送都会注册：没有推送渠道时注册不带联系方式，两个通知开关都是 false，云端只记录存活。没有关闭选项，开启前也不再弹窗征求同意：这是确认过的产品决定（2026-12-01），不是遗漏。
-- **通过云端推送**：开启告警推送且有可用渠道（第一个已启用邮件渠道的第一个收件人、第一个已启用的 https Webhook）时，注册会带上这些地址和两个选项，由云端发通知。渠道删掉或推送关闭时，注册内容变了，会自动重新注册成不带联系方式。原来的“收回联系方式”机制（`heartbeat_contact_registered`、`legacyHeartbeatContacts`、`hasHeartbeatContact`）没用了，已删除。
-- **设置页**：删除“云端监测”卡片（开关、服务器 / 上报状态、上报间隔、健康检查、测试心跳）。告警推送开启后，渠道卡片下面多一张“云端推送”卡片，有“心跳中断时通知”勾选项（原有的“设备出现故障时通知”已去掉，见下文），并只读显示云端会用到的地址。保存推送渠道或这个选项时，都会立即重新注册。
-- **故障只走本地推送**：云端不再发“设备故障”通知。注册的 `notify_on_fault` 固定为 false，心跳不再带 `status`；设置页去掉“设备出现故障时通知”勾选项和文案 `hb_notify_fault`，`PUT /api/config/heartbeat` 的 `notify` 只收 `offline`。云端推送只剩“心跳中断时通知”，故障由本机按告警推送的关卡和渠道发送。
-- **不上报经纬度**（`server/src/heartbeat/payload.ts`）：注册消息不再带 `latitude` / `longitude`，站点位置只留在本机；IP 地址照常上报。
-- **接口**：`PUT /api/config/heartbeat` 不再接收 `enabled`；任何一次保存都会重新注册（有设备组时）。`GET` 不再返回 `enabled`。`/api/tools/heartbeat/test`、`/health` 保留，页面已不用。
-- **文案**：改写 `cm_title`（云端推送）、`cm_nocontact_warn`、`hb_notify_offline`；“云端推送”卡片不显示说明文字，`cm_enable_hint` 已删除。删除不再使用的 `cm_enable`、`cm_server`、`cm_report`、`cm_notify_what`、`cm_off_hint`、`cm_dns_*`、`cm_net_*`、`cm_registered`、`cm_key_*`、`hb_enable_confirm`、`hb_test`、`hb_testing`、`hb_health*`、`hb_interval`、`hb_ok`、`hb_bad`、`hb_stat_unregistered`（7 种语言）。
-- **验证**：`npm run check` 通过（253 项测试）。容器里用本地假云端实测：启动后无渠道注册 → 配置 https Webhook + 邮件并勾选两项后立即带联系方式注册 → 关闭推送后立即重新注册为无联系方式 → 重启后立即注册。设置页未在浏览器里查看。
+### Cloud monitoring contact info merged into push channels
 
-### 云端监测的联系方式并入推送渠道
+- **Rule**: cloud monitoring no longer has its own "notification email / notification Webhook". Cloud notification addresses come only from alert push channels: first recipient of the first enabled email channel, first enabled https Webhook (`contactsFromPush` in `server/src/heartbeat/contacts.ts`). When the alert push master switch is off, or no such channel exists, it counts as not configured: no registration, no reporting, no cloud notifications.
+- **Withdraw contact info** (`server/src/collector/heartbeat.ts`): when a channel is deleted or push is turned off, it first sends the cloud one more registration without contact info (`notify_methods` empty, both notification flags false) before stopping reports; otherwise the cloud would send "offline" to the just-deleted address when heartbeats stop. Devices that still have contact info in the cloud are tracked in `app_config.heartbeat_contact_registered`.
+- **Upgrade**: email / Webhook entered separately in old versions is no longer used and is not converted into push channels; such installs, if they have no usable push channel after upgrading, withdraw contact info from the cloud once and stop reporting.
+- **Settings page**: the two input fields and the "Fill from push channels" button in the cloud monitoring card were removed, replaced by a read-only display of the addresses currently in use; a red warning shows when no usable channel exists. Saving push channels refreshes the cloud status.
+- **API**: `PUT /api/config/heartbeat` no longer accepts `notify.contacts`; `notify` in `GET` contains only `offline` / `fault`, and `effectiveContacts` holds the addresses taken from push channels.
+- **Strings**: rewrote `cm_enable_hint`, `cm_contacts`, `cm_contacts_hint`, `cm_nocontact_warn`, `cm_nocontact_short`; deleted `hb_fill_from_channels`, `hb_filled`, `hb_contact_email`, `hb_contact_webhook`, `hb_contacts_hint`, `hb_nocontact`, `hb_notify_title`, `cm_contacts_from_push`, `validation.hbEmail`, `validation.hbWebhook` (7 languages).
+- **Verification**: 253 tests pass. Tested in a container against a local fake cloud: nothing sent without channels → registers and reports after configuring a channel → after turning push off, sends one registration without contacts and stops → nothing sent with only a LAN http Webhook → re-registers and reports after switching to an https Webhook; old installs with their own contacts withdraw once after upgrading. Settings page card not viewed in a browser; how the cloud server handles "registration without contacts" could not be confirmed (cloud API not yet deployed).
 
-- **规则**：云端监测不再有自己的“通知邮箱 / 通知 Webhook”。云端通知的地址只取自告警推送渠道：第一个已启用邮件渠道的第一个收件人、第一个已启用的 https Webhook（`server/src/heartbeat/contacts.ts` 的 `contactsFromPush`）。告警推送总开关关闭、或没有这样的渠道时，视为没有配置：不注册、不上报、云端不通知。
-- **收回联系方式**（`server/src/collector/heartbeat.ts`）：渠道被删掉或推送被关掉时，先向云端补发一次不带联系方式的注册（`notify_methods` 为空、两个通知开关为 false），然后才停止上报；否则云端会因心跳中断给刚删掉的地址发“离线”。哪些设备在云端留有联系方式记在 `app_config.heartbeat_contact_registered`。
-- **升级**：旧版本里单独填写的邮箱 / Webhook 不再使用，也不会转成推送渠道；这类安装升级后若没有可用推送渠道，会向云端收回一次联系方式并停止上报。
-- **设置页**：云端监测卡片里的两个输入框和“从推送渠道填入”按钮去掉，改为只读显示当前会用到的地址；没有可用渠道时显示红字提示。保存推送渠道后会刷新云端状态。
-- **接口**：`PUT /api/config/heartbeat` 不再接收 `notify.contacts`；`GET` 的 `notify` 只含 `offline` / `fault`，`effectiveContacts` 为取自推送渠道的地址。
-- **文案**：改写 `cm_enable_hint`、`cm_contacts`、`cm_contacts_hint`、`cm_nocontact_warn`、`cm_nocontact_short`；删除 `hb_fill_from_channels`、`hb_filled`、`hb_contact_email`、`hb_contact_webhook`、`hb_contacts_hint`、`hb_nocontact`、`hb_notify_title`、`cm_contacts_from_push`、`validation.hbEmail`、`validation.hbWebhook`（7 种语言）。
-- **验证**：253 项测试通过。容器里用本地假云端实测：无渠道不发送 → 配置渠道后注册并上报 → 关掉推送后补发一次无联系方式的注册并停止 → 只有局域网 http Webhook 时不发送 → 换成 https Webhook 后重新注册上报；旧版自带联系方式的安装升级后收回一次。设置页卡片未在浏览器里查看；云端服务器对“无联系方式的注册”如何处理未能确认（云端接口尚未部署）。
+### License: LGPL-3.0-or-later
 
-### 许可证：LGPL-3.0-or-later
+- Added `COPYING.LESSER` (full LGPL v3 text) and `COPYING` (full text of the GPL v3 it supplements); `license` in `package.json`, `server/package.json` and `package-lock.json` set to `LGPL-3.0-or-later`; README gains a "License" section.
+- Added `THIRD-PARTY-NOTICES.md`: parts adapted from DishyWarden (MIT) keep its copyright and license notice.
+- The three files are distributed with the npm package and the production package (`scripts/pack.mjs`, which also produces the app part of the portable packages); `scripts/test-npm-package.mjs` checks they are in the package.
+- Source file headers: `SPDX-License-Identifier: LGPL-3.0-or-later` added as the first line of 189 source files (`.ts/.js/.mjs/.cs/.css/.html/.sql/.sh/.ps1/.bat`; second line when there is a shebang or doctype). `npm run license:headers` adds it to new files, and `npm run check` verifies it. Excludes third-party code (`web/assets/vendor`, `server/protos`), docs and build output.
+- Copyright holder: Leo Zhang <zleo8759@gmail.com>. Stated in every source file header (above the SPDX line), the README, `THIRD-PARTY-NOTICES.md` and `author` in `package.json`.
 
-- 新增 `COPYING.LESSER`（LGPL v3 全文）和 `COPYING`（它所补充的 GPL v3 全文）；`package.json`、`server/package.json`、`package-lock.json` 的 `license` 设为 `LGPL-3.0-or-later`；README 增加“许可证”一节。
-- 新增 `THIRD-PARTY-NOTICES.md`：改编自 DishyWarden（MIT）的部分保留其版权与许可声明。
-- 三个文件随 npm 包和生产包（`scripts/pack.mjs`，便携包的 app 部分由它生成）一起分发；`scripts/test-npm-package.mjs` 检查它们在包内。
-- 源文件头：189 个源文件首行加了 `SPDX-License-Identifier: LGPL-3.0-or-later`（`.ts/.js/.mjs/.cs/.css/.html/.sql/.sh/.ps1/.bat`；有 shebang 或 doctype 的放第二行）。`npm run license:headers` 给新文件补上，`npm run check` 会检查。不含第三方代码（`web/assets/vendor`、`server/protos`）、文档和构建产物。
-- 版权人：Leo Zhang <zleo8759@gmail.com>。写在每个源文件头（SPDX 行之上）、README、`THIRD-PARTY-NOTICES.md` 和 `package.json` 的 `author`。
+### Notification templates aligned with DishyWarden
 
-### 通知模板与 DishyWarden 保持一致
+- **Default request body**: when a Webhook channel has no template, it now sends the same JSON as DishyWarden (`title / content / alert_type / severity / status / timestamp / summary / description / occurrence_count / first_seen / last_seen / duration / recommendations / evidence`). The former built-in payload (`event / meta / text / dashboardUrl`) is no longer sent.
+- **Variables**: added DishyWarden's `alert_summary`, `alert_key`, `alert_count`, `alert_recommendations`; `alert_title` is now the alert name and `alert_detail` the cause description (both in the push language); `alert_status` is now `firing / resolved` (was `active / resolved`); `alert_evidence` for recovery and reminder notifications is now the measurement at trigger time. This project's extra variables (`alert_severity_label`, `alert_status_label`, `alert_module`, `alert_ts`, `alert_duration_ms`, `alert_id`, `alert_device`, `dashboard_url`, etc.) are kept.
+- **Text source**: alert names, causes and suggested fixes come from the UI translation table's `alm.type / alm.cause / alm.solution`, generated by `npm run gen:alert-texts` into `server/src/alerts/alert-texts.ts` (7 languages, 49 types); regenerate after changing these strings; a unit test checks both sides match.
+- **Email**: the subject and the "Type" line show the alert name; added "Cause" and "Suggested fix" lines.
+- **Settings page**: the variable list below the template field is updated, and a "Fill in default template" button was added.
+- **Verification**: 247 tests pass; checked the default request body for trigger, reminder and recovery notifications against a local receiver in a container. Settings page changes not viewed in a browser; no email actually sent.
 
-- **默认请求体**：Webhook 渠道未填模板时，改为发送与 DishyWarden 相同的 JSON（`title / content / alert_type / severity / status / timestamp / summary / description / occurrence_count / first_seen / last_seen / duration / recommendations / evidence`）。原来的内置负载（`event / meta / text / dashboardUrl`）不再发送。
-- **变量**：补齐 DishyWarden 的 `alert_summary`、`alert_key`、`alert_count`、`alert_recommendations`；`alert_title` 改为告警名称、`alert_detail` 改为原因说明（均按推送语言）；`alert_status` 改为 `firing / resolved`（原为 `active / resolved`）；恢复和提醒通知的 `alert_evidence` 改为触发时的测量值。本项目额外的变量（`alert_severity_label`、`alert_status_label`、`alert_module`、`alert_ts`、`alert_duration_ms`、`alert_id`、`alert_device`、`dashboard_url` 等）保留。
-- **文案来源**：告警名称、原因、处理建议取自界面翻译表的 `alm.type / alm.cause / alm.solution`，由 `npm run gen:alert-texts` 生成到 `server/src/alerts/alert-texts.ts`（7 种语言、49 种类型）；改了这些文案后需重新生成，有单元测试检查两边一致。
-- **邮件**：标题和“类型”一行显示告警名称，新增“原因”“处理建议”两行。
-- **设置页**：模板输入框下的变量列表已更新，新增“填入默认模板”按钮。
-- **验证**：247 项测试通过；容器里用本地接收端核对了默认请求体在触发、提醒、恢复三种通知下的内容。设置页改动未在浏览器里查看；邮件未实发。
+### Alert notification mechanism (modeled on DishyWarden: new alert / ongoing reminder / recovery)
 
-### 告警通知机制（参考 DishyWarden：新告警 / 持续提醒 / 恢复）
+- **Ongoing reminders** (new `server/src/alerts/reminder.ts`, migration `015_alert_reminder.sql`): while an alert stays unresolved, it is pushed again every "Reminder interval for ongoing alerts", with status "Still active" and the elapsed duration. Default 180 minutes (matching DishyWarden's 3 hours), adjustable under "Settings → Notifications"; 0 disables; range 10 ~ 10080 minutes. Checked every minute; reminders are notifications only and are not written to the alert log.
+- **Gates reminders pass through**: master switch, minimum severity, do not disturb, channel severity and snooze all apply as usual; the "Per-type dedup interval" does not. Reminders blocked by these gates are not counted and are sent the minute after the gate opens. When offline they go into the offline queue.
+- **Recovery notifications**: previously recovery notifications were also subject to the dedup interval, so a fault recovering within the interval (default 5 minutes) produced no "Resolved". Now a recovery notification is always sent for faults that were pushed.
+- **Flap merging**: a fault re-triggering within the dedup interval is not pushed (existing behaviour), and the recovery of such a merged trigger is not pushed either.
+- **Webhook variables**: for reminders `alert_status` stays `active`, `alert_status_label` is "Still active", and `alert_duration` / `alert_first_seen` have values; `event.reminder` in the built-in JSON payload is `true`.
+- **Verification**: 244 unit tests pass; ran the full trigger → reminder → recovery → flap-merge flow in a container with a local Webhook receiver. The new settings page input not viewed in a browser; email channel not actually sent.
 
-- **持续提醒**（新增 `server/src/alerts/reminder.ts`、迁移 `015_alert_reminder.sql`）：告警一直未恢复时，每隔“持续告警提醒间隔”再推送一次，状态显示“持续中”，带已持续时长。默认 180 分钟（与 DishyWarden 的 3 小时一致），可在“设置 → 通知”调整，0 为关闭，范围 10 ~ 10080 分钟。每分钟检查一次；提醒只是通知，不写入告警记录。
-- **提醒经过的关卡**：总开关、最低级别、免打扰、渠道级别、静默都照常生效；不受“同类型去重间隔”限制。被这些关卡挡住的提醒不计数，关卡放开后的下一分钟补发。断网时进入离线队列。
-- **恢复通知**：此前恢复通知也受去重间隔限制，故障在间隔内（默认 5 分钟）恢复时收不到“已恢复”。现在已推送过的故障，恢复通知一定发送。
-- **抖动合并**：故障在去重间隔内再次触发时不推送（原有行为），这次被合并的触发，其恢复也不推送。
-- **Webhook 变量**：提醒时 `alert_status` 仍为 `active`，`alert_status_label` 为“持续中”，`alert_duration` / `alert_first_seen` 有值；内置 JSON 负载的 `event.reminder` 为 `true`。
-- **验证**：单元测试 244 项通过；用本地 Webhook 接收端在容器里跑过触发 → 提醒 → 恢复 → 抖动合并的完整流程。设置页的新输入框未在浏览器里查看；邮件渠道未实发。
+### Diagnostics: availability uses the dashboard logic; report export removed
 
-### 系统诊断：可用性沿用看板判定；去掉报告导出
+- **Availability definition** (`web/assets/js/pages/diagnostics.js`): the color strip now uses `/api/dashboard/timeline`, the same data and the same logic as the dashboard's "Connection": green = online, yellow = degraded (latency or loss above the alert threshold, or just rebooted), red = offline (samples but no traffic), gray = data missing (collection gap). Percentage = share of samples with traffic, same algorithm as the dashboard's "24h availability". The summary line now reads "N slots offline / degraded / data missing". The "≥95% yellow, <95% red" rule from the previous section and `/api/alerts/availability` are no longer used for this card.
+- **Places still on the old definition**: the "Availability" metric block on the alerts page and the availability in the weekly report preview still come from `/api/alerts/availability` (only whole seconds of total loss count as outages), which differs from this.
+- **Report export removed** (`web/index.html`, `web/assets/css/app.css`): the CSV / JSON / PDF selection and "Export report" button at the bottom of the weekly report preview drawer, `doExport` / `_printReport`, print styles and string `export` are all deleted. The weekly report preview itself is kept; backend `/api/export` is kept (the preview's obstruction timeline still fetches data from it).
+- **Strings**: added `av_lg_unknown`, `av_n_offline`, `av_n_degraded`, `av_n_unknown`; `av_no_outage` changed to "No outage or degradation"; deleted `av_lg_some`, `av_lg_bad`, `av_outage_sum`.
+- **Verification**: 234 tests pass. Wrote test data with outages, high latency and collection gaps into a container; a headless browser confirmed that at 24h the diagnostics page and the dashboard show the same availability (98.19%) and matching slot states; the weekly report drawer opens and has no export section. Not checked with real device data.
 
-- **可用性口径**（`web/assets/js/pages/diagnostics.js`）：色块条改用 `/api/dashboard/timeline`，与实时看板“连接状态”同一数据、同一判定——绿=在线，黄=服务降级（延迟或丢包超过告警阈值，或刚重启），红=连接中断（有采样没有流量），灰=数据缺失（采集中断）。百分比 = 有流量的采样占比，与看板“24h 可用性”同一算法。汇总行改为“中断 / 降级 / 数据缺失各几个时段”。上一节写的“≥95% 黄、<95% 红”和 `/api/alerts/availability` 已不再用于此卡片。
-- **仍用旧口径的地方**：告警页的“可用性”指标块和周报预览里的可用率仍来自 `/api/alerts/availability`（只有整秒完全丢包才算中断），与这里不一致。
-- **去掉报告导出**（`web/index.html`、`web/assets/css/app.css`）：周报预览抽屉底部的 CSV / JSON / PDF 选择和“导出报告”按钮、`doExport` / `_printReport`、打印样式、文案 `export` 均删除。周报预览本身保留；后端 `/api/export` 保留（周报预览的遮挡时间线仍用它取数）。
-- **文案**：新增 `av_lg_unknown`、`av_n_offline`、`av_n_degraded`、`av_n_unknown`；`av_no_outage` 改为“无中断、无降级”；删除 `av_lg_some`、`av_lg_bad`、`av_outage_sum`。
-- **验证**：234 项测试通过。容器里写入含中断、高延迟、采集空缺的测试数据，无头浏览器确认 24h 下诊断页与看板的可用率相同（98.19%）、色块状态对应；周报抽屉能打开且没有导出区。未用真实设备数据看。
+### Diagnostics: availability as time-slot color blocks
 
-### 系统诊断：可用性改为分时段色块
+- **Display** (`web/index.html`, `web/assets/js/pages/diagnostics.js`): the former per-day bar chart (ECharts, 7 days minimum) is replaced by a color strip like the dashboard's "Connection". The top shows overall availability and total outage duration for the range; each block below is a time slot: green = no outage, yellow = outage with availability ≥ 95%, red = availability below 95%, gray = no data; hovering shows slot, availability and outage duration.
+- **Slot sizing**: follows the time range in the top-right (no longer forced to at least 7 days); each slot length is the shortest of 1/5/10/15/30 minutes, 1/2/4/8 hours, 1 day that keeps the count at or below about 96 (15m→1 minute, 1h→1 minute, 6h→5 minutes, 24h→15 minutes). Slots are aligned to round ticks, consistent with server-side bucketing; slots with no data are filled in by the front end as "no data".
+- **Data**: still `/api/alerts/availability`, backend unchanged. Overall availability is weighted by sample count.
+- **Cleanup**: deleted `initAvailabilityChart` and the never-called `diagnosticsExport`; added strings `av_no_outage`, `av_lg_some`, `av_lg_bad`, `av_outage_sum`, `av_slot` (7 languages).
+- **Verification**: wrote test data with two outages and one gap into a container; headless browser screenshots checked 24h (light), 6h (dark) and a 420px narrow screen. Not checked with real device data.
 
-- **展示**（`web/index.html`、`web/assets/js/pages/diagnostics.js`）：原来的按天柱状图（ECharts，7 天起）换成和实时看板“连接状态”一样的色块条。顶部是整段时间的可用率和累计中断时长，下面每个色块是一个时段：绿=无中断，黄=有中断且可用率 ≥ 95%，红=可用率低于 95%，灰=无数据；鼠标悬停显示时段、可用率、中断时长。
-- **时段划分**：跟随右上角的时间范围（不再强制至少 7 天）；每格长度取 1/5/10/15/30 分钟、1/2/4/8 小时、1 天中使格数不超过约 96 的最短一档（15m→1 分钟，1h→1 分钟，6h→5 分钟，24h→15 分钟）。时段对齐到整点刻度，与服务端分桶一致；没有数据的时段由前端补成“无数据”。
-- **数据**：仍用 `/api/alerts/availability`，后端未改。总可用率按样本数加权计算。
-- **清理**：删除 `initAvailabilityChart`、未被调用的 `diagnosticsExport`；新增文案 `av_no_outage`、`av_lg_some`、`av_lg_bad`、`av_outage_sum`、`av_slot`（7 种语言）。
-- **验证**：容器里写入带两段中断和一段空缺的测试数据，无头浏览器截图看过 24h（浅色）、6h（深色）、420px 窄屏。未用真实设备数据看。
+### Dashboard: "Active alerts" list removed
 
-### 实时看板去掉“活跃告警”列表
+- Deleted the active-alerts table card at the bottom of the dashboard (`web/index.html`) and the string `active_alerts`. The alert banner at the top is kept; it still needs alert records to determine severity, so the `/api/alerts` request was not removed. Not viewed in a browser.
 
-- 删除看板底部的活跃告警表格卡片（`web/index.html`）及文案 `active_alerts`。顶部的告警横幅保留，它仍需要告警记录来判断严重程度，所以 `/api/alerts` 的请求没有去掉。未在浏览器里查看。
+### Settings: cloud monitoring card re-laid out
 
-### 系统设置：云端监测卡片重新排版
+- **Status area** (`.cm-status`): cloud server reachability, report status and device ID are grouped into one status block below the toggle, with status dots; the device ID changed from a read-only input to plain text. When disabled only the cloud server row and a note are shown.
+- **Configuration area**: split into "Notification content" (two checkboxes side by side) and "Contact info" (email and Webhook each take half the width and fill it; empty inputs are outlined red; the "Fill from push channels" button moved to the right of the heading); the left vertical-line indent was removed.
+- **Bottom**: report interval and "Health check / Send test heartbeat" on the same row; on narrow screens each area becomes a single column.
+- **Strings**: added `cm_report`, `cm_notify_what`, `cm_contacts` (7 languages); deleted `cm_contacts_title`. Functionality and save logic unchanged.
+- **Verification**: headless browser screenshots checked the enabled state on wide and 420px narrow screens (light theme, no device groups, no report data); dark theme and the look with real report data not checked.
 
-- **状态区**（`.cm-status`）：云端服务器可达性、上报状态、设备 ID 集中到开关下方的一个状态块，带状态圆点；设备 ID 由只读输入框改为文字。未开启时只显示云端服务器一行和说明。
-- **配置区**：分为“通知内容”（两个勾选项并排）和“联系方式”（邮箱、Webhook 各占一半宽度并撑满；未填时输入框标红；“从推送渠道填入”按钮移到标题右侧）；去掉左侧竖线缩进。
-- **底部**：上报间隔与“健康检查 / 发送测试心跳”放在同一行；窄屏下各区改为单列。
-- **文案**：新增 `cm_report`、`cm_notify_what`、`cm_contacts`（7 种语言）；删除 `cm_contacts_title`。功能和保存逻辑未改。
-- **验证**：无头浏览器截图看过宽屏和 420px 窄屏的开启状态（浅色主题、无设备组、无上报数据）；深色主题、有真实上报数据时的样子未看。
+### Settings update card: shows upgrade time; checks hourly
 
-### 设置页更新卡片：显示升级时间；每小时检查一次
+- **Upgrade time**: removed the "Auto update" toggle and its description, replaced by an "Updated" line. Value (`upgradedAt()`, `server/src/update/index.ts`): completion time of the upgrade that installed the current version; without an upgrade record, the write time of `server/dist/index.js` (first install time; in a source directory, the last build time). A successful upgrade no longer shows an extra line; failures still show the reason.
+- **Auto update**: stays on by default, with no toggle on the page any more; backend `PUT /api/config/update` and the two config keys `update_check` / `update_auto` remain, so installs that turned it off before stay off, but it can no longer be turned back on from the page.
+- **Check interval**: changed from 6 hours to 1 hour (`CHECK_EVERY_MS`).
+- **Strings**: added `upd_time` (7 languages); deleted `upd_auto`, `upd_auto_hint`, `upd_auto_hint_manual`, `upd_last_ok`.
+- **Not verified**: this card was not viewed in a browser.
 
-- **升级时间**：去掉“自动更新”开关和说明文字，改为一行“更新时间”。取值（`upgradedAt()`，`server/src/update/index.ts`）：安装当前版本的那次升级的完成时间；没有升级记录时取 `server/dist/index.js` 的写入时间（首次安装时间；源码目录则是最近一次编译时间）。升级成功不再另起一行提示，失败仍显示原因。
-- **自动更新**：保持默认开启，页面上不再有开关；后端的 `PUT /api/config/update` 和 `update_check` / `update_auto` 两个配置键仍在，此前关掉过的安装继续保持关闭，但页面上已无法再打开。
-- **检查间隔**：由 6 小时改为 1 小时（`CHECK_EVERY_MS`）。
-- **文案**：新增 `upd_time`（7 种语言）；删除 `upd_auto`、`upd_auto_hint`、`upd_auto_hint_manual`、`upd_last_ok`。
-- **未验证**：没有在浏览器里看这张卡片。
+### npm global install wrongly detected as "auto upgrade not supported"
 
-### npm 全局安装被误判为“不支持自动升级”
+- **Cause** (`server/src/update/index.ts`): detecting an npm global install runs `npm root -g`. When the service runs via login autostart or under a version manager, npm is not on PATH, the command fails and it is classified as `manual`; on Windows / macOS differing path case also made the comparison fail.
+- **Fix**: when running npm, the current Node's directory is put first on PATH (`npmEnv`, inherited by the upgrade script too); path comparison is case-insensitive on Windows / macOS; if npm still cannot be queried, it decides by location (under `node_modules/<package name>` with no project `package.json` next to it means global install). The first detection after startup writes a line `[update] install kind: …` to the service log.
+- **Verification**: 234 tests pass; simulating "global install + no npm on PATH" in a container gives `npm`. Not verified on real Windows / macOS machines; the portable build's detection logic is unchanged, and no case was found where it misdetects.
 
-- **原因**（`server/src/update/index.ts`）：识别 npm 全局安装要执行 `npm root -g`。服务随登录自启或在版本管理器下运行时 PATH 里没有 npm，命令失败就被判成 `manual`；Windows / macOS 上路径大小写不同也会比对失败。
-- **修正**：运行 npm 时把当前 Node 所在目录放到 PATH 最前（`npmEnv`，升级脚本也继承）；路径比较在 Windows / macOS 不区分大小写；npm 仍然问不到时按位置判断（在 `node_modules/<包名>` 下且旁边没有项目的 `package.json` 即全局安装）。启动后首次判断会在服务日志写一行 `[update] install kind: …`。
-- **验证**：234 项测试通过；容器里模拟“全局安装 + PATH 无 npm”得到 `npm`。未在 Windows / macOS 实机验证；便携版的识别逻辑未改，未找到它会误判的情形。
+### Audit of untranslated strings across languages
 
-### 各语言未翻译文案的排查
+- **Japanese, Korean**: `serving_tag` in the detailed satellite table reused the Chinese word for "serving" in Japanese and Korean; both now use their own word for "connected". Also changed three Chinese-style Japanese strings: `obs_sev_moderate`, `rep_avail`, `tok_title`.
+- **Other languages**: no leftover Chinese in the English, Korean, Vietnamese, French or German strings; no hard-coded Chinese in pages or scripts either (except the Chinese (zh) entry in the language menu).
+- **Filled in 41 missing keys**: Japanese, Korean, Vietnamese, French and German were missing 41 keys (save bars on the notifications and maintenance pages, advanced notification settings, cloud monitoring contacts, chart loading states, etc.), so the page fell back to English; now added, and all 7 languages have matching key counts (zh and en 928; the others 943, the extra 15 being unused old keys such as `hb_ping_*`).
+- **Not verified**: not checked language by language in a browser; translations are our own and not reviewed by native speakers.
 
-- **日语、韩语**：详细卫星数据表的 `serving_tag` 日语沿用了中文“主用”，改为 `接続中`；韩语 `주용` 改为 `연결 중`。日语另改三条中文写法：`obs_sev_moderate`、`rep_avail`、`tok_title`。
-- **其他语言**：英、韩、越、法、德的文案里没有残留中文；页面和脚本里也没有写死的中文（语言菜单里的“中文”除外）。
-- **补齐缺失的 41 个键**：日、韩、越、法、德此前缺 41 个键（通知与维护页的保存栏、通知高级设置、云端监测联系方式、图表加载状态等），页面回退显示英文；现已补上，7 种语言键数一致（中、英 928；其余 943，多出的 15 个是已不使用的 `hb_ping_*` 等旧键）。
-- **未验证**：没有在浏览器里逐个语言查看；译文为自行翻译，未经母语者校对。
+### Pages no longer show raw error codes or program errors
 
-### 页面上不再直接显示错误码和程序原始报错
+- **Unified conversion** (`web/assets/js/core/i18n.js`): `errDetail` / `errText` / `withDetail` turn error codes or program errors into text: translated error codes use the translation; network errors (timeout, DNS resolution, connection refused, reset, unreachable, certificate) are grouped into one sentence; unrecognized ones do not show the original text but a generic message, with the original logged to the browser console. `probeDetailText` turns probe result notes (loss, hop count, certificate issuer, dual-DNS comparison, etc.) into text.
+- **Where it is used**: device group save/activate/test, clearing the obstruction map, notification save and test send, cloud monitoring registration and heartbeat status, reachability check, update check and upgrade result, latest results in the probe list, alerts page toolbar messages.
+- **Filled in translations**: 13 server error codes previously had no translation, so the page showed the code directly (e.g. `validation.sshPortRange`, `group.nameExists`, `auth.badHost`); together with new generic strings that is 38 keys, present in all 7 languages. `cal.noAzimuthData` no longer includes the field name.
+- **Alert details**: "Details" (the recorded raw JSON) is now collapsed by default and shown only when expanded.
+- **Not changed**: the raw data viewer page, detail JSON in alert email / Webhook bodies, service logs.
 
-- **统一转换**（`web/assets/js/core/i18n.js`）：`errDetail` / `errText` / `withDetail` 把错误码或程序报错转成文字——有翻译的错误码用翻译；网络类报错（超时、域名解析、拒绝连接、中断、不可达、证书）归类成一句话；认不出的不显示原文，改为通用提示，原文写到浏览器控制台。`probeDetailText` 把探针结果备注（丢包、跳数、证书颁发者、双 DNS 对比等）转成文字。
-- **接入的位置**：设备组保存/激活/测试、清除遮挡图、通知保存与测试发送、云端监测注册与心跳状态、可达性检查、检查更新与升级结果、探针列表的最近结果、告警页工具条的提示。
-- **补齐翻译**：此前 13 个服务端错误码没有翻译，页面会直接显示代码（如 `validation.sshPortRange`、`group.nameExists`、`auth.badHost`）；连同新增的通用文案共 38 个键，7 种语言都有。`cal.noAzimuthData` 去掉了字段名。
-- **告警详情**：“详细数据”（记录的原始 JSON）改为默认折叠，点开才显示。
-- **没有改的**：原始数据查看页、告警邮件 / Webhook 正文里的详情 JSON、服务日志。
+### Diagnostics "Local link" row no longer shows raw code output
 
-### 诊断页“本地链路”一行不再显示代码原始信息
+- In root-cause analysis the value of the "Local link (to Dishy)" row is now plain language: "Connected" when OK, and "Cannot reach Dishy" or "Reading history from Dishy failed" on failure (7 languages). Previously it showed `local_router_ping_loss=1.0` followed by "router not responding", or the internal stage name `poll` / `persistHistory`, and "router not responding" did not match what the row actually checks (whether collection from Dishy failed).
+- Also deleted 6 string keys unused by the page that likewise contained raw field names (`lyr_device`, `lyr_obstruction`, `lyr_starlink`, `lyr_dns`, `diag_evi_bad`, `diag_evi_ok`).
 
-- 根因分析里“本地链路（到 Dishy）”一行的值改为人话：正常时“连接正常”，故障时“无法连接到 Dishy”或“读取 Dishy 历史数据失败”（7 种语言）。此前显示的是 `local_router_ping_loss=1.0 → 路由器无响应`，或内部阶段名 `poll` / `persistHistory`，而且“路由器无响应”与这一行实际判断的内容（到 Dishy 的采集是否失败）不符。
-- 顺带删除了 6 个页面没有使用、同样含原始字段名的文案键（`lyr_device`、`lyr_obstruction`、`lyr_starlink`、`lyr_dns`、`diag_evi_bad`、`diag_evi_ok`）。
+### Auto update merged into one toggle
 
-### 自动更新合并为一个开关
+- In "Software Online Update" on the settings page, the two former toggles (automatically check for new versions, automatically upgrade and restart when found) are merged into one "Auto update", on by default: when on, it checks every 6 hours and upgrades and restarts automatically; when off, it does neither ("Check for updates" can still check and upgrade manually).
+- With install methods that do not support auto upgrade, the toggle still works: it only checks and notifies on the page, with a different description.
+- Storage keeps the two original keys (`update_check`, `update_auto`), and it counts as on only when both are on, so installs that turned off either one stay off. Endpoint `PUT /api/config/update` accepts only `{ auto }`, and `settings` in the status has only `auto`.
+- Strings: added `upd_auto`, `upd_auto_hint`, `upd_auto_hint_manual` (7 languages), deleted the 4 keys of the two former toggles.
 
-- 设置页“软件在线升级”里原来的两个开关（自动检查新版本、发现后自动升级并重启）合并为一个“自动更新”，默认打开：打开时每 6 小时检查一次并自动升级重启，关闭时两者都不做（“检查更新”按钮仍可手动检查和升级）。
-- 不支持自动升级的安装方式下，开关仍可用：只检查并在页面提示，说明文字相应不同。
-- 存储沿用原来的两个键（`update_check`、`update_auto`），两者都为开才算开，所以之前关过任意一个的安装保持关闭。接口 `PUT /api/config/update` 只接受 `{ auto }`，状态里的 `settings` 只有 `auto`。
-- 文案：新增 `upd_auto`、`upd_auto_hint`、`upd_auto_hint_manual`（7 种语言），删除原来两个开关的 4 个键。
+### Security fixes (origin checks, dependency upgrades, file permissions)
 
-### 安全修复（来源校验、依赖升级、文件权限）
+- **Origin checks** (`server/src/auth/request-origin.ts`, wired into `server/src/index.ts` and `server/src/realtime/ws.ts`):
+  - Host: every request's Host must be `localhost`, an IP address, the local hostname (including `.local`) or a name listed in `ALLOWED_HOSTS`, otherwise 403 (blocks DNS rebinding).
+  - Origin: when `/api/*` and the WebSocket handshake carry an Origin, it must be same-origin with Host; `Sec-Fetch-Site: cross-site` is rejected outright (blocks cross-site requests). Non-browser calls without Origin (launcher, Agent, curl) are unaffected; opening the page via a link from another site still works.
+  - New environment variable `ALLOWED_HOSTS` (comma-separated): add names here when accessing via a LAN domain name or reverse proxy.
+- **Dependency upgrades**: `fastify` 5.12.8, `@grpc/grpc-js` 1.14.7, `fast-uri`, `nodemailer` 6 → 10.6.1 (`@types/nodemailer` 8); `npm audit --omit=dev` for runtime dependencies is 0; 4 findings remain in dev dependencies (same root cause: `zod`, an indirect dependency of the packaging tool `javascript-obfuscator`), not shipped in the build output, and `npm audit fix` cannot fix them. Minimum versions in both `package.json` files raised accordingly.
+- **File permissions** (POSIX): `~/.config/sl-monitor` and the `data` and `logs` directories 0700, the database and its `-wal`/`-shm` and `config.env` 0600; tightened on every startup, so old installs are covered too. Not handled on Windows.
+- **Known leftovers**: the new fastify prints a `disableRequestLogging` deprecation warning on startup, with no functional impact; the dependency list changed, so old portable packages cannot auto-upgrade to a version with this change and need a new portable package to be downloaded.
 
-- **来源校验**（`server/src/auth/request-origin.ts`，接入 `server/src/index.ts` 和 `server/src/realtime/ws.ts`）：
-  - Host：所有请求的 Host 必须是 `localhost`、IP 地址、本机主机名（含 `.local`）或 `ALLOWED_HOSTS` 里列出的名字，否则 403（挡 DNS 重绑定）。
-  - Origin：`/api/*` 和 WebSocket 握手带有 Origin 时必须与 Host 同源，`Sec-Fetch-Site: cross-site` 直接拒绝（挡跨站请求）。不带 Origin 的非浏览器调用（启动器、Agent、curl）不受影响；从别的网站点链接打开页面仍然可以。
-  - 新增环境变量 `ALLOWED_HOSTS`（逗号分隔）：用局域网域名或反向代理访问时把名字加进去。
-- **依赖升级**：`fastify` 5.12.8、`@grpc/grpc-js` 1.14.7、`fast-uri`、`nodemailer` 6 → 10.6.1（`@types/nodemailer` 8），运行时依赖的 `npm audit --omit=dev` 为 0；开发依赖里还剩 4 条（同一根因：打包用的 `javascript-obfuscator` 间接依赖的 `zod`），不随产物发布，`npm audit fix` 修不掉。两个 `package.json` 的最低版本同步上调。
-- **文件权限**（POSIX）：`~/.config/sl-monitor` 及 `data`、`logs` 目录 0700，数据库及其 `-wal`/`-shm`、`config.env` 0600；每次启动都会收紧，旧安装也生效。Windows 不处理。
-- **已知遗留**：新版 fastify 启动时打印一条 `disableRequestLogging` 的弃用警告，功能不受影响；依赖列表变了，所以旧便携包不能自动升级到含此改动的版本，需要下载新的便携包。
+### UI language follows the browser by default
 
-### 界面语言默认跟随浏览器
+- If no language was chosen in the language menu, the UI uses the first supported language in the browser's preferred languages (`zh-CN` and `zh-TW` both map to Chinese (zh)), falling back to English if none is supported (`initialLang()`, `web/assets/js/core/i18n.js`). Previously the default was always English.
+- The language is remembered only when chosen in the menu (`sl-lang` + `sl-lang-set`); otherwise it keeps following the browser.
+- Old versions wrote the default `en` to `sl-lang` on every load, so an unflagged `en` does not count as a user choice; other unflagged values can only have come from the menu and still apply.
+- The offline page (`web/offline.html`) likewise checks the menu choice first, then the browser language; the cache version in `web/sw.js` is bumped to v2 so the offline page updates.
+- The alert push language (the "push language" in notification settings) is a separate setting and is unchanged.
 
-- 没有在语言菜单里选过语言时，界面用浏览器首选语言里第一个受支持的（`zh-CN`、`zh-TW` 都对应中文），都不支持则用英文（`initialLang()`，`web/assets/js/core/i18n.js`）。此前固定默认英文。
-- 只有在菜单里选择语言才会记住（`sl-lang` + `sl-lang-set`）；不选就一直跟随浏览器。
-- 旧版本每次加载都会把默认的 `en` 写进 `sl-lang`，所以没有标记的 `en` 不算用户的选择；其他没有标记的值只可能来自菜单，照旧生效。
-- 离线页（`web/offline.html`）同样先看菜单里的选择，再看浏览器语言；`web/sw.js` 的缓存版本升为 v2 以便更新离线页。
-- 告警推送语言（通知设置里的“推送语言”）是另一项设置，没有改动。
+### Default device group (works out of the box)
 
-### 默认设备组（开箱可用）
+- On first startup of a fresh install, the device group `Local Starlink` is added and activated automatically: gRPC direct, dish `192.168.100.1:9200`, router `192.168.100.1:9000` (already existed).
+- **This addition** (`server/src/config/default-device.ts`): old installs whose device group list was empty before upgrading also get this default group on next startup, only once (`default_device_seeded` flag in `app_config`). Installs with existing device groups are unaffected; disabling or deleting the default group later does not bring it back.
+- `scripts/test-default-device.mjs` covers these cases.
 
-- 全新安装首次启动时自动添加并激活设备组 `Local Starlink`：gRPC 直连，天线 `192.168.100.1:9200`，路由器 `192.168.100.1:9000`（此前已有）。
-- **本次补充**（`server/src/config/default-device.ts`）：升级前设备组列表为空的旧安装，也会在下次启动时补上这个默认组，只补一次（`app_config` 的 `default_device_seeded` 标记）。已有设备组的安装不受影响；之后停用或删除默认组不会被再次加回。
-- `scripts/test-default-device.mjs` 覆盖了这几种情况。
+### Obstruction overview shows whether obstructed right now
 
-### 遮挡概览展示此刻是否被遮挡
+- A status tag is added to the right of the obstruction percentage: "Obstructed now" (red) / "Not obstructed now" (green) / "Current state unknown" (gray), taken from `currentlyObstructed` in the dish status and updated with dashboard refreshes and real-time push. 3 new strings, present in all 7 languages.
+- **Parsing change** (`server/src/grpc/parsers.ts`): the dish does not send fields whose value is "false", and this was previously treated as "unknown"; now, as long as the status carries obstruction stats, a missing field is treated as "not obstructed", and only with no obstruction stats at all is it unknown.
+- **Not verified**: the tag has not been seen turning red during a real obstruction (the dish reachable from this machine currently reports not obstructed).
 
-- 遮挡率数字右侧增加状态标签：此刻被遮挡（红）/ 此刻未被遮挡（绿）/ 此刻状态未知（灰），取自天线状态里的 `currentlyObstructed`，随看板刷新和实时推送更新。新增 3 个文案，7 种语言都有。
-- **解析调整**（`server/src/grpc/parsers.ts`）：天线不会发送值为“否”的字段，此前这种情况被当成“未知”；现在只要状态里带有遮挡统计，缺少该字段就按“未被遮挡”处理，完全没有遮挡统计时才是未知。
-- **未验证**：没有在真实遮挡发生时观察过标签变红（本机能连到的天线当前报告未被遮挡）。
+### Obstruction preview map in the dashboard obstruction overview
 
-### 看板遮挡概览的遮挡预览图
+- The obstruction overview card adds a 148px top-down preview map below the text (obstruction percentage, main obstructed direction, signal quality), centered horizontally (`renderObsMini`, `web/assets/js/pages/obstruction.js`), styled after `docs/1.jpeg`: a black disc with a thick ring, filled with a sunflower (golden-angle) dot pattern, white dots clear and red dots obstructed, dots getting smaller toward the horizon; unmapped sky areas have no dots.
+- Center is zenith, edge is horizon, up is north. A hollow triangle outside the ring marks north, a solid triangle marks the dish heading (from the azimuth in the status; not drawn if absent). Clicking opens the obstruction page.
+- Data reuses `/api/obstruction`, which the card already fetched, with no new request; without an obstruction map a placeholder circle is shown.
 
-- 遮挡概览卡片在文字（遮挡率、主遮挡方向、信号质量）下方增加 148px 的俯视预览图，水平居中（`renderObsMini`，`web/assets/js/pages/obstruction.js`），风格参考 `docs/1.jpeg`：黑色圆盘加粗圆环，内部是向日葵（黄金角）点阵，白点为通畅、红点为遮挡，越靠近地平线点越小；未测绘的天区不画点。
-- 圆心为天顶、边缘为地平线、上方为北。圆环外的空心三角标北，实心三角标天线朝向（取自状态里的方位角，没有则不画）。点击进入遮挡页。
-- 数据沿用卡片原本就在取的 `/api/obstruction`，没有新增请求；没有遮挡图时显示占位圆。
+### Fix for satellite handoff markers not showing on the dashboard
 
-### 看板卫星切换标记不显示的修复
+- **Cause**: satellite handoffs are inferred by a background recorder from the observer location and written to the database; without a location it does nothing. A location locked on the satellites page lived only in the browser and was sent to the backend only when Save was clicked on the settings page.
+- **Fix** (`web/index.html`): when the location is locked, and every time the page is opened, the browser's location is synced to the backend; when the browser has no location, the backend's existing location is used.
+- **Limitations that still apply**: only handoffs after this fix are recorded; a handoff is recorded only when confirmed by latency data (a clear latency spike at the handoff time); the location endpoint accepts only local access, so the location cannot be set from a page opened on another machine.
 
-- **原因**：卫星切换由后台记录器根据观测位置推算并写库，没有位置就空转；而在卫星页锁定的位置只存在浏览器里，只有在设置页点保存才会传给后台。
-- **修复**（`web/index.html`）：锁定位置时、以及每次打开页面时，把浏览器里的位置同步给后台；浏览器里没有位置时取用后台已有的位置。
-- **仍然成立的限制**：只记录修复之后发生的切换；一次切换要被延迟数据（切换时刻延迟明显升高）确认才会记录；位置接口只接受本机访问，从其他机器打开页面无法设置位置。
+### Data acquisition changes
 
-### 数据获取方案调整
+- **gRPC mode (default)**: uses the built-in @grpc/grpc-js directly, no longer trying a local grpcurl first; message definitions come from the bundled `server/protos/dish.protoset` / `router.protoset`, falling back to device reflection if loading fails or `GRPC_PROTO_SOURCE=reflection` is set.
+- **SSH mode**: unchanged, runs grpcurl on the jump host.
+- **Agent mode**: collected by the remote instance, forcing the remote instance's device group of the same name into gRPC mode (grpc-js); connections are refused if it is in SSH or Agent mode, and the remote instance's active device group is not switched.
+- **Fixed two defects in the grpc-js path**: the reflection stream was never closed, causing a guaranteed timeout; when loading from the descriptor set, field names were in underscore form, so requests were encoded empty and response field names did not match the parser.
+- **Connection failure diagnosis**: when grpc-js cannot report a reason, an extra TCP probe is done, so logs and "Test Connection" can distinguish connection refused, timeout and no route.
 
-- **gRPC 模式（默认）**：直接使用内置的 @grpc/grpc-js，不再先尝试本机 grpcurl；消息定义来自随程序附带的 `server/protos/dish.protoset` / `router.protoset`，加载失败或设置 `GRPC_PROTO_SOURCE=reflection` 时改用设备反射。
-- **SSH 模式**：不变，在跳板机上执行 grpcurl。
-- **Agent 模式**：由远程实例采集，并强制远程实例上同名的设备组为 gRPC 模式（grpc-js）；是 SSH 或 Agent 模式时拒绝连接，且不会切换远程实例的活动设备组。
-- **修复 grpc-js 路径的两个缺陷**：反射流从不关闭导致必然超时；从描述集加载时字段名为下划线形式，请求被编码为空、响应字段名与解析器不符。
-- **连接失败诊断**：grpc-js 报不出原因时补一次 TCP 探测，日志和“测试连接”能区分连接被拒、超时、无路由。
+### gRPC device group activation improvements
 
-### gRPC 设备组激活体验改进
+- **Connection test API**: `POST /api/devices/:id/test`, non-destructive, does not affect enabled device groups; returns an error category, specific reason and suggested fix.
+- **Activation timeout**: increased from 20 to 40 seconds (the first gRPC reflection can take 10–20 seconds); suggests retrying after a timeout.
+- **Front end**: the settings page "Device management" adds a "Test Connection" button (`testDeviceGroup` in `web/index.html`), disabled during the request, with success/failure shown in different colors.
+- **Error display**: specific reasons replace the generic `group.configInvalid`.
 
-- **连接测试 API**：`POST /api/devices/:id/test`，非破坏性，不影响已启用的设备组；返回错误分类、具体原因和处理建议。
-- **激活超时**：从 20 秒增加到 40 秒（首次 gRPC 反射可能需要 10–20 秒）；超时后提示重试。
-- **前端**：设置页“设备管理”新增“测试连接”按钮（`web/index.html` 中的 `testDeviceGroup`），按钮在请求期间禁用，结果用颜色区分成功/失败。
-- **错误显示**：用具体原因代替笼统的 `group.configInvalid`。
+### Security hardening
 
-### 安全加固
+- `PUT /api/config/refresh`, `/observer` and `/retention` now allow local access only (previously there was no check, and the LAN could wipe history data via retention).
+- traceroute changed from `exec` with a concatenated shell command to `execFile` with an argument array; leading `-` is stripped from traceroute and ping targets to prevent command-line argument injection.
 
-- `PUT /api/config/refresh`、`/observer`、`/retention` 改为仅允许本机访问（此前无任何校验，局域网可通过 retention 清空历史数据）。
-- traceroute 从 `exec` 拼接 shell 命令改为 `execFile` 传参数组；traceroute 与 ping 目标都去掉开头的 `-`，防止注入命令行参数。
+### Code style
 
-### 代码风格
+- Source comments (TypeScript/JavaScript/CSS/HTML/SQL/Shell/PowerShell/batch) are now all in English. UI strings, log and console output, email templates and other runtime strings are out of scope.
 
-- 源码注释（TypeScript/JavaScript/CSS/HTML/SQL/Shell/PowerShell/批处理）统一为英文。UI 文案、日志与控制台输出、邮件模板等运行时字符串不在此范围。
+### Backend text internationalization
 
-### 后端文本国际化
+- Calibration guidance now returns `cal.*` i18n keys plus parameters, rendered by the front end with the new `tf()` interpolation; the `rotateDirZh` / `directionZh` fields were removed.
+- Alert push (email / Telegram / Home Assistant) labels now come from the server-side dictionary `server/src/alerts/messages.ts`, with the language chosen by the new `lang` field in the notification config (default `zh`); the push language can be chosen under "Notifications" on the settings page.
+- `PUT /api/devices/:id` returns `group.deactivateFirst` when editing an enabled device group; Agent error messages are now in English, consistent with other diagnostics.
+- The connection test (`POST /api/devices/:id/test`) `message` and `diagnostics.suggestion` are now `{ key, params }` (`connTest.*`), rendered by the front end with `tf()`; strings returned by old servers are shown as is. `diagnostics.error` is still the raw English error.
+- The front-end dictionary `i18n.js` is complete: 631 keys in each of the 7 languages, fully matching (previously Japanese, Korean, Vietnamese, French and German each lacked 300+, and `validation.dishPortRange` / `sshHostRequired` / `agentHostRequired` existed only in Chinese). New translations are AI-generated; review by native speakers is recommended.
 
-- 校准指引改为返回 `cal.*` i18n key 加参数，前端用新增的 `tf()` 插值渲染；去掉了 `rotateDirZh` / `directionZh` 字段。
-- 告警推送（邮件 / Telegram / Home Assistant）的标签改由服务端词典 `server/src/alerts/messages.ts` 提供，按通知配置新增的 `lang` 字段选择语言（默认 `zh`），设置页「通知」里可选择推送语言。
-- `PUT /api/devices/:id` 编辑已启用设备组时返回 `group.deactivateFirst`；Agent 错误信息改为英文，与其他诊断信息一致。
-- 连接测试（`POST /api/devices/:id/test`）的 `message` 和 `diagnostics.suggestion` 改为 `{ key, params }`（`connTest.*`），前端用 `tf()` 渲染；旧版服务端返回的字符串照原样显示。`diagnostics.error` 仍是原始英文错误。
-- 前端词典 `i18n.js` 已补齐：7 种语言各 631 个 key，完全一致（此前日、韩、越、法、德各缺 300 多个，`validation.dishPortRange` / `sshHostRequired` / `agentHostRequired` 只有中文）。新增译文由 AI 翻译，建议请母语使用者校对。
+### Alert states and severities reorganized
 
-### 告警状态与级别重新划分
+- Alerts have only two states: **Active** and **Resolved**. Added `server/src/alerts/occurrences.ts`, which merges the trigger row and recovery row of one fault into a single record (with recovery time and duration); those still registered in `active_alert` are active, and everything else (resolved faults, transient events, old records from before migration 007) counts as resolved. The former "event" state is removed.
+- Alert severities are unified as **Critical / Warning / Info** (`critical` / `warning` / `info`); the UI, notification settings dropdown, routing matrix header and fault distribution legend all show localized names (`severity_*`).
+- `/api/alerts`, `/api/alerts/range`, `/api/alerts/summary` (field `firing` renamed to `active`) and alert CSV/JSON export all return merged records; per-module stats and trend aggregation no longer double-count recovery rows.
+- Push message (email / Telegram / Home Assistant) subjects and bodies show localized severity and state; Webhook JSON gains `event.status`, and `severity` stays the raw value.
 
-- 告警状态只有两种：**活跃**、**已恢复**。新增 `server/src/alerts/occurrences.ts`，把同一次故障的触发行和恢复行合并成一条记录（附恢复时间和持续时长）；仍登记在 `active_alert` 里的为活跃，其余（已恢复的故障、瞬时事件、迁移 007 之前的旧记录）都算已恢复。原来的「事件」状态取消。
-- 告警级别统一为 **严重 / 警告 / 信息**（`critical` / `warning` / `info`），界面、通知设置下拉框、路由矩阵表头和故障分布图例都显示本地化名称（`severity_*`）。
-- `/api/alerts`、`/api/alerts/range`、`/api/alerts/summary`（字段 `firing` 改名为 `active`）和告警 CSV/JSON 导出都按合并后的记录返回；按模块统计和趋势聚合不再把恢复行重复计数。
-- 推送消息（邮件 / Telegram / Home Assistant）的标题和正文显示本地化的级别和状态；Webhook JSON 新增 `event.status`，`severity` 仍为原始值。
+### Portable packages published to GitHub Releases
 
-### 便携包发布到 GitHub Releases
+- `npm run release:github -- --repo <owner>/<name>`: builds portable packages (the macOS package on any OS; on Windows, the Windows package too), creates the `v<version>` Release (reused if it exists), and uploads the full package, main package, platform sub-packages and checksum file `SHA256SUMS-<os>.txt`. Running it again on another OS adds that OS's packages to the same Release.
+- Options: `--draft` (create a draft first), `--no-build` (upload only what is already in `dist-pack/`), `--notes-file <file>`, `--dry-run` (only list files to upload). The repository can also be given via the `GH_REPO` environment variable or `repository` in `package.json`.
+- Authentication: environment variable `GITHUB_TOKEN` / `GH_TOKEN` (needs contents write permission on the repository); otherwise the token of a logged-in GitHub CLI is used.
 
-- `npm run release:github -- --repo <owner>/<name>`：构建便携包（任何系统上都打 macOS 包；在 Windows 上还会打 Windows 包），创建 `v<版本>` 的 Release（已存在则复用），上传完整包、主包、平台子包和校验文件 `SHA256SUMS-<系统>.txt`。在另一个系统上再执行一次，会把那边的包加进同一个 Release。
-- 选项：`--draft`（先建草稿）、`--no-build`（只上传 `dist-pack/` 里已有的）、`--notes-file <文件>`、`--dry-run`（只列出将要上传的文件）。仓库也可用环境变量 `GH_REPO` 或 `package.json` 的 `repository` 指定。
-- 认证：环境变量 `GITHUB_TOKEN` / `GH_TOKEN`（需要仓库的 contents 写权限），没有时使用已登录的 GitHub CLI 的令牌。
+### Automatic version check and auto upgrade
 
-### 自动检查版本与自动升级
+- 2 minutes after the backend starts and every 6 hours after that, it queries the npm registry for the latest version of this package (sending only the package name); when a new version is found and auto upgrade is allowed, it upgrades and restarts automatically. The two toggles are under "Settings → Notifications & Maintenance → Software Online Update", both on by default and individually switchable; "Upgrade and restart now" is also available manually.
+- The upgrade is done by the standalone `scripts/update.mjs` (the service cannot replace itself): stop service → install → start; on failure it restores the previous version and starts it. The process is logged to `~/.config/sl-monitor/logs/update.log`, and the result is recorded in `update.json` and shown on the settings page.
+  - **npm global install**: `npm install -g <package>@<version> --ignore-scripts`.
+  - **Portable build**: downloads the main package from the npm registry and verifies sha512, replaces the `app` folder, keeping its `node_modules`. If the new version changes dependencies or the platform interface version, auto upgrade is refused (the service is not stopped) and the user is told to download a new portable package.
+  - **Other install methods** (source directory, extracted main package, container): only notifies about the new version, no auto upgrade.
+- After auto upgrade to a version fails, it is not retried on schedule, to avoid repeatedly stopping the service; the manual button can still retry.
+- Endpoints: `GET /api/update/check`, `GET /api/update/status`, `PUT /api/config/update`, `POST /api/update/apply` (the last two local only). Test environment variables: `UPDATE_REGISTRY`, `UPDATE_FIRST_CHECK_MS`.
 
-- 后端启动 2 分钟后、之后每 6 小时向 npm 仓库查询本包的最新版本（只发送包名）；发现新版本且允许自动升级时，自动升级并重启。两个开关在“系统设置 → 通知与维护 → 软件在线升级”，默认都开启，可分别关闭；也可手动“立即升级并重启”。
-- 升级由独立的 `scripts/update.mjs` 完成（服务无法替换自己）：停止服务 → 安装 → 启动；失败时恢复原版本并启动。过程记在 `~/.config/sl-monitor/logs/update.log`，结果记在 `update.json` 并显示在设置页。
-  - **npm 全局安装**：`npm install -g <包名>@<版本> --ignore-scripts`。
-  - **便携版**：从 npm 仓库下载主包并校验 sha512，替换 `app` 文件夹，保留其中的 `node_modules`。新版本的依赖或平台接口版本有变化时拒绝自动升级（不会停止服务），提示下载新的便携包。
-  - **其他安装方式**（源码目录、解压的主包、容器）：只提示有新版本，不自动升级。
-- 同一个版本自动升级失败后不再定时重试，避免反复停服务；手动按钮仍可重试。
-- 接口：`GET /api/update/check`、`GET /api/update/status`、`PUT /api/config/update`、`POST /api/update/apply`（后两个仅本机）。测试用环境变量：`UPDATE_REGISTRY`、`UPDATE_FIRST_CHECK_MS`。
+### Page after the service stops
 
-### 服务停止后的页面
+- Refreshing the page after stopping the service no longer shows `{"error":"Service Unavailable"…}` or the browser's connection error, but a "Service not running" page (`web/offline.html`): it explains how to restart, and refreshes automatically when the service is back.
+- During shutdown the server returns this page directly; after the process exits it is served by a Service Worker (`web/sw.js`) that does only this and caches nothing else. Browsers allow Service Workers only on localhost or https, so when accessing via LAN IP over http, the browser's own error page still appears after the process exits.
 
-- 停止服务后刷新页面，不再出现 `{"error":"Service Unavailable"…}` 或浏览器的连接错误，而是显示“服务未运行”说明页（`web/offline.html`）：说明如何重新启动，服务恢复后自动刷新。
-- 关闭过程中由服务端直接返回这个页面；进程退出后由一个只负责这一件事的 Service Worker（`web/sw.js`）提供，它不缓存其他任何内容。浏览器只在 localhost 或 https 下允许 Service Worker，通过局域网 IP 用 http 访问时，进程退出后仍是浏览器自带的错误页。
+### Database upgrade robustness
 
-### 数据库升级的健壮性
+- Fixed startup failure after upgrade `duplicate column name: device_id`: old migrations ran statement by statement and were recorded only at the end, so an interrupted startup or two instances starting at once could leave a database with "column added, migration not recorded", failing on every later startup. Migrations now run in a transaction and skip existing columns, so such databases complete the upgrade automatically.
+- The schema changes needed for per-device data (formerly 013 / 014) are now checked and corrected against the actual schema at startup, idempotently, which can repair interrupted upgrades.
+- When a database upgrade takes long, the service notifies the launcher, which no longer treats it as a startup timeout and kills it.
 
-- 修复升级后启动失败 `duplicate column name: device_id`：旧版迁移逐条执行、执行完才登记，启动被中断或两个实例同时启动时会留下“字段已加、迁移未登记”的数据库，之后每次启动都失败。现在迁移在事务里执行，并跳过已存在的字段，这类数据库可以自动完成升级。
-- 按设备区分数据所需的表结构调整（原 013 / 014）改为启动时按实际表结构检查并修正，可重复执行，能修复被中断的升级。
-- 数据库升级耗时较长时，服务会通知启动器，启动器不再把它当成启动超时而杀掉。
+### Multiple devices enabled at once, with view switching
 
-### 多设备同时启用与查看切换
+- Multiple device groups can be enabled at once: each enabled device group is collected in the background at the sampling interval (with its own collection state, alert evaluation, cache and connection), independently.
+- When more than one device is enabled, a device dropdown appears at the top of the page to switch the device being viewed; the choice is saved in the browser. Requests specify the device via the `X-Device-Id` header (`?device=` for download links); without it the default device is used (the most recently enabled device group).
+- Each device group on the settings page has its own "Enable / Disable"; new endpoint `POST /api/devices/:id/deactivate`, and `GET /api/devices` returns `activeIds`.
+- Cloud monitoring registers and reports heartbeats separately for each enabled device (each with its own device ID).
+- Migration `014_device_keys.sql`: per-device tables now use (device group, time) as primary key, so data from two devices in the same second no longer overwrite each other.
+- Implementation: `server/src/config/device-context.ts` carries the "current device" in an async context, and each collector poll and each HTTP request runs in the corresponding device's context.
+- Location estimation still applies only to the default device; in Agent mode the remote instance still answers with its own default device.
 
-- 可以同时启用多个设备组：每个启用的设备组都在后台按采样间隔定时采集（各自独立的采集状态、告警判定、缓存和连接），互不影响。
-- 页面顶部在启用设备多于一个时出现设备下拉框，切换当前查看的设备；选择保存在浏览器里。请求通过 `X-Device-Id` 头（下载链接用 `?device=`）指明设备，不带时为默认设备（最近一次启用的设备组）。
-- 设置页里每个设备组各自“启用 / 停用”；接口新增 `POST /api/devices/:id/deactivate`，`GET /api/devices` 返回 `activeIds`。
-- 云端监测对每个启用的设备各自注册和上报心跳（各用自己的设备 ID）。
-- 迁移 `014_device_keys.sql`：按设备的数据表主键改为（设备组, 时间），两台设备同一秒的数据不再互相覆盖。
-- 实现方式：`server/src/config/device-context.ts` 用异步上下文携带“当前设备”，采集器每次轮询、每个 HTTP 请求都在对应设备的上下文里执行。
-- 位置估计仍只针对默认设备；Agent 方式下远端实例仍以它自己的默认设备应答。
+### Traceroute probe and page naming
 
-### Traceroute 探针与页面名称
+- Network probes gain the type "Traceroute" (minimum interval 60 seconds), with results shown in the traceroute card on the "Diagnostics" page; the former separate traceroute settings card and `/api/config/traceroute` endpoint are removed, and old settings are converted into a probe on upgrade. Manual traceroute on the diagnostics page is available when an enabled Traceroute probe exists.
+- The product name on the page changed from "SL Monitor" to "DishyWarden" (title, sidebar, footer and messages); the CLI name `sl-monitor`, package name and data directory are unchanged.
 
-- 网络探针新增类型 “Traceroute”（间隔最短 60 秒），结果显示在“系统诊断”页的路由追踪卡片；原来单独的路由追踪设置卡片和 `/api/config/traceroute` 接口已去掉，旧设置在升级时自动转换成一个探针。诊断页的手动追踪在存在已启用的 Traceroute 探针时可用。
-- 页面上的产品名由 “SL Monitor” 改为 “DishyWarden”（标题、侧栏、页脚和提示文案）；命令行名称 `sl-monitor`、包名和数据目录未改。
+### Device ID and per-device data
 
-### 设备 ID 与按设备区分数据
+- **Device ID**: the device ID reported by cloud monitoring is system-generated and not editable, one unique ID per device group (`app_config.device_codes`); an install's pre-upgrade ID is inherited by the first device group that needs an ID. Nothing is reported when no device group is enabled.
+- **Per-device data** (migration `013_device_scope.sql`): samples, 1 Hz history, obstruction trends, router / WiFi snapshots and satellite handoff records all carry their device group, and queries return only the enabled device group's data; after switching device groups, the dashboard, charts, 24h summary and export show only that device's own history. Old pre-upgrade data is assigned to the device group enabled at the time on first startup.
+- Alerts were already recorded per device group; probes, traceroute and location estimation belong to the server itself and are not per device.
 
-- **设备 ID**：云端监测上报的设备 ID 由系统生成、不可修改，每个设备组唯一对应一个（`app_config.device_codes`）；升级前已有的安装 ID 由第一个需要 ID 的设备组继承。没有启用的设备组时不上报。
-- **数据按设备区分**（迁移 `013_device_scope.sql`）：采样、1 Hz 历史、遮挡趋势、路由器 / WiFi 快照、卫星切换记录都带上所属设备组，查询只返回当前启用设备组的数据；切换设备组后，看板、图表、24h 汇总和导出只显示该设备自己的历史。升级前的旧数据在首次启动时归到当时启用的设备组。
-- 告警此前已按设备组记录；探针、路由追踪、位置估计属于服务器本身，不按设备区分。
+### Settings tabs reorganized
 
-### 系统设置页签调整
+- The "Connection" tab is merged into the "General" page, with device connection at the top of the General page; the settings page now has three tabs: "General", "Notifications & Maintenance", "Alerting".
 
-- “连接方式”页签并入“通用”页，设备连接放在通用页最上面；设置页现在是三个页签：通用、通知与维护、告警。
+### Satellite zenith chart redesign (modeled on DishyWarden)
 
-### 卫星天顶图改版（参考 DishyWarden）
+- The polar zenith chart changed from a hand-drawn canvas to an ECharts polar chart with four fixed series: visible satellites, candidate satellites (less than 25° from the primary candidate), primary candidate (pulse animation), dish pointing (cross, from the pointing angle reported by the dish).
+- The legend is inside the chart and can be clicked to show / hide a category; hovering shows satellite name, elevation, azimuth and distance; colors follow the theme.
+- Below the candidate satellites card, a new "Ephemeris (TLE)" card shows: ephemeris update time, time since last update, source (fetched online / local cache / built-in snapshot). `/api/satellites/visible` gains `tleUpdatedAt` and `tleSource`, and `tleAgeMs` is fixed (it previously returned the computation time, not the ephemeris age).
 
-- 极坐标天顶图由手绘 canvas 改为 ECharts 极坐标图：可见卫星、备选卫星（与主候选夹角小于 25°）、主候选卫星（脉冲动画）、天线指向（十字，来自天线上报的指向角）四个固定系列。
-- 图例在图内，可点击显示 / 隐藏某一类；悬停显示卫星名、仰角、方位和距离；颜色跟随主题。
-- 备选卫星卡片下方新增“星历（TLE）”卡片：星历更新时间、距上次更新的时长、来源（在线获取 / 本地缓存 / 内置快照）。`/api/satellites/visible` 新增 `tleUpdatedAt`、`tleSource`，并修正了 `tleAgeMs`（原先返回的是计算耗时，不是星历年龄）。
+### Cloud monitoring (formerly "heartbeat reporting")
 
-### 云端监测（原“心跳上报”）
+- The server is fixed to `https://cloud.dishywarden.com`, and the settings page no longer has a server address; for testing, the environment variables `HEARTBEAT_URL` and `HEARTBEAT_PUBKEY` can point to another server.
+- Merged into the "Outbound alert push" section (the settings page no longer has a separate "Cloud monitoring" section; in the overview the "Alert Configuration" item shows both push and cloud status).
+- **On by default**: `heartbeat_enabled` unset counts as on; if the user explicitly turned it off (value `false`) it stays off.
+- When enabled (or saved while enabled), register is called immediately, reporting device ID, report interval (`heartbeat_interval`, not yet in RegisterRequest in `api.yaml`) and notification email / Webhook.
+- Contact info comes from push channels, see "Cloud monitoring contact info merged into push channels" above (notification email / Webhook could previously be entered separately; removed). Without a usable channel or an enabled device group, saving is allowed, but there is no registration or reporting, and the settings page shows a notice.
+- When disabled, the heartbeat only does DNS resolution and internet reachability checks (hitting the cloud's `/healthz`), reports no device info and raises no alerts.
+- The settings page adds a "Health check" button (`POST /api/tools/heartbeat/health`).
+- Public key: after enabling, fetched automatically from `GET <cloud>/api/v1/public-key` (PEM text or JSON), refetched after 24 hours or when rejected by the server.
+  - When the package includes a public key (`server/keys/cloud-public-key.pem`, or environment variable `HEARTBEAT_PUBKEY`): it is used for encryption, and the cloud-published key is checked against it; reporting stops on mismatch.
+  - When the package has no public key: no check; the cloud-published key is used directly.
+  - **The cloud does not yet provide the public-key endpoint, and the register / heartbeat endpoints are not deployed either (all return 404).**
+- The "Traceroute" settings moved from "Notifications & Maintenance" to below the network probes on the "Alerting" page, with their own save button.
 
-- 服务器固定为 `https://cloud.dishywarden.com`，设置页不再有服务器地址；测试时可用环境变量 `HEARTBEAT_URL`、`HEARTBEAT_PUBKEY` 指向别的服务器。
-- 已并入“告警外发推送”区块（设置页不再有单独的“云端监测”区块，概览中由“告警配置”一项同时显示推送和云端状态）。
-- **默认开启**：`heartbeat_enabled` 未设置时视为开启；用户明确关闭过的（值为 `false`）保持关闭。
-- 开启（或在开启状态下保存）时立即调用 register，上报设备 ID、上报周期（`heartbeat_interval`，`api.yaml` 的 RegisterRequest 里尚无此字段）和通知邮箱 / Webhook。
-- 联系方式取自推送渠道，见上文“云端监测的联系方式并入推送渠道”（原先可单独填写通知邮箱 / Webhook，已去掉）。没有可用渠道或没有启用的设备组时，可以保存，但不注册、不上报，设置页给出提示。
-- 未开启时，心跳只做 DNS 解析和互联网可达性检测（访问云端 `/healthz`），不上报设备信息，不产生告警。
-- 设置页新增“健康检查”按钮（`POST /api/tools/heartbeat/health`）。
-- 公钥：开启后从 `GET <云端>/api/v1/public-key` 自动获取（PEM 文本或 JSON），24 小时后或被服务端拒绝时重新获取。
-  - 软件包里有公钥（`server/keys/cloud-public-key.pem`，或环境变量 `HEARTBEAT_PUBKEY`）时：用它加密，并校验云端公布的公钥，不一致则停止上报。
-  - 软件包里没有公钥时：不做校验，直接使用云端公布的公钥。
-  - **云端目前尚未提供公钥接口，也未部署 register / heartbeat 接口（均返回 404）。**
-- “路由追踪”设置从“通知与维护”移到“告警”页的网络探针下方，有独立的保存按钮。
+### Stopping the backend service from the page
 
-### 从页面停止后端服务
+- A "Backend service" card is added at the bottom of "Settings - Notifications & Maintenance", which can stop the backend (with confirmation). After stopping, the page shows "Service stopped" and how to restart, and refreshes automatically when the service is back.
+- Endpoint `POST /api/service/stop`, local access only; performs the same cleanup as `sl-monitor stop` and clears the launcher's run record. Does not affect the login autostart setting.
 
-- “系统设置 - 通知与维护”底部新增“后端服务”卡片，可停止后端（需确认）。停止后页面显示“服务已停止”和重新启动的方法，服务恢复后自动刷新。
-- 接口 `POST /api/service/stop`，仅允许本机访问；执行与 `sl-monitor stop` 相同的清理，并清除启动器的运行记录。不影响登录自启设置。
+### Dashboard redesign (modeled on DishyWarden)
 
-### 实时看板改版（参考 DishyWarden）
+- **Overview strip**: network status with 24h availability, 24h usage, 24h outage count, alignment status, uptime and firmware, all on one row.
+- **Metric cards with trends**: six cards for connection, latency, packet loss, download, upload and obstruction, each with a mini trend and peak over the selected time range; the connection card uses a color strip to show the worst state per time slice (online / degraded / offline / data missing).
+- **Data gaps**: periods where collection stopped break the line on both charts and are marked with a gray "No data" band, instead of being joined by a straight line; when the latest sample is older than 3 collection intervals (at least 90 seconds), a notice at the top says the data is stale.
+- **Active alert banner**: when there are active alerts, a notice at the top of the page links to the alert center.
+- New endpoint `GET /api/dashboard/timeline?from&to&points&slots`: returns bucketed samples, gaps, status blocks, data freshness and the 24h summary in one go; charts, color strip and stale notice all use the same result. The logic is in `server/src/dish/timeline.ts` (with unit tests).
+- Chart colors follow the theme; periodic refresh no longer flashes the loading state; fixed the page being stretched by the alert table on narrow screens.
 
-- **总览带**：网络状态与 24h 可用率、24h 用量、24h 中断次数、对准状态、运行时长与固件，一行看完。
-- **指标卡带趋势**：连接状态、延迟、丢包、下行、上行、遮挡率六张卡，各带所选时间范围内的迷你趋势和峰值；连接状态卡用色块条表示每个时间片的最差状态（在线 / 降级 / 中断 / 数据缺失）。
-- **数据缺口**：采集中断的时段在两张图上断线并标出“数据缺失”灰带，不再用直线连过去；最新样本超过 3 个采集周期（至少 90 秒）未更新时，顶部提示数据已过期。
-- **活跃告警横幅**：有活跃告警时在页面顶部提示，点击进入告警中心。
-- 新接口 `GET /api/dashboard/timeline?from&to&points&slots`：一次返回分桶样本、缺口、状态色块、数据新鲜度和 24h 汇总，图表、色块条和过期提示用的是同一份结果。判定逻辑在 `server/src/dish/timeline.ts`（有单元测试）。
-- 图表颜色跟随主题；周期刷新不再闪加载状态；修复窄屏下页面被告警表格撑宽。
+### Alerting extensions (ported from DishyWarden)
 
-### 告警功能扩展（移植自 DishyWarden）
+- **Rule engine**: 19 threshold, state and cross-sample rules, with trigger/recovery hold times; thresholds and toggles are adjusted under "Settings - Alerting".
+- **Device isolation**: alerts are recorded per device group; disabling or switching device groups closes the old device's alerts; probe alerts belong to the server and are unaffected by device switching.
+- **Webhook templates**: custom request bodies, validated before saving, with preview.
+- **Offline resend**: when offline, notifications for internet channels are queued and resent merged after recovery; LAN channels send as usual.
+- **Probes**: ping / dual DNS (the old single DNS and TLS probes keep running, but the UI no longer offers creating them), results stored in the database; all public pings failing, LAN ping failing, or dual DNS failing 3 times in a row raises an alert; recommended probes can be added in one click.
+- **Snooze and false positives**: snooze notifications by type on the alerts page, or mark an alert as a false positive.
+- **Tests**: added unit tests (`npm test`) and a CI workflow.
 
-- **规则引擎**：19 条阈值、状态和跨采样规则，带触发/恢复保持时间；阈值和开关在“设置 - 告警”里调整。
-- **设备隔离**：告警按设备组记录，停用或切换设备组时关闭旧设备的告警；探针告警属于服务器，不受设备切换影响。
-- **Webhook 模板**：自定义请求体，保存前校验并可预览。
-- **离线补发**：断网时公网渠道的通知入队，恢复后合并补发；局域网渠道照常发送。
-- **探针**：ping / 双路 DNS（旧的单路 DNS、TLS 探针继续运行，但界面不再提供新建），结果落库；公网 ping 全部失败、局域网 ping 失败、双路 DNS 失败，连续 3 次产生告警；可一键添加推荐探针。
-- **静默与误报**：在告警页按类型静默通知，或把某次告警标记为误报。
-- **测试**：新增单元测试（`npm test`）和 CI 工作流。
+### Distribution and operations
 
-### 分发与运维
+- npm global install, `sl-monitor status / stop / restart`.
+- User-level background service, logs at `~/.config/sl-monitor/logs/server.log`.
+- Windows / macOS login autostart (`sl-monitor autostart enable|status|disable`).
+- Runtime config, data and logs all live in `~/.config/sl-monitor/`.
+- ESLint + Prettier code style checks (`npm run check`).
 
-- npm 全局安装，`sl-monitor status / stop / restart`。
-- 用户级后台服务，日志位于 `~/.config/sl-monitor/logs/server.log`。
-- Windows / macOS 登录自启（`sl-monitor autostart enable|status|disable`）。
-- 运行时配置、数据和日志统一放在 `~/.config/sl-monitor/`。
-- ESLint + Prettier 代码规范检查（`npm run check`）。
+## Current environment
 
-## 当前环境状态
+| Item            | Status                                                                                               |
+| --------------- | ---------------------------------------------------------------------------------------------------- |
+| Dependencies    | Installed (`npm install --ignore-scripts`; `better-sqlite3` uses the prebuilt binary in the package) |
+| Checks          | `npm run check` passes (lint, formatting, type check, build, unit tests)                             |
+| Version control | The current directory is not a git repository                                                        |
 
-| 项目     | 状态                                                                            |
-| -------- | ------------------------------------------------------------------------------- |
-| 依赖     | 已安装（`npm install --ignore-scripts`；`better-sqlite3` 使用包内预编译二进制） |
-| 检查     | `npm run check` 通过（lint、格式、类型检查、构建、单元测试）                    |
-| 版本控制 | 当前目录不是 git 仓库                                                           |
-
-`better-sqlite3` 的预编译二进制需要 glibc 2.34 以上。在更旧的系统（如 Debian 10）上服务无法直接启动，
-可以用容器运行：
+The `better-sqlite3` prebuilt binary needs glibc 2.34 or later. On older systems (e.g. Debian 10) the service cannot start directly;
+it can be run in a container:
 
 ```bash
 npm run build
@@ -389,14 +388,14 @@ docker run --rm -p 8731:8731 -e HOST=0.0.0.0 -v "$PWD":/app:ro -w /app \
   node:22-bookworm-slim node server/dist/index.js
 ```
 
-## 已知问题
+## Known issues
 
-- 前端业务逻辑内嵌在 `web/index.html` 中，ESLint 不检查这部分，也没有类型检查。
-- 专家模式默认密码为 `change-me`，部署时需在 `config.env` 中设置 `EXPERT_PASSWORD`。
-- 设置页“测试连接”结果弹窗在未测试时会在控制台报 4 条 Alpine 表达式错误（`testResult` 为空时仍被求值），不影响功能。
-- `i18n.js` 中日、韩、越、法、德五种语言比中英文少 41 个 key（`ops_*` 等），显示时回退到英文。
+- Front-end business logic is embedded in `web/index.html`; ESLint does not check it, and there is no type checking.
+- The expert mode default password is `change-me`; set `EXPERT_PASSWORD` in `config.env` when deploying.
+- The settings page "Test Connection" result dialog logs 4 Alpine expression errors to the console when no test has run (`testResult` is evaluated while empty); no functional impact.
+- In `i18n.js`, the five languages Japanese, Korean, Vietnamese, French and German have 41 fewer keys than Chinese and English (`ops_*` etc.) and fall back to English when displayed.
 
-## 下一步
+## Next steps
 
-1. 初始化 git 仓库。
-2. 按 README“待完善”清单推进：3D 星座图、专家模式、HTML 内嵌脚本模块化、TUI。
+1. Initialize a git repository.
+2. Work through the README "To do" list: 3D constellation view, expert mode, modularizing the inline HTML scripts, TUI.

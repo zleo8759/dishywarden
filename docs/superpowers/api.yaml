@@ -2,51 +2,51 @@ openapi: "3.0.3"
 info:
   title: Heartbeat Monitor API
   description: |
-    心跳监控服务 API 文档。
+    Heartbeat monitoring service API documentation.
 
-    ## 传输安全
-    - 所有接口均通过 **HTTPS** (TLS 1.2+) 提供服务，默认端口 `8443`。
+    ## Transport security
+    - All endpoints are served over **HTTPS** (TLS 1.2+), default port `8443`.
 
-    ## 加密机制
-    标记为 **需要加密** 的接口，请求体必须使用 RSA + AES-GCM 混合加密后发送。
-    实际传输的 JSON 结构为 `EncryptedPayload`，服务端解密中间件自动还原为明文后交由业务处理。
+    ## Encryption
+    For endpoints marked **Encryption required**, the request body must be sent using RSA + AES-GCM hybrid encryption.
+    The JSON actually transmitted is an `EncryptedPayload`; the server-side decryption middleware restores it to plaintext before passing it to business logic.
 
-    ### 加密流程
-    1. 客户端生成随机 AES-256 密钥 (32 bytes)
-    2. 使用 AES-256-GCM 加密业务 JSON → `encrypted_data` + `nonce`
-    3. 使用服务器 RSA 公钥 (OAEP-SHA256) 加密 AES 密钥 → `encrypted_key`
-    4. 发送 `{ "encrypted_key", "encrypted_data", "nonce" }` (均为 Base64 编码)
+    ### Encryption flow
+    1. Client generates a random AES-256 key (32 bytes)
+    2. Encrypt the business JSON with AES-256-GCM → `encrypted_data` + `nonce`
+    3. Encrypt the AES key with the server's RSA public key (OAEP-SHA256) → `encrypted_key`
+    4. Send `{ "encrypted_key", "encrypted_data", "nonce" }` (all Base64-encoded)
 
-    ## 限流策略
-    全局令牌桶限流：100 请求/秒，突发上限 200。超限返回 `429 Too Many Requests`。
+    ## Rate limiting
+    Global token-bucket rate limit: 100 requests/s, burst limit 200. Exceeding it returns `429 Too Many Requests`.
 
-    ## 请求体大小限制
-    加密接口请求体上限 1 MB。
+    ## Request body size limit
+    Encrypted endpoints accept request bodies up to 1 MB.
   version: "1.0.0"
   contact:
     name: Heartbeat Monitor Team
 
 servers:
   - url: https://localhost:8443
-    description: 开发环境
+    description: Development environment
 
 tags:
-  - name: 设备管理
-    description: 设备注册与查询
-  - name: 心跳
-    description: 心跳上报
-  - name: 健康检查
-    description: 服务健康状态
+  - name: Device Management
+    description: Device registration and lookup
+  - name: Heartbeat
+    description: Heartbeat reporting
+  - name: Health Check
+    description: Service health status
 
 paths:
   /api/v1/devices/register:
     post:
-      tags: [设备管理]
-      summary: 设备注册/更新
+      tags: [Device Management]
+      summary: Register/update device
       description: |
-        注册新设备或更新已有设备信息。使用 `device_code` 做幂等判断，重复注册同一 `device_code` 将更新设备信息。
+        Register a new device or update an existing device's information. `device_code` is used for idempotency; registering the same `device_code` again updates the device information.
 
-        **需要加密**：请求体须使用 `EncryptedPayload` 格式传输。
+        **Encryption required**: the request body must be sent in `EncryptedPayload` format.
       requestBody:
         required: true
         content:
@@ -55,7 +55,7 @@ paths:
               $ref: "#/components/schemas/EncryptedPayload"
       responses:
         "201":
-          description: 注册成功
+          description: Registered successfully
           content:
             application/json:
               schema:
@@ -66,9 +66,9 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
-          description: 设备认证失败（device_secret 缺失/不匹配）或 timestamp 超出时钟偏差窗口
+          description: Device authentication failed (device_secret missing/mismatched) or timestamp outside the clock-skew window
         "409":
-          description: 重放：同一加密信封已被受理过
+          description: "Replay: the same encrypted envelope has already been accepted"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
@@ -76,16 +76,16 @@ paths:
 
   /api/v1/heartbeat:
     post:
-      tags: [心跳]
-      summary: 上报心跳
+      tags: [Heartbeat]
+      summary: Report heartbeat
       description: |
-        客户端定时调用此接口上报心跳。服务端收到后：
-        1. 在 Redis 中设置 `hb:{device_code}` 键，TTL 为 90s（3 倍心跳间隔）
-        2. 异步更新 PostgreSQL 中的 `last_seen_at` 和设备状态为 `online`
+        The client calls this endpoint periodically to report a heartbeat. On receipt, the server:
+        1. Sets the `hb:{device_code}` key in Redis with a TTL of 90s (3x the heartbeat interval)
+        2. Asynchronously updates `last_seen_at` in PostgreSQL and sets the device status to `online`
 
-        若设备超过 TTL 未上报心跳，Redis 键过期触发离线检测并发送通知。
+        If a device does not report a heartbeat within the TTL, the Redis key expires, triggering offline detection and a notification.
 
-        **需要加密**：请求体须使用 `EncryptedPayload` 格式传输。
+        **Encryption required**: the request body must be sent in `EncryptedPayload` format.
       requestBody:
         required: true
         content:
@@ -94,7 +94,7 @@ paths:
               $ref: "#/components/schemas/EncryptedPayload"
       responses:
         "200":
-          description: 心跳确认
+          description: Heartbeat acknowledged
           content:
             application/json:
               schema:
@@ -105,9 +105,9 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
-          description: 设备认证失败（device_secret 缺失/不匹配）或 timestamp 超出时钟偏差窗口
+          description: Device authentication failed (device_secret missing/mismatched) or timestamp outside the clock-skew window
         "409":
-          description: 重放：同一加密信封已被受理过
+          description: "Replay: the same encrypted envelope has already been accepted"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
@@ -115,14 +115,14 @@ paths:
 
   /api/v1/devices:
     get:
-      tags: [设备管理]
-      summary: 获取设备列表
-      description: 分页查询已注册设备列表，按设备 ID 升序排列。
+      tags: [Device Management]
+      summary: List devices
+      description: Paginated list of registered devices, sorted by device ID ascending.
       parameters:
         - name: offset
           in: query
           required: false
-          description: 偏移量，从第几条记录开始
+          description: Offset; index of the first record to return
           schema:
             type: integer
             minimum: 0
@@ -130,7 +130,7 @@ paths:
         - name: limit
           in: query
           required: false
-          description: 每页记录数，最大 100
+          description: Records per page, max 100
           schema:
             type: integer
             minimum: 1
@@ -138,7 +138,7 @@ paths:
             default: 20
       responses:
         "200":
-          description: 设备列表
+          description: Device list
           content:
             application/json:
               schema:
@@ -152,20 +152,20 @@ paths:
 
   /api/v1/devices/{code}:
     get:
-      tags: [设备管理]
-      summary: 获取设备详情
-      description: 根据设备唯一码查询设备详细信息。
+      tags: [Device Management]
+      summary: Get device details
+      description: Look up device details by unique device code.
       parameters:
         - name: code
           in: path
           required: true
-          description: 设备唯一码 (device_code)
+          description: Unique device code (device_code)
           schema:
             type: string
           example: "DEV-ABC-123"
       responses:
         "200":
-          description: 设备详情
+          description: Device details
           content:
             application/json:
               schema:
@@ -173,7 +173,7 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
-          description: 设备不存在
+          description: Device not found
           content:
             application/json:
               schema:
@@ -187,14 +187,14 @@ paths:
 
   /healthz:
     get:
-      tags: [健康检查]
-      summary: 存活探针
+      tags: [Health Check]
+      summary: Liveness probe
       description: |
-        轻量级存活检查，仅确认服务进程正常运行。
-        适用于 Kubernetes liveness probe 或负载均衡器健康检查。
+        Lightweight liveness check; only confirms the service process is running.
+        Suitable for Kubernetes liveness probes or load balancer health checks.
       responses:
         "200":
-          description: 服务存活
+          description: Service is alive
           content:
             application/json:
               schema:
@@ -207,14 +207,14 @@ paths:
 
   /readyz:
     get:
-      tags: [健康检查]
-      summary: 就绪探针
+      tags: [Health Check]
+      summary: Readiness probe
       description: |
-        深度就绪检查，验证 PostgreSQL 和 Redis 连接是否正常（2 秒超时）。
-        适用于 Kubernetes readiness probe。
+        Deep readiness check; verifies PostgreSQL and Redis connectivity (2-second timeout).
+        Suitable for Kubernetes readiness probes.
       responses:
         "200":
-          description: 服务就绪，所有依赖正常
+          description: Service is ready; all dependencies healthy
           content:
             application/json:
               schema:
@@ -225,7 +225,7 @@ paths:
               example:
                 status: "ready"
         "503":
-          description: 依赖服务不可用
+          description: A dependency is unavailable
           content:
             application/json:
               schema:
@@ -245,16 +245,16 @@ components:
       type: object
       required: [encrypted_key, encrypted_data, nonce]
       description: |
-        混合加密传输信封。所有需要加密的接口实际接收此结构。
-        服务端解密中间件将其还原为明文 JSON 后交给业务 handler。
+        Hybrid-encryption transport envelope. All endpoints requiring encryption actually receive this structure.
+        The server-side decryption middleware restores it to plaintext JSON before passing it to the business handler.
       properties:
         encrypted_key:
           type: string
-          description: RSA-OAEP-SHA256 加密后的 AES-256 密钥 (Base64)
+          description: AES-256 key encrypted with RSA-OAEP-SHA256 (Base64)
           example: "TUVXR0FBQ..."
         encrypted_data:
           type: string
-          description: AES-256-GCM 加密后的业务 JSON (Base64)
+          description: Business JSON encrypted with AES-256-GCM (Base64)
           example: "aGVsbG8gd29ybGQ..."
         nonce:
           type: string
@@ -264,81 +264,81 @@ components:
     RegisterRequest:
       type: object
       required: [device_code]
-      description: 设备注册请求（加密前的明文结构）
+      description: Device registration request (plaintext structure before encryption)
       properties:
         device_code:
           type: string
-          description: 设备唯一标识码
+          description: Unique device identifier
           example: "DEV-ABC-123"
         ipv4:
           type: string
           format: ipv4
-          description: 设备 IPv4 地址
+          description: Device IPv4 address
           example: "192.168.1.100"
         ipv6:
           type: string
           format: ipv6
-          description: 设备 IPv6 地址
+          description: Device IPv6 address
           example: "fe80::1"
         latitude:
           type: number
           format: double
           deprecated: true
-          description: 已废弃：客户端不再发送，服务端收到也丢弃、不保存
+          description: "Deprecated: no longer sent by the client; the server discards it if received and does not store it"
         longitude:
           type: number
           format: double
           deprecated: true
-          description: 已废弃：客户端不再发送，服务端收到也丢弃、不保存
+          description: "Deprecated: no longer sent by the client; the server discards it if received and does not store it"
         heartbeat_interval:
           type: integer
-          description: 客户端使用的上报周期（秒）
+          description: Reporting interval used by the client (seconds)
           example: 60
         lang:
           type: string
           enum: [zh, en, ja, ko, vi, fr, de]
           description: |
-            通知（邮件 / Webhook）语言：客户端浏览器选择的界面语言；还没有浏览器打开过时用告警推送语言。
-            不认识或没带（旧客户端）时服务端按 null 保存，通知用中英双语。
+            Notification (email / webhook) language: the UI language selected in the client's browser; if no browser has opened it yet, the alert push language is used.
+            If unrecognized or absent (old clients), the server stores null and notifications are sent bilingually in Chinese and English.
           example: "zh"
         notify_on_offline:
           type: boolean
-          description: 心跳中断（离线）时是否发送通知；没有联系方式时客户端发 false
+          description: Whether to send a notification when heartbeats stop (offline); the client sends false when no contact method is configured
           default: true
         notify_on_fault:
           type: boolean
           deprecated: true
-          description: 已废弃：云端不再发故障通知（故障只由客户端本机推送），客户端固定发 false，服务端一律按 false 保存
+          description: "Deprecated: the cloud no longer sends fault notifications (faults are pushed only locally by the client); the client always sends false and the server always stores false"
           default: false
         notify_methods:
           type: array
           items:
             type: string
             enum: [webhook, email]
-          description: 通知方式列表
+          description: List of notification methods
           example: ["webhook", "email"]
         webhook_url:
           type: string
           format: uri
-          description: Webhook 回调地址（notify_methods 含 webhook 时必填）
+          description: Webhook callback URL (required when notify_methods includes webhook)
           example: "https://example.com/hook"
         email_address:
           type: string
           format: email
-          description: 通知邮箱地址（notify_methods 含 email 时必填）
+          description: Notification email address (required when notify_methods includes email)
           example: "ops@example.com"
         device_secret:
           type: string
           pattern: "^[A-Za-z0-9_-]{32,128}$"
           description: |
-            设备密钥：客户端为每个设备自行生成并持久化的随机串（推荐 32 字节 base64url）。
-            服务端首次见到即与 device_code 绑定（只存 sha256），此后该 device_code 的注册与心跳
-            都必须带同一值，否则 401。只在加密信封内传输。服务端开启 HB_REQUIRE_DEVICE_SECRET=1 后必填。
+            Device secret: a random string the client generates and persists for each device (recommended: 32 bytes, base64url).
+            The server binds it to the device_code on first sight (storing only its sha256); after that, every register and heartbeat
+            for that device_code must carry the same value, otherwise 401. Transmitted only inside the encrypted envelope. Required when the server sets HB_REQUIRE_DEVICE_SECRET=1.
           example: "q3J9mZ0a7Yp1Lr8xW2kQe5tVb6Nn4Hc0uSdFgGjKlMo"
         timestamp:
           type: integer
           format: int64
-          description: 客户端时间戳 (Unix seconds)；提供时须在服务端时钟 ±600s 内，否则 401。强制模式下必填。
+          description: Client timestamp (Unix seconds); if provided, must be within ±600s of the server clock, otherwise 401. Required in enforced mode.
           example: 1698300000
     RegisterResponse:
       type: object
@@ -346,40 +346,40 @@ components:
         device_id:
           type: integer
           format: int64
-          description: 服务端分配的设备 ID
+          description: Device ID assigned by the server
           example: 1
         heartbeat_interval:
           type: integer
-          description: 建议的心跳上报间隔（秒）
+          description: Recommended heartbeat reporting interval (seconds)
           example: 30
 
     HeartbeatRequest:
       type: object
       required: [device_code]
-      description: 心跳上报请求（加密前的明文结构）
+      description: Heartbeat report request (plaintext structure before encryption)
       properties:
         device_code:
           type: string
-          description: 设备唯一标识码
+          description: Unique device identifier
           example: "DEV-ABC-123"
         timestamp:
           type: integer
           format: int64
-          description: 客户端时间戳 (Unix seconds)；须在服务端时钟 ±600s 内，否则 401
+          description: Client timestamp (Unix seconds); must be within ±600s of the server clock, otherwise 401
           example: 1698300000
         status:
           type: string
           deprecated: true
-          description: 已废弃：客户端不再发送；旧客户端发了服务端也忽略（不再因非法值返回 400）
+          description: "Deprecated: no longer sent by the client; if an old client sends it, the server ignores it (no longer returns 400 for invalid values)"
           enum: [ok, degraded, fault]
           example: "ok"
         device_secret:
           type: string
           pattern: "^[A-Za-z0-9_-]{32,128}$"
           description: |
-            设备密钥：客户端为每个设备自行生成并持久化的随机串（推荐 32 字节 base64url）。
-            服务端首次见到即与 device_code 绑定（只存 sha256），此后该 device_code 的注册与心跳
-            都必须带同一值，否则 401。只在加密信封内传输。服务端开启 HB_REQUIRE_DEVICE_SECRET=1 后必填。
+            Device secret: a random string the client generates and persists for each device (recommended: 32 bytes, base64url).
+            The server binds it to the device_code on first sight (storing only its sha256); after that, every register and heartbeat
+            for that device_code must carry the same value, otherwise 401. Transmitted only inside the encrypted envelope. Required when the server sets HB_REQUIRE_DEVICE_SECRET=1.
           example: "q3J9mZ0a7Yp1Lr8xW2kQe5tVb6Nn4Hc0uSdFgGjKlMo"
 
     HeartbeatResponse:
@@ -387,17 +387,17 @@ components:
       properties:
         ack:
           type: boolean
-          description: 服务端确认收到
+          description: Server acknowledges receipt
           example: true
         server_time:
           type: integer
           format: int64
-          description: 服务端时间戳 (Unix seconds)
+          description: Server timestamp (Unix seconds)
           example: 1698300001
 
     Device:
       type: object
-      description: 设备完整信息
+      description: Full device information
       properties:
         id:
           type: integer
@@ -428,13 +428,13 @@ components:
           example: "ops@example.com"
         status:
           type: string
-          description: 设备当前状态
+          description: Current device status
           enum: [online, offline]
           example: "online"
         last_seen_at:
           type: string
           format: date-time
-          description: 最近一次心跳时间
+          description: Time of the most recent heartbeat
           example: "2026-10-26T10:30:00Z"
         created_at:
           type: string
@@ -450,12 +450,12 @@ components:
       properties:
         error:
           type: string
-          description: 错误描述
+          description: Error description
           example: "invalid request body"
 
   responses:
     BadRequest:
-      description: 请求参数错误或解密失败
+      description: Invalid request parameters or decryption failure
       content:
         application/json:
           schema:
@@ -471,7 +471,7 @@ components:
               value:
                 error: "decryption failed"
     RateLimited:
-      description: 请求频率超限
+      description: Rate limit exceeded
       content:
         application/json:
           schema:
@@ -479,7 +479,7 @@ components:
           example:
             error: "rate limit exceeded"
     InternalError:
-      description: 服务内部错误
+      description: Internal server error
       content:
         application/json:
           schema:

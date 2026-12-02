@@ -63,7 +63,7 @@ P(
 P('page init goes through _afterPaint', !!onEnter && onEnter[0].includes('_afterPaint'));
 P('page init bails if user navigated away', /if \(this\.page !== p\) return;/.test(html));
 
-console.log('--- 遮挡/校准合并页 ---');
+console.log('--- Obstruction / alignment page ---');
 P('obsTab state declared', /obsTab: 'obs'/.test(html));
 P('alignment nav entry removed', !/nav_alignment/.test(html));
 P("no stale page==='alignment'", !/page==='alignment'/.test(html));

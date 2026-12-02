@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 PORT=8731
 
 echo "============================================"
-echo "  SL Monitor — 重启后端服务 ($(uname -s))"
+echo "  SL Monitor — restart the backend ($(uname -s))"
 echo "============================================"
 echo ""
 
@@ -21,17 +21,17 @@ kill_port() {
   elif command -v fuser >/dev/null 2>&1; then
     pids="$(fuser "$p/tcp" 2>/dev/null | tr -s ' \t\n' '\n' | grep -E '^[0-9]+$' || true)"
   else
-    echo "未找到 lsof / fuser，跳过端口 $p 清理（若启动失败请先手动结束占用 $p 的进程）"
+    echo "lsof / fuser not found; not freeing port $p (if the start fails, stop the process using port $p first)"
     return 0
   fi
   if [ -n "$pids" ]; then
     for pid in $pids; do
-      echo "终止进程 PID=$pid (端口 $p)"
+      echo "Stopping PID=$pid (port $p)"
       kill -9 "$pid" 2>/dev/null || true
     done
     sleep 1
   else
-    echo "端口 $p 空闲"
+    echo "Port $p is free"
   fi
 }
 
@@ -39,17 +39,17 @@ kill_port "$PORT"
 
 # Make sure dependencies and build output exist (fallback when restart.sh runs before install-deps.sh)
 if [ ! -d node_modules ]; then
-  echo "未发现 node_modules，正在安装依赖..."
-  npm install --no-audit || { echo "[X] 依赖安装失败，请先运行 ./install-deps.sh"; exit 1; }
+  echo "node_modules not found; installing dependencies..."
+  npm install --ignore-scripts --no-audit || { echo "[X] Dependency install failed; run ./install-deps.sh first"; exit 1; }
 fi
 if [ ! -f server/dist/index.js ]; then
-  echo "未发现构建产物，正在构建 (npm run build)..."
-  npm run build || { echo "[X] 构建失败"; exit 1; }
+  echo "No build output found; building (npm run build)..."
+  npm run build || { echo "[X] Build failed"; exit 1; }
 fi
 
 # Start the backend service (in the background; closing the terminal doesn't stop it)
 mkdir -p "$HOME/.config/sl-monitor/logs"
-echo "启动后端服务..."
+echo "Starting the backend..."
 # Run the compiled production build (start.mjs → server/dist/index.js), more stable than tsx watch.
 # Note: the manager process (npm start) must log to launcher.log, not server.log —
 # service.mjs reopens server.log to take over worker output, and on Windows a shell
@@ -60,7 +60,7 @@ SERVER_PID=$!
 disown "$SERVER_PID" 2>/dev/null || true
 
 # Health check: wait for the port to come up (up to ~15s) to confirm the service started
-echo "等待服务就绪..."
+echo "Waiting for the service..."
 UP=0
 for i in $(seq 1 15); do
   if command -v curl >/dev/null 2>&1; then
@@ -75,15 +75,15 @@ done
 
 echo ""
 if [ "$UP" -eq 1 ]; then
-  echo "[OK] 后端服务已启动 (PID=$SERVER_PID)"
+  echo "[OK] Backend started (PID=$SERVER_PID)"
 else
-  echo "[!] 服务可能未成功启动，请查看日志："
+  echo "[!] The service may not have started; check the log:"
   echo "    tail -n 50 \"$HOME/.config/sl-monitor/logs/server.log\""
 fi
-echo "  地址: http://localhost:$PORT"
-echo "  日志: ~/.config/sl-monitor/logs/server.log  (实时查看: tail -f \"$HOME/.config/sl-monitor/logs/server.log\")"
-echo "  关闭此终端窗口不影响服务运行。"
+echo "  URL: http://localhost:$PORT"
+echo "  Log: ~/.config/sl-monitor/logs/server.log  (follow it: tail -f \"$HOME/.config/sl-monitor/logs/server.log\")"
+echo "  Closing this terminal does not stop the service."
 echo ""
-echo "停止服务:"
-echo "  kill $SERVER_PID    或再次运行 ./restart.sh"
+echo "To stop the service:"
+echo "  kill $SERVER_PID    or run ./restart.sh again"
 echo ""

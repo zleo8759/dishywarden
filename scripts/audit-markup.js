@@ -65,7 +65,7 @@ for (const s of starts) {
   for (const tag of PAIRED) {
     const o = (seg.match(new RegExp('<' + tag + '(?=[\\s>])', 'g')) || []).length;
     const c = (seg.match(new RegExp('</' + tag + '\\s*>', 'g')) || []).length;
-    if (o !== c) problems.push(`${tag} 开${o}/闭${c}`);
+    if (o !== c) problems.push(`${tag} open ${o} / close ${c}`);
   }
 
   // Static class names inside class="..." (skipping :class bindings and FontAwesome)
@@ -79,20 +79,20 @@ for (const s of starts) {
 
   const ok = !problems.length && !unknown.size;
   if (!ok) failed++;
-  console.log((ok ? 'PASS  ' : 'FAIL  ') + s.page.padEnd(12) + ` 行${s.from + 1}-${s.to}`);
-  if (problems.length) console.log('        标签不配平: ' + problems.join(', '));
+  console.log((ok ? 'PASS  ' : 'FAIL  ') + s.page.padEnd(12) + ` lines ${s.from + 1}-${s.to}`);
+  if (problems.length) console.log('        unbalanced tags: ' + problems.join(', '));
   if (unknown.size)
-    console.log('        未定义类(' + unknown.size + '): ' + [...unknown].join(' '));
+    console.log('        undefined classes (' + unknown.size + '): ' + [...unknown].join(' '));
 }
 
 // Void elements must not have closing tags
 for (const v of VOID) {
   const n = (html.match(new RegExp('</' + v + '>', 'g')) || []).length;
   if (n && v !== 'i' && v !== 'canvas') {
-    console.log(`FAIL  <${v}> 出现了 ${n} 个闭合标签`);
+    console.log(`FAIL  <${v}> has ${n} closing tags`);
     failed++;
   }
 }
 
-console.log(failed ? `\n${failed} 处需要处理` : '\n全部通过');
+console.log(failed ? `\n${failed} problem(s) to fix` : '\nAll passed');
 process.exit(failed ? 1 : 0);

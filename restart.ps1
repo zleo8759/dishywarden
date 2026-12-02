@@ -4,7 +4,7 @@
 # SL Monitor — restart the backend service (Windows)
 $ErrorActionPreference = "Stop"
 Write-Host "============================================" -ForegroundColor Cyan
-Write-Host "  SL Monitor — 重启后端服务" -ForegroundColor Cyan
+Write-Host "  SL Monitor — restart the backend" -ForegroundColor Cyan
 Write-Host "============================================" -ForegroundColor Cyan
 Write-Host ""
 
@@ -16,22 +16,22 @@ $port = 8731
 # Kill whatever holds the port
 $pidOnPort = (Get-NetTCPConnection -LocalPort $port -ErrorAction SilentlyContinue | Where-Object State -eq Listen).OwningProcess
 if ($pidOnPort) {
-    Write-Host "终止进程 PID=$pidOnPort (端口 $port)" -ForegroundColor Yellow
+    Write-Host "Stopping PID=$pidOnPort (port $port)" -ForegroundColor Yellow
     Stop-Process -Id $pidOnPort -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 1
 }
 
 # Make sure dependencies and build output exist (fallback when install-deps hasn't run)
 if (-not (Test-Path "node_modules")) {
-    Write-Host "未发现 node_modules，正在安装依赖..." -ForegroundColor Yellow
-    npm install --no-audit
-    if ($LASTEXITCODE -ne 0) { Write-Host "[X] 依赖安装失败，请先运行 install-deps.ps1" -ForegroundColor Red; Read-Host "按 Enter 退出"; exit 1 }
+    Write-Host "node_modules not found; installing dependencies..." -ForegroundColor Yellow
+    npm install --ignore-scripts --no-audit
+    if ($LASTEXITCODE -ne 0) { Write-Host "[X] Dependency install failed; run install-deps.ps1 first" -ForegroundColor Red; Read-Host "Press Enter to exit"; exit 1 }
 }
 # Always rebuild: a stale server\dist would keep running old code after src edits.
 if ($true) {
-    Write-Host "正在构建 (npm run build)..." -ForegroundColor Yellow
+    Write-Host "Building (npm run build)..." -ForegroundColor Yellow
     npm run build
-    if ($LASTEXITCODE -ne 0) { Write-Host "[X] 构建失败" -ForegroundColor Red; Read-Host "按 Enter 退出"; exit 1 }
+    if ($LASTEXITCODE -ne 0) { Write-Host "[X] Build failed" -ForegroundColor Red; Read-Host "Press Enter to exit"; exit 1 }
 }
 
 # Log directory
@@ -44,7 +44,7 @@ New-Item -ItemType Directory -Path $logDir -Force | Out-Null
 $logFile = Join-Path $logDir "launcher.log"
 $serverLog = Join-Path $logDir "server.log"
 
-Write-Host "启动后端服务..." -ForegroundColor Green
+Write-Host "Starting the backend..." -ForegroundColor Green
 # Run the compiled production build (npm start → server/dist/index.js) in the background without a window.
 # Invoked via cmd.exe: npm on Windows is npm.cmd, and Start-Process -FilePath "npm" may
 # resolve to the .ps1 and fail with "not a valid Win32 application". Logs are redirected to files.
@@ -55,7 +55,7 @@ $cmdArgs = @("/c", "npm start > `"$logFile`" 2>&1")
 Start-Process -FilePath "cmd.exe" -ArgumentList $cmdArgs -WorkingDirectory $scriptDir -WindowStyle Hidden
 
 # Health check: wait for the port to listen (up to ~15s)
-Write-Host "等待服务就绪..." -ForegroundColor Gray
+Write-Host "Waiting for the service..." -ForegroundColor Gray
 $up = $false
 for ($i = 0; $i -lt 15; $i++) {
     Start-Sleep -Seconds 1
@@ -66,13 +66,13 @@ for ($i = 0; $i -lt 15; $i++) {
 
 Write-Host ""
 if ($up) {
-    Write-Host "[OK] 后端服务已启动 (http://localhost:$port)" -ForegroundColor Green
+    Write-Host "[OK] Backend started (http://localhost:$port)" -ForegroundColor Green
 } else {
-    Write-Host "[!] 服务可能未成功启动，请查看日志：" -ForegroundColor Yellow
+    Write-Host "[!] The service may not have started; check the log:" -ForegroundColor Yellow
     Write-Host "    $serverLog" -ForegroundColor Gray
-    Write-Host "    $logFile (启动器日志)" -ForegroundColor Gray
+    Write-Host "    $logFile (launcher log)" -ForegroundColor Gray
 }
-Write-Host "  日志: $serverLog" -ForegroundColor Gray
-Write-Host "  关闭此窗口不影响服务运行。" -ForegroundColor Gray
+Write-Host "  Log: $serverLog" -ForegroundColor Gray
+Write-Host "  Closing this window does not stop the service." -ForegroundColor Gray
 Write-Host ""
-Read-Host "按 Enter 退出"
+Read-Host "Press Enter to exit"
