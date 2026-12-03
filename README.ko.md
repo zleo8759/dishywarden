@@ -4,11 +4,18 @@
 
 Starlink 안테나와 라우터를 위한 모니터링·분석 소프트웨어입니다. DishyWarden은 안테나 데이터를 실시간으로 수집해 로컬 데이터베이스에 저장하고, 문제의 원인을 알려 주며, 이상이 생기면 알림을 보냅니다.
 
-![대시보드](docs/images/ko/dashboard.png)
+<p align="center"><img src="docs/images/ko/dashboard.png" alt="대시보드" width="720"></p>
 
-| 위성 레이더                                   | 장애물 지도                                    |
-| --------------------------------------------- | ---------------------------------------------- |
-| ![위성 레이더](docs/images/ko/satellites.png) | ![장애물 지도](docs/images/ko/obstruction.png) |
+<table>
+  <tr>
+    <th width="50%">위성 레이더</th>
+    <th width="50%">장애물 지도</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/ko/satellites.png" alt="위성 레이더"></td>
+    <td><img src="docs/images/ko/obstruction.png" alt="장애물 지도"></td>
+  </tr>
+</table>
 
 <sub>스크린샷은 시뮬레이션 데이터입니다.</sub>
 

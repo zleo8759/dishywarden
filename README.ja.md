@@ -4,11 +4,18 @@
 
 Starlink アンテナとルーターの監視・分析ソフトウェアです。DishyWarden はアンテナのデータをリアルタイムに収集してローカルのデータベースに保存し、問題の原因を示し、異常が起きたときに通知します。
 
-![ダッシュボード](docs/images/ja/dashboard.png)
+<p align="center"><img src="docs/images/ja/dashboard.png" alt="ダッシュボード" width="720"></p>
 
-| 衛星レーダー                                   | 障害物マップ                                    |
-| ---------------------------------------------- | ----------------------------------------------- |
-| ![衛星レーダー](docs/images/ja/satellites.png) | ![障害物マップ](docs/images/ja/obstruction.png) |
+<table>
+  <tr>
+    <th width="50%">衛星レーダー</th>
+    <th width="50%">障害物マップ</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/ja/satellites.png" alt="衛星レーダー"></td>
+    <td><img src="docs/images/ja/obstruction.png" alt="障害物マップ"></td>
+  </tr>
+</table>
 
 <sub>スクリーンショットはシミュレーションデータです。</sub>
 

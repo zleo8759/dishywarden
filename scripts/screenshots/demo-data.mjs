@@ -33,23 +33,65 @@ export const DEVICE = {
 export const uptimeAt = (ms) => Math.floor(ms / 1000 - BOOT_S);
 const BOOT_S = Math.floor(Date.now() / 1000) - 3 * 86400 - 4 * 3600 - 17 * 60;
 
-/** One second of readings: the values a dish reports for that second. */
+/** The time the demo starts: daytime activity is placed relative to it. */
+const T0_S = Math.floor(Date.now() / 1000);
+
+/**
+ * Streaming sessions earlier in the day, as [start, end] in seconds before
+ * T0: the last hour stays idle (as a dish mostly is), yet the 24 h usage
+ * comes to a few GB, as in a real household.
+ */
+const SESSIONS = [
+  [9.5 * 3600, 7.8 * 3600],
+  [5.2 * 3600, 4.4 * 3600],
+  [3.1 * 3600, 2.6 * 3600],
+];
+
+/**
+ * One second of readings: the values a dish reports for that second. The
+ * shapes follow a real, mostly idle dish: tens of kbps with a short burst
+ * every few minutes, 25-35 ms latency with frequent jitter spikes, and loss
+ * that is zero nearly all the time with brief spikes.
+ */
 export function readingAt(ms) {
   const s = Math.floor(ms / 1000);
-  const busy = smooth(s, 900, 1); // slow swings in demand
-  const down = 95e6 + 150e6 * busy + 45e6 * (smooth(s, 40, 2) - 0.5) + 20e6 * noise(s);
-  const up = 9e6 + 14e6 * smooth(s, 600, 3) + 4e6 * noise(s + 11);
-  // Latency: a gentle drift, jitter, and a short climb every so often.
-  const bump =
-    noise(Math.floor(s / 180) + 5) > 0.9 ? 30 * Math.sin(((s % 180) / 180) * Math.PI) : 0;
-  const latency = 27 + 9 * smooth(s, 1200, 4) + 6 * noise(s + 23) + bump;
-  // Loss: next to nothing, with a brief spike now and then.
-  const drop = noise(s + 37) > 0.992 ? 0.01 + 0.03 * noise(s + 41) : 0.0008 * noise(s + 43);
-  const power = 38 + 14 * busy + 3 * noise(s + 47);
+  const ago = T0_S - s;
+
+  // Throughput (bits/s). Idle background, with a few seconds of ~300 kbps
+  // every few minutes (updates, sync, telemetry).
+  let down = 12e3 + 22e3 * noise(s + 1) + 10e3 * smooth(s, 300, 2);
+  let up = 18e3 + 30e3 * noise(s + 3) + 15e3 * smooth(s, 420, 4);
+  const slot = Math.floor(s / 150);
+  const burstAt = Math.floor(noise(slot + 5) * 140);
+  if (noise(slot + 6) > 0.35 && s % 150 >= burstAt && s % 150 < burstAt + 5 + noise(slot + 7) * 6)
+    down += 220e3 + 90e3 * noise(s + 8);
+  if (noise(s + 9) > 0.985) up += 40e3 + 60e3 * noise(s + 10);
+  // Earlier streaming: a few Mbps down in 2-6 s chunks, some up for a call.
+  const streaming = SESSIONS.some(([from, to]) => ago <= from && ago > to);
+  if (streaming) {
+    down += (s % 4 < 2 ? 2.6e6 : 0.3e6) * (0.8 + 0.4 * noise(s + 12));
+    up += 0.6e6 * (0.7 + 0.6 * noise(s + 13));
+  }
+
+  // Latency (ms): base drift, per-second jitter, a level per 15 s satellite
+  // slot, frequent short spikes and an occasional big one.
+  let latency =
+    26 + 5 * smooth(s, 900, 14) + 4 * noise(s + 15) + 4 * noise(Math.floor(s / 15) + 16);
+  // Spikes last a few seconds, so they still show once the chart averages.
+  const k = Math.floor(s / 4);
+  if (noise(k + 17) > 0.8) latency += (8 + 22 * noise(k + 18)) * (0.6 + 0.4 * noise(s + 18));
+  if (noise(k + 19) > 0.985) latency += 35 + 35 * noise(k + 20);
+  if (streaming) latency += 6 * noise(s + 21);
+
+  // Loss: zero nearly always; a short spike a couple of times a minute
+  // at most, and a rare larger one.
+  let drop = 0;
+  if (noise(s + 22) > 0.993) drop = 0.08 + 0.3 * noise(s + 23);
+  if (noise(s + 24) > 0.99975) drop = 0.6 + 0.4 * noise(s + 25);
+
+  const power = 31 + 3 * noise(s + 26) + (streaming ? 6 : 0) + (drop > 0.5 ? 0 : 0);
   return { downBps: down, upBps: up, latencyMs: latency, dropRate: drop, powerW: power };
 }
-
-export const FRACTION_OBSTRUCTED = 0.012;
 
 export const ALIGNMENT = {
   hasActuators: 'HAS_ACTUATORS_NO',
@@ -99,3 +141,36 @@ export function obstructionMap() {
 
 /** Observer location used for the satellites radar. */
 export const OBSERVER = { lat: 47.61, lon: -122.33 };
+
+/**
+ * The obstruction figures derived from the map, the way the server does
+ * (parsers.ts: SNR to an obstruction level, unknown cells count as clear):
+ * overall obstruction and the share of clear sky.
+ */
+export function obstructionSummary() {
+  const map = obstructionMap();
+  const levels = [];
+  for (let r = 0; r < map.rows; r++) {
+    for (let c = 0; c < map.cols; c++) {
+      if (Math.hypot(c - 61, 61 - r) <= 61) {
+        const snr = map.snr[r * map.cols + c];
+        levels.push(snr < 0 ? 0 : Math.min(1, Math.max(0, 1 - snr / 12)));
+      }
+    }
+  }
+  const overall = levels.reduce((a, b) => a + b, 0) / levels.length;
+  const clear = levels.filter((v) => v < 0.02).length / levels.length;
+  return { overall, clear };
+}
+
+/**
+ * The fraction of time obstructed the dish reports at `ms`: around the map's
+ * overall figure, drifting a little over the hours, as the dish's rolling
+ * window takes in more or fewer passes behind the tree.
+ */
+const OVERALL = obstructionSummary().overall;
+export const fractionObstructedAt = (ms) =>
+  OVERALL *
+  (0.8 +
+    0.3 * smooth(Math.floor(ms / 1000), 2400, 31) +
+    0.12 * smooth(Math.floor(ms / 1000), 300, 32));

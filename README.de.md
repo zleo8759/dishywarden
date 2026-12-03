@@ -4,11 +4,18 @@
 
 Überwachung und Analyse für Ihre Starlink-Antenne und Ihren Router. DishyWarden erfasst die Daten der Antenne live, speichert sie in einer lokalen Datenbank, erklärt, was schiefläuft, und meldet sich, wenn es passiert.
 
-![Dashboard](docs/images/de/dashboard.png)
+<p align="center"><img src="docs/images/de/dashboard.png" alt="Dashboard" width="720"></p>
 
-| Satellitenradar                                   | Verdeckungskarte                                    |
-| ------------------------------------------------- | --------------------------------------------------- |
-| ![Satellitenradar](docs/images/de/satellites.png) | ![Verdeckungskarte](docs/images/de/obstruction.png) |
+<table>
+  <tr>
+    <th width="50%">Satellitenradar</th>
+    <th width="50%">Verdeckungskarte</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/de/satellites.png" alt="Satellitenradar"></td>
+    <td><img src="docs/images/de/obstruction.png" alt="Verdeckungskarte"></td>
+  </tr>
+</table>
 
 <sub>Die Bildschirmfotos zeigen simulierte Daten.</sub>
 

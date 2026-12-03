@@ -4,11 +4,18 @@
 
 Monitoring and analysis for your Starlink dish and router. DishyWarden collects live data from the dish, keeps it in a local database, explains what goes wrong and alerts you when it does.
 
-![Dashboard](docs/images/en/dashboard.png)
+<p align="center"><img src="docs/images/en/dashboard.png" alt="Dashboard" width="720"></p>
 
-| Satellites radar                                   | Obstruction map                                    |
-| -------------------------------------------------- | -------------------------------------------------- |
-| ![Satellites radar](docs/images/en/satellites.png) | ![Obstruction map](docs/images/en/obstruction.png) |
+<table>
+  <tr>
+    <th width="50%">Satellites radar</th>
+    <th width="50%">Obstruction map</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/en/satellites.png" alt="Satellites radar"></td>
+    <td><img src="docs/images/en/obstruction.png" alt="Obstruction map"></td>
+  </tr>
+</table>
 
 <sub>Screenshots show simulated data.</sub>
 

@@ -4,11 +4,18 @@
 
 Surveillance et analyse de votre antenne et de votre routeur Starlink. DishyWarden collecte en direct les données de l'antenne, les conserve dans une base de données locale, explique ce qui ne va pas et vous alerte quand cela arrive.
 
-![Tableau de bord](docs/images/fr/dashboard.png)
+<p align="center"><img src="docs/images/fr/dashboard.png" alt="Tableau de bord" width="720"></p>
 
-| Radar des satellites                                   | Carte des obstructions                                    |
-| ------------------------------------------------------ | --------------------------------------------------------- |
-| ![Radar des satellites](docs/images/fr/satellites.png) | ![Carte des obstructions](docs/images/fr/obstruction.png) |
+<table>
+  <tr>
+    <th width="50%">Radar des satellites</th>
+    <th width="50%">Carte des obstructions</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/fr/satellites.png" alt="Radar des satellites"></td>
+    <td><img src="docs/images/fr/obstruction.png" alt="Carte des obstructions"></td>
+  </tr>
+</table>
 
 <sub>Les captures d'écran montrent des données simulées.</sub>
 

@@ -4,11 +4,18 @@
 
 Starlink 天线和路由器的监控与分析软件。DishyWarden 实时采集天线数据并保存在本地数据库中，帮你找出问题所在，出现故障时及时提醒。
 
-![实时看板](docs/images/zh/dashboard.png)
+<p align="center"><img src="docs/images/zh/dashboard.png" alt="实时看板" width="720"></p>
 
-| 卫星雷达                                   | 遮挡图                                    |
-| ------------------------------------------ | ----------------------------------------- |
-| ![卫星雷达](docs/images/zh/satellites.png) | ![遮挡图](docs/images/zh/obstruction.png) |
+<table>
+  <tr>
+    <th width="50%">卫星雷达</th>
+    <th width="50%">遮挡图</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/zh/satellites.png" alt="卫星雷达"></td>
+    <td><img src="docs/images/zh/obstruction.png" alt="遮挡图"></td>
+  </tr>
+</table>
 
 <sub>截图使用的是模拟数据。</sub>
 

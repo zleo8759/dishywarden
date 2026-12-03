@@ -25,7 +25,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   DEVICE,
-  FRACTION_OBSTRUCTED,
+  fractionObstructedAt,
+  obstructionSummary,
   OBSERVER,
   obstructionMap,
   readingAt,
@@ -93,7 +94,7 @@ async function seed() {
     `INSERT INTO metric_raw (ts, device_id, uptime_s, downlink_bps, uplink_bps, pop_ping_latency_ms,
        pop_ping_drop_rate, currently_obstructed, fraction_obstructed, snr, temperature, power,
        alerts_json, extra_json, group_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL, ?, '{}', NULL, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, '{}', NULL, ?)`,
   );
   const map = obstructionMap();
   const measured = map.snr.filter((v) => v >= 0);
@@ -110,7 +111,8 @@ async function seed() {
         r.upBps,
         r.latencyMs,
         r.dropRate,
-        FRACTION_OBSTRUCTED,
+        r.dropRate > 0.5 ? 1 : 0,
+        fractionObstructedAt(ts),
         avgSnr,
         r.powerW,
         GROUP,
@@ -118,26 +120,38 @@ async function seed() {
     }
   })();
 
-  // The obstruction trend: one row per map (about every 2 minutes).
-  const inCircle = [];
-  for (let r = 0; r < map.rows; r++) {
-    for (let c = 0; c < map.cols; c++) {
-      if (Math.hypot(c - 61, 61 - r) <= 61) {
-        // Same conversion as the server (parsers.ts): unknown cells count as clear.
-        const snr = map.snr[r * map.cols + c];
-        inCircle.push(snr < 0 ? 0 : Math.min(1, Math.max(0, 1 - snr / 12)));
-      }
+  // The dish's own 1 Hz history ring for the same day: the 24 h usage figure
+  // is summed from it whenever it has rows (dao.ts querySummary).
+  const ring = db.prepare(
+    `INSERT OR IGNORE INTO dish_history (ts, downlink_bps, uplink_bps, power_in,
+       pop_ping_latency_ms, pop_ping_drop_rate, group_id) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  );
+  db.transaction(() => {
+    const start = Math.floor((now - 86_400_000) / 1000) * 1000;
+    for (let ts = start; ts < now - 1000; ts += 1000) {
+      const r = readingAt(ts);
+      ring.run(
+        ts,
+        Math.round(r.downBps),
+        Math.round(r.upBps),
+        r.powerW,
+        r.latencyMs,
+        r.dropRate,
+        GROUP,
+      );
     }
-  }
-  const overall = inCircle.reduce((a, b) => a + b, 0) / inCircle.length;
-  const clear = inCircle.filter((v) => v < 0.02).length / inCircle.length;
+  })();
+
+  // The obstruction trend: one row per map (about every 2 minutes), drifting
+  // with the dish's own figure.
+  const { overall, clear } = obstructionSummary();
   const obs = db.prepare(
     'INSERT OR REPLACE INTO obstruction_stats (ts, overall, clear_pct, group_id) VALUES (?, ?, ?, ?)',
   );
   db.transaction(() => {
     for (let ts = now - 86_400_000; ts < now - 120_000; ts += 120_000) {
-      const wobble = 0.0015 * Math.sin(ts / 3_600_000);
-      obs.run(ts, overall + wobble, clear - wobble, GROUP);
+      const f = fractionObstructedAt(ts) / overall;
+      obs.run(ts, overall * f, Math.min(1, clear + overall * (1 - f)), GROUP);
     }
   })();
   closeDb();

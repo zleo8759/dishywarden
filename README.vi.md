@@ -4,11 +4,18 @@
 
 Phần mềm giám sát và phân tích cho chảo và bộ định tuyến Starlink. DishyWarden thu thập dữ liệu của chảo theo thời gian thực, lưu vào cơ sở dữ liệu cục bộ, chỉ ra nguyên nhân sự cố và cảnh báo khi có vấn đề.
 
-![Bảng điều khiển](docs/images/vi/dashboard.png)
+<p align="center"><img src="docs/images/vi/dashboard.png" alt="Bảng điều khiển" width="720"></p>
 
-| Radar vệ tinh                                   | Bản đồ che khuất                                    |
-| ----------------------------------------------- | --------------------------------------------------- |
-| ![Radar vệ tinh](docs/images/vi/satellites.png) | ![Bản đồ che khuất](docs/images/vi/obstruction.png) |
+<table>
+  <tr>
+    <th width="50%">Radar vệ tinh</th>
+    <th width="50%">Bản đồ che khuất</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/vi/satellites.png" alt="Radar vệ tinh"></td>
+    <td><img src="docs/images/vi/obstruction.png" alt="Bản đồ che khuất"></td>
+  </tr>
+</table>
 
 <sub>Ảnh chụp màn hình dùng dữ liệu mô phỏng.</sub>
 

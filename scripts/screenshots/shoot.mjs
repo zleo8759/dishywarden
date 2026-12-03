@@ -15,11 +15,12 @@ const OBSERVER = { lat: 47.61, lon: -122.33 };
 // The page's own Alpine component is window.SL; code passed to evaluate()
 // runs in the page, so it is given as text.
 // Each page is shot at a window height that frames it (the sidebar fills the
-// window, so a full-page shot would leave a gap under it).
+// window, so a full-page shot would leave a gap under it). Satellites and
+// obstruction share a size: the READMEs show them side by side.
 const WIDTH = 1440;
 const PAGES = [
   { name: 'dashboard', height: 1150, open: "SL.navigate('dashboard')" },
-  { name: 'satellites', height: 860, open: "SL.navigate('satellites')" },
+  { name: 'satellites', height: 1150, open: "SL.navigate('satellites')" },
   { name: 'obstruction', height: 1150, open: "SL.navigate('obstruction'); SL.setObsTab('obs')" },
 ];
 

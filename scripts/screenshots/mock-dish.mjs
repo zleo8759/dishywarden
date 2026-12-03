@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import {
   ALIGNMENT,
   DEVICE,
-  FRACTION_OBSTRUCTED,
+  fractionObstructedAt,
   obstructionMap,
   readingAt,
   uptimeAt,
@@ -49,8 +49,11 @@ function dishStatus() {
       downlink_throughput_bps: r.downBps,
       uplink_throughput_bps: r.upBps,
       pop_ping_latency_ms: r.latencyMs,
-      pop_ping_drop_rate: Math.max(r.dropRate, 0.0005),
-      obstruction_stats: { fraction_obstructed: FRACTION_OBSTRUCTED, currently_obstructed: false },
+      pop_ping_drop_rate: r.dropRate,
+      obstruction_stats: {
+        fraction_obstructed: fractionObstructedAt(now),
+        currently_obstructed: r.dropRate > 0.5,
+      },
       alerts: {},
       gps_stats: { gps_valid: true, gps_sats: 13 },
       alignment_stats: snake(ALIGNMENT),
