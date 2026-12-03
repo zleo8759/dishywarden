@@ -1,0 +1,71 @@
+# DishyWarden
+
+[English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Tiếng Việt](README.vi.md) | **Français** | [Deutsch](README.de.md)
+
+Surveillance et analyse de votre antenne et de votre routeur Starlink. DishyWarden collecte en direct les données de l'antenne, les conserve dans une base de données locale, explique ce qui ne va pas et vous alerte quand cela arrive.
+
+![Tableau de bord](docs/images/fr/dashboard.png)
+
+| Radar des satellites                                   | Carte des obstructions                                    |
+| ------------------------------------------------------ | --------------------------------------------------------- |
+| ![Radar des satellites](docs/images/fr/satellites.png) | ![Carte des obstructions](docs/images/fr/obstruction.png) |
+
+<sub>Les captures d'écran montrent des données simulées.</sub>
+
+## Fonctionnalités
+
+- **Tableau de bord en direct** : latence, débit, perte de paquets, qualité du signal, obstructions et état des appareils, mis à jour chaque seconde.
+- **Historique** : chaque mesure est enregistrée localement dans SQLite, pour revenir sur des heures, des jours ou des semaines.
+- **Analyse** : carte du ciel des obstructions, aide à l'alignement, radar des satellites Starlink visibles et diagnostic des causes.
+- **Alertes et notifications** : plus de 20 règles intégrées et vos propres sondes réseau, envoyées par e-mail ou webhook (Telegram, Feishu, Bark, Home Assistant et d'autres).
+- **Plusieurs sites** depuis une seule console, via SSH ou un agent DishyWarden distant.
+- **7 langues** : anglais, chinois, japonais, coréen, vietnamien, français et allemand.
+
+Toutes les données restent sur votre ordinateur. Rien n'est envoyé ailleurs, sauf si vous activez les notifications ou la surveillance par heartbeat dans le cloud.
+
+## Installation
+
+**Paquet portable** (recommandé ; Node.js est inclus) : téléchargez-le depuis les [Releases](https://github.com/zleo8759/dishywarden/releases), décompressez-le et lancez le lanceur :
+
+| Windows          | macOS                | Linux             |
+| ---------------- | -------------------- | ----------------- |
+| `SL-Monitor.exe` | `SL-Monitor.command` | `./SL-Monitor.sh` |
+
+macOS : le programme n'est pas signé par Apple ; lisez le `README.txt` du paquet avant le premier lancement. Linux nécessite glibc 2.29 ou plus récent (Debian 11, Ubuntu 20.04, RHEL 9 ou plus récent).
+
+**npm** (Node.js 22 ou plus récent) :
+
+```bash
+npm install -g sl-monitor --ignore-scripts
+sl-monitor
+```
+
+Ouvrez ensuite <http://localhost:8731>. Si l'ordinateur est sur le réseau Starlink, les données apparaissent en quelques secondes : l'antenne est trouvée à son adresse standard `192.168.100.1`.
+
+## Commandes courantes
+
+Avec le paquet portable, utilisez son lanceur à la place de `sl-monitor`.
+
+| Commande                                           | Rôle                                                             |
+| -------------------------------------------------- | ---------------------------------------------------------------- |
+| `sl-monitor start` / `stop` / `restart` / `status` | Piloter le service en arrière-plan                               |
+| `sl-monitor autostart enable`                      | Démarrer à l'ouverture de session (Windows, macOS, Linux)        |
+| `sl-monitor uninstall [--purge]`                   | Désinstaller le programme (`--purge` supprime aussi vos données) |
+
+Les copies installées se mettent à jour d'elles-mêmes ; cela peut être désactivé dans les réglages.
+
+## Documentation
+
+Le [manuel d'utilisation](docs/DishyWarden-User-Manual.md) (en anglais) décrit chaque page et chaque réglage, les sites distants, le fichier de configuration, le dépannage et la liste complète des alertes.
+
+## Développement
+
+```bash
+npm ci --ignore-scripts
+npm run dev      # serveur avec rechargement, http://localhost:8731
+npm run check    # en-têtes de licence, lint, format, typage, build, tests
+```
+
+## Licence
+
+[LGPL-3.0-or-later](COPYING.LESSER). Mentions des tiers : [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

@@ -49,10 +49,11 @@
   "scripts": {
     "license:headers": "node scripts/license-headers.mjs",
     "gen:alert-texts": "node scripts/gen-alert-texts.mjs",
+    "screenshots": "node scripts/screenshots/run.mjs",
     "lint": "eslint server/src scripts web/assets/js eslint.config.mjs --max-warnings=0",
     "lint:fix": "npm run lint -- --fix",
-    "format": "prettier --write server/src scripts web package.json server/package.json server/tsconfig*.json eslint.config.mjs .prettierrc.json README.md",
-    "format:check": "prettier --check server/src scripts web package.json server/package.json server/tsconfig*.json eslint.config.mjs .prettierrc.json README.md",
+    "format": "prettier --write server/src scripts web package.json server/package.json server/tsconfig*.json eslint.config.mjs .prettierrc.json \"README*.md\"",
+    "format:check": "prettier --check server/src scripts web package.json server/package.json server/tsconfig*.json eslint.config.mjs .prettierrc.json \"README*.md\"",
     "typecheck": "npm -w server run typecheck",
     "test": "npm -w server run test",
     "check": "node scripts/license-headers.mjs --check && npm run lint && npm run format:check && npm run typecheck && npm run build && npm test",

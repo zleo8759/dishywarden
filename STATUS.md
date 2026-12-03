@@ -4,6 +4,13 @@
 
 ## Recently completed
 
+### README: short overview in 7 languages, with screenshots
+
+- `README.md` is no longer a copy of the user manual: it is a short overview (features, install, everyday commands, links to the manual, development, license) with three screenshots (dashboard, satellites radar, obstruction map). Translations: `README.zh-CN.md`, `README.ja.md`, `README.ko.md`, `README.vi.md`, `README.fr.md`, `README.de.md`, linked from a language bar at the top of each. The full manual stays in `docs/DishyWarden-User-Manual.md` (English only). `format` / `format:check` now cover `README*.md`.
+- Screenshots: `docs/images/<lang>/{dashboard,satellites,obstruction}.png` (1440 px wide, dark theme, the UI in each README's language; 21 files, 4.7 MB). They show simulated data, as the READMEs say.
+- `npm run screenshots` (`scripts/screenshots/`) regenerates them: `run.mjs` seeds a throwaway profile (one gRPC device group, a day of history in `metric_raw` / `obstruction_stats`, an observer location), starts `mock-dish.mjs` (a gRPC dish and router built from the bundled protosets, answering status / history / obstruction map / router requests with the time-based values of `demo-data.mjs`) and the built server on 127.0.0.1:18731, with `HEARTBEAT_URL` and `UPDATE_REGISTRY` pointed at a dead local port so nothing is registered or fetched; then `shoot.mjs` runs Playwright in Docker (image from `scripts/screenshots/Dockerfile`, Chromium plus CJK fonts) and shoots each language. `run.mjs --serve` only runs the demo. On this build host (glibc 2.28, too old for the SQLite module) the demo ran in a `node:22-bookworm-slim` container with `--serve`, and the shooter container connected to it.
+- Seen while shooting: each page load logged two page errors (`Cannot read properties of null (reading 'diagnostics')` on the dashboard, `Cannot read properties of undefined (reading 'get')` on the satellites and obstruction pages); the pages still rendered. Not investigated. Some satellites-page labels are untranslated in Japanese (e.g. "SERVING CANDIDATE", "VISIBLE NOW (≥25°)").
+
 ### Release 0.9.1 (2026-12-03)
 
 Contents: the uninstall command, the restored TLE snapshot and the manual fixes (entries below), plus the CI checkout fix.

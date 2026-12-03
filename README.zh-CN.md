@@ -1,0 +1,71 @@
+# DishyWarden
+
+[English](README.md) | **简体中文** | [日本語](README.ja.md) | [한국어](README.ko.md) | [Tiếng Việt](README.vi.md) | [Français](README.fr.md) | [Deutsch](README.de.md)
+
+Starlink 天线和路由器的监控与分析软件。DishyWarden 实时采集天线数据并保存在本地数据库中，帮你找出问题所在，出现故障时及时提醒。
+
+![实时看板](docs/images/zh/dashboard.png)
+
+| 卫星雷达                                   | 遮挡图                                    |
+| ------------------------------------------ | ----------------------------------------- |
+| ![卫星雷达](docs/images/zh/satellites.png) | ![遮挡图](docs/images/zh/obstruction.png) |
+
+<sub>截图使用的是模拟数据。</sub>
+
+## 功能
+
+- **实时看板**：延迟、吞吐量、丢包、信号质量、遮挡和设备状态，每秒刷新。
+- **历史数据**：每个采样都保存在本地 SQLite 数据库中，可以回看数小时、数天乃至数周。
+- **分析**：遮挡天空图、对准指引、可见 Starlink 卫星雷达和故障根因诊断。
+- **告警与通知**：20 多条内置规则，加上自定义网络探测，通过邮件或 Webhook 推送（Telegram、飞书、Bark、Home Assistant 等）。
+- **多站点**：一个控制台监控多个天线，通过 SSH 或远程 DishyWarden Agent 连接。
+- **7 种语言**：中文、英文、日文、韩文、越南文、法文和德文。
+
+所有数据都保存在你自己的电脑上。除非开启通知或云端心跳监控，否则不会向外发送任何数据。
+
+## 安装
+
+**便携包**（推荐，已内置 Node.js）：从 [Releases](https://github.com/zleo8759/dishywarden/releases) 下载，解压后运行启动程序：
+
+| Windows          | macOS                | Linux             |
+| ---------------- | -------------------- | ----------------- |
+| `SL-Monitor.exe` | `SL-Monitor.command` | `./SL-Monitor.sh` |
+
+macOS：程序没有经过 Apple 签名，首次运行前请先看包里的 `README.txt`。Linux 需要 glibc 2.29 或更高版本（Debian 11、Ubuntu 20.04、RHEL 9 或更新）。
+
+**npm**（需要 Node.js 22 或更高版本）：
+
+```bash
+npm install -g sl-monitor --ignore-scripts
+sl-monitor
+```
+
+然后打开 <http://localhost:8731>。如果电脑接入了 Starlink 网络，几秒钟内就会出现数据：程序会在标准地址 `192.168.100.1` 找到天线。
+
+## 常用命令
+
+便携版请用启动程序代替 `sl-monitor`。
+
+| 命令                                               | 作用                                    |
+| -------------------------------------------------- | --------------------------------------- |
+| `sl-monitor start` / `stop` / `restart` / `status` | 控制后台服务                            |
+| `sl-monitor autostart enable`                      | 登录时自动启动（Windows、macOS、Linux） |
+| `sl-monitor uninstall [--purge]`                   | 卸载程序（加 `--purge` 同时删除数据）   |
+
+已安装的程序会自动更新，可以在设置中关闭。
+
+## 文档
+
+[用户手册](docs/DishyWarden-User-Manual.md)（英文）介绍了每个页面和设置、远程站点、配置文件、故障排查以及完整的告警列表。
+
+## 开发
+
+```bash
+npm ci --ignore-scripts
+npm run dev      # 带自动重载的服务，http://localhost:8731
+npm run check    # 许可证头、lint、格式、类型检查、构建、测试
+```
+
+## 许可证
+
+[LGPL-3.0-or-later](COPYING.LESSER)。第三方声明：[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。

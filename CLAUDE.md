@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 DishyWarden (npm package `sl-monitor`): a local Starlink dish/router monitor. Node.js ≥ 22 backend (Fastify + better-sqlite3, TypeScript, ESM) in the `server/` npm workspace, and a build-free vanilla frontend (Alpine.js + ECharts) in `web/`. License: LGPL-3.0-or-later.
 
-`README.md` is the **end-user manual** (kept in step with `docs/DishyWarden-User-Manual.md`), not developer docs. `STATUS.md` is the running changelog/design log: read the relevant entry before changing a feature, and add an entry ("Recently completed") describing change + verification when finishing notable work.
+`README.md` is a short project overview with translations (`README.<lang>.md`, 7 languages; keep them in step) and screenshots in `docs/images/<lang>/`, regenerated with `npm run build && npm run screenshots` (mock dish + Playwright in Docker, see `scripts/screenshots/run.mjs`). The full end-user manual is `docs/DishyWarden-User-Manual.md`. `STATUS.md` is the running changelog/design log: read the relevant entry before changing a feature, and add an entry ("Recently completed") describing change + verification when finishing notable work.
 
 ## Commands
 

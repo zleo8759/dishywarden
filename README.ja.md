@@ -1,0 +1,71 @@
+# DishyWarden
+
+[English](README.md) | [简体中文](README.zh-CN.md) | **日本語** | [한국어](README.ko.md) | [Tiếng Việt](README.vi.md) | [Français](README.fr.md) | [Deutsch](README.de.md)
+
+Starlink アンテナとルーターの監視・分析ソフトウェアです。DishyWarden はアンテナのデータをリアルタイムに収集してローカルのデータベースに保存し、問題の原因を示し、異常が起きたときに通知します。
+
+![ダッシュボード](docs/images/ja/dashboard.png)
+
+| 衛星レーダー                                   | 障害物マップ                                    |
+| ---------------------------------------------- | ----------------------------------------------- |
+| ![衛星レーダー](docs/images/ja/satellites.png) | ![障害物マップ](docs/images/ja/obstruction.png) |
+
+<sub>スクリーンショットはシミュレーションデータです。</sub>
+
+## 機能
+
+- **リアルタイムダッシュボード**：遅延、スループット、パケットロス、信号品質、障害物、機器の状態を毎秒更新。
+- **履歴**：すべてのサンプルをローカルの SQLite に保存し、数時間から数週間前までさかのぼれます。
+- **分析**：障害物スカイマップ、アンテナ向き調整のガイド、上空の Starlink 衛星レーダー、原因診断。
+- **アラートと通知**：20 以上の組み込みルールと独自のネットワークプローブ。メールまたは Webhook（Telegram、Feishu、Bark、Home Assistant など）で通知します。
+- **複数拠点**：SSH またはリモートの DishyWarden エージェント経由で、1 つのコンソールから複数のアンテナを監視。
+- **7 言語**：英語、中国語、日本語、韓国語、ベトナム語、フランス語、ドイツ語。
+
+データはすべてお使いのコンピューターに保存されます。通知やクラウドのハートビート監視を有効にしない限り、外部には何も送信されません。
+
+## インストール
+
+**ポータブル版**（推奨。Node.js 同梱）：[Releases](https://github.com/zleo8759/dishywarden/releases) からダウンロードして展開し、起動プログラムを実行します。
+
+| Windows          | macOS                | Linux             |
+| ---------------- | -------------------- | ----------------- |
+| `SL-Monitor.exe` | `SL-Monitor.command` | `./SL-Monitor.sh` |
+
+macOS：Apple の署名がないため、初回起動の前にパッケージ内の `README.txt` をお読みください。Linux には glibc 2.29 以降（Debian 11、Ubuntu 20.04、RHEL 9 以降）が必要です。
+
+**npm**（Node.js 22 以降）：
+
+```bash
+npm install -g sl-monitor --ignore-scripts
+sl-monitor
+```
+
+<http://localhost:8731> を開きます。コンピューターが Starlink のネットワークにつながっていれば、標準アドレス `192.168.100.1` のアンテナが見つかり、数秒でデータが表示されます。
+
+## よく使うコマンド
+
+ポータブル版では `sl-monitor` の代わりに起動プログラムを使います。
+
+| コマンド                                           | 内容                                          |
+| -------------------------------------------------- | --------------------------------------------- |
+| `sl-monitor start` / `stop` / `restart` / `status` | バックグラウンドサービスの操作                |
+| `sl-monitor autostart enable`                      | ログイン時に自動起動（Windows、macOS、Linux） |
+| `sl-monitor uninstall [--purge]`                   | アンインストール（`--purge` でデータも削除）  |
+
+インストール済みのプログラムは自動で更新されます。設定でオフにできます。
+
+## ドキュメント
+
+[ユーザーマニュアル](docs/DishyWarden-User-Manual.md)（英語）では、各ページと設定、リモート拠点、設定ファイル、トラブルシューティング、アラートの一覧を説明しています。
+
+## 開発
+
+```bash
+npm ci --ignore-scripts
+npm run dev      # 自動リロード付きサーバー、http://localhost:8731
+npm run check    # ライセンスヘッダー、lint、フォーマット、型チェック、ビルド、テスト
+```
+
+## ライセンス
+
+[LGPL-3.0-or-later](COPYING.LESSER)。サードパーティーの表示：[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
