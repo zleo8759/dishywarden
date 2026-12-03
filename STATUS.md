@@ -4,10 +4,16 @@
 
 ## Recently completed
 
-### Release 0.9.1: bundled TLE snapshot restored
+### Release 0.9.1 (2026-12-03)
 
-- `server/data/starlink_tle_snapshot.txt` was missing from the published packages (npm 0.8.8 and 0.9.0 had none): `.gitignore` excluded every `data/` folder, so the file was not in the repository and `pack.mjs` found nothing to copy. A first start without internet access therefore had no satellite orbits. The snapshot is now tracked (`.gitignore` excepts this one file; everything else in `server/data/` stays ignored) and refreshed from CelesTrak (Starlink group, 10573 satellites, newest epoch 2026-12-02).
-- Version 0.9.1 also carries the uninstall command and the manual fixes below.
+Contents: the uninstall command, the restored TLE snapshot and the manual fixes (entries below), plus the CI checkout fix.
+
+- **Bundled TLE snapshot restored**: `server/data/starlink_tle_snapshot.txt` was missing from the published packages (npm 0.8.8 and 0.9.0 had none): `.gitignore` excluded every `data/` folder, so the file was not in the repository and `pack.mjs` found nothing to copy. A first start without internet access therefore had no satellite orbits. The snapshot is now tracked (`.gitignore` excepts this one file; everything else in `server/data/` stays ignored) and refreshed from CelesTrak (Starlink group, 10573 satellites, newest epoch 2026-12-02). `scripts/pack-source.mjs` also skipped every `data/` folder; it now keeps this file, so packages built from the source archive ship it too.
+- **CI**: `actions/checkout` cannot check out this SHA-256 repository ("couldn't find remote ref <64-hex id>"; every run before this fix failed at checkout). `.github/workflows/ci.yml` now initialises a SHA-256 repository and fetches the ref by name with the job token. Runs pass since 610316a.
+- **Packages** (built on Linux with `SL_LINUX_SMOKE=0`; this host's glibc 2.28 cannot run the bundled native module): Linux x64/arm64, macOS arm64/x64 (full + platform packages), main package (`app.zip` / `app.tar.gz`), source archive, npm stage. The Windows full package was built on Windows; it lacked the TLE snapshot (built from the first source archive, before the `pack-source.mjs` fix), so the file was added to the zip afterwards (identical to the other packages; original kept as `dist-pack/sl-monitor-0.9.1-win-x64.zip.orig`). No Windows platform package this time.
+- **GitHub release** [v0.9.1](https://github.com/zleo8759/dishywarden/releases/tag/v0.9.1) "DishyWarden 0.9.1" (tag on `main`): 5 full packages, 2 main packages, 4 Linux/macOS platform packages, `SHA256SUMS-linux.txt`; uploaded sizes match the local files. Release notes: `dist-pack/release-notes-0.9.1.md`.
+- **npm**: `sl-monitor@0.9.1` published from `dist-pack/sl-monitor-0.9.1` (main package only, 133 files, dependencies unchanged from 0.9.0, so portable installs can upgrade online). The account requires 2FA for writes: a classic _Publish_ token still asks for an OTP; publishing without one needs a granular token with "bypass 2FA" or an _Automation_ token. At the time of writing the registry did not list 0.9.1 yet (npm reported "being processed"; `latest` still 0.9.0) — installed copies upgrade once it does.
+- **Verified**: `npm run check` (260 tests), `test:package`, `test:uninstall`; Linux x64 package in a Debian 12 container as a normal user without network: starts, `/api/version` = 0.9.1, satellites computed from the `snapshot` source, web assets served, `uninstall --purge` removes program and data. **Not tested**: macOS packages (smoke test needs a Mac), Linux arm64, the Windows package.
 
 ### Uninstall command (portable packages included)
 
