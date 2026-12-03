@@ -8,8 +8,8 @@
 // run from source. The include/exclude rule mirrors .gitignore — what git would
 // track IS source; what git ignores (node_modules, dist, dist-pack, data,
 // *.db*, .env, .mxDev, _pdf_extract.txt, .DS_Store) is dropped. Note .env is
-// excluded but .env.example is kept; server/data/ (TLE + SQLite) is excluded as
-// runtime data, not source.
+// excluded but .env.example is kept; server/data/ is runtime data except the
+// bundled TLE snapshot, which git tracks and the packages ship, so it is kept.
 //
 // Output: dist-pack/sl-monitor-<ver>-src.{zip|tar.gz} (zip on Windows, tar.gz
 // elsewhere), written by scripts/lib/archive.mjs like pack.mjs.
@@ -77,6 +77,10 @@ const walk = (dir) => {
   }
 };
 walk(root);
+// The one tracked file under a data/ folder (see .gitignore): without it a
+// package built from this source would ship no TLE snapshot.
+const SNAPSHOT = path.join(root, 'server', 'data', 'starlink_tle_snapshot.txt');
+if (fs.existsSync(SNAPSHOT)) files.push({ src: SNAPSHOT, rel: ['server', 'data'] });
 
 // ---- Stage ------------------------------------------------------------------
 log(`=> Staging ${files.length} source files into ${stagingName}/ ...`);
