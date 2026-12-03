@@ -8,7 +8,8 @@
  *
  * The dish gRPC exposes no satellite direction or ID, so we cannot identify
  * which satellite is "serving" — the "best" candidate is simply the one with
- * the closest slant range (highest elevation is a secondary sort).
+ * the closest slant range (highest elevation is a secondary sort), among those
+ * that can serve a dish (geo.ts canServeDish).
  */
 import { fetchStarlinkTle, getTleInfo } from '../tle/fetcher.js';
 import type { TleEntry } from '../tle/fetcher.js';
@@ -19,6 +20,7 @@ import {
   observerEcef,
   enuBasisEcef,
   lookFromObserver,
+  canServeDish,
 } from '../position/geo.js';
 import type { SatRec } from '../position/geo.js';
 
@@ -35,12 +37,17 @@ export interface VisibleSat {
   rangeKm: number;
   /** Best candidate flag (closest approach) */
   isBest: boolean;
+  /** Cannot be serving a dish (deorbiting, raising its orbit, or a
+   *  Direct-to-Cell satellite): never the best candidate. */
+  nonServing: boolean;
 }
 
 export interface VisibleResult {
   satellites: VisibleSat[];
   observer: { lat: number; lon: number };
   totalVisible: number;
+  /** Satellites above the horizon (any elevation, any kind). */
+  totalAboveHorizon: number;
   totalTle: number;
   computedAt: number;
   /** Time since the TLE set was last updated (ms). */
@@ -111,7 +118,9 @@ export async function getVisibleSatellites(
     az: number;
     el: number;
     rangeKm: number;
+    nonServing: boolean;
   }[] = [];
+  let aboveHorizon = 0;
 
   for (let i = 0; i < satrecs.length; i++) {
     const ecef = satEcefAt(satrecs[i], now, gmst);
@@ -119,6 +128,7 @@ export async function getVisibleSatellites(
 
     const look = lookFromObserver(ecef, obs, basis);
     const elDeg = (look.el * 180) / Math.PI;
+    if (elDeg >= 0) aboveHorizon++;
     if (elDeg < MIN_ELEVATION_DEG) continue; // below the minimum elevation (25°)
 
     visible.push({
@@ -128,11 +138,14 @@ export async function getVisibleSatellites(
       az: ((look.az * 180) / Math.PI + 360) % 360, // normalize to 0–360
       el: elDeg,
       rangeKm: look.range,
+      nonServing: !canServeDish(names[i] || '', ecef),
     });
   }
 
-  // Sort by closest range (ascending), secondary by highest elevation (descending)
+  // Sort sats that can serve a dish first, then by closest range (ascending),
+  // secondary by highest elevation (descending).
   visible.sort((a, b) => {
+    if (a.nonServing !== b.nonServing) return a.nonServing ? 1 : -1;
     if (Math.abs(a.rangeKm - b.rangeKm) > 1) return a.rangeKm - b.rangeKm;
     return b.el - a.el;
   });
@@ -146,10 +159,12 @@ export async function getVisibleSatellites(
       az: Math.round(v.az * 10) / 10,
       el: Math.round(v.el * 10) / 10,
       rangeKm: Math.round(v.rangeKm * 10) / 10,
-      isBest: i === 0,
+      isBest: i === 0 && !v.nonServing,
+      nonServing: v.nonServing,
     })),
     observer: { lat: rLat, lon: rLon },
     totalVisible: visible.length,
+    totalAboveHorizon: aboveHorizon,
     totalTle: entries.length,
     computedAt: now,
     tleAgeMs: tle ? Math.max(0, now - tle.updatedAt) : 0,

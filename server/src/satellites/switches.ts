@@ -33,6 +33,7 @@ import {
   observerEcef,
   enuBasisEcef,
   lookFromObserver,
+  canServeDish,
 } from '../position/geo.js';
 import type { SatRec } from '../position/geo.js';
 import { tleEpochMs } from '../position/sampler.js';
@@ -186,6 +187,7 @@ function bestAt(c: CacheState, t: number): BestSat | null {
     const look = lookFromObserver(ecef, obs, basis);
     const elDeg = (look.el * 180) / Math.PI;
     if (elDeg < MIN_ELEVATION_DEG) continue;
+    if (!canServeDish(c.names[i] || '', ecef)) continue; // low orbit or Direct-to-Cell
     if (!best || look.range < best.rangeKm) {
       best = {
         noradId: extractNoradId(c.entries[i]?.l1 ?? ''),

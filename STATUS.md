@@ -4,6 +4,12 @@
 
 ## Recently completed
 
+### Satellites page: in-range count and serving candidate
+
+- The card titled "DISTINCT IN RANGE / within best comm geometry" showed `totalTle`, the size of the TLE catalogue (10 573), not anything in range. `/api/satellites/visible` now also returns `totalAboveHorizon` (satellites at elevation ≥ 0°), and the card shows it as "Above horizon / satellites at any elevation" in all 7 languages, next to "Visible now (≥25°)".
+- The best candidate (radar, serving card) and the predicted serving satellite for handover detection (`satellites/switches.ts`) were the closest satellite above 25°, which was often one that cannot serve a dish: a satellite being deorbited or still raising its orbit (about 200 below 300 km in the snapshot; e.g. STARLINK-2253 at 210 km, picked at 25° elevation over satellites at 60°), or a Direct-to-Cell satellite (636 named "… [DTC]", about 360 km up, serving phones). Both now go through `geo.ts` `canServeDish()` (altitude ≥ `MIN_SERVING_ALT_KM` = 300 km and not `[DTC]`). They still appear on the radar and in the table; visible satellites carry `nonServing`, sorted after the others, never `isBest`, and left out of the runners-up.
+- Verified: unit tests for `altitudeKm` / `canServeDish` (262 pass), typecheck, lint, build; on the demo the API gave 523 above the horizon, 73 at ≥ 25°, a best candidate at 74° / 485 km, and DTC satellites present but not chosen. Screenshots regenerated.
+
 ### README: short overview in 7 languages, with screenshots
 
 - `README.md` is no longer a copy of the user manual: it is a short overview (features, install, everyday commands, links to the manual, development, license) with three screenshots (dashboard, satellites radar, obstruction map). Translations: `README.zh-CN.md`, `README.ja.md`, `README.ko.md`, `README.vi.md`, `README.fr.md`, `README.de.md`, linked from a language bar at the top of each. The full manual stays in `docs/DishyWarden-User-Manual.md` (English only). `format` / `format:check` now cover `README*.md`.

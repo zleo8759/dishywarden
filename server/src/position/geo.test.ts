@@ -4,11 +4,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  altitudeKm,
   angularSeparation,
+  canServeDish,
   EARTH_RADIUS_KM,
   enuBasisEcef,
   enuUnit,
   lookFromObserver,
+  MIN_SERVING_ALT_KM,
   observerEcef,
 } from './geo.js';
 
@@ -78,4 +81,18 @@ test('enuUnit and angularSeparation agree on simple directions', () => {
   near(angularSeparation(0, 0, 0, deg(90)), deg(90));
   // No wraparound artefact across the 0/360 seam.
   near(angularSeparation(deg(359), 0, deg(1), 0), deg(2), 1e-9);
+});
+
+test('altitudeKm tells a working-shell satellite from a deorbiting one', () => {
+  const working = observerEcef(47.6, -122.3, 550);
+  const deorbiting = observerEcef(47.6, -122.3, 210);
+  near(altitudeKm(working), 550, 1e-6);
+  assert.ok(altitudeKm(working) >= MIN_SERVING_ALT_KM);
+  assert.ok(altitudeKm(deorbiting) < MIN_SERVING_ALT_KM);
+});
+
+test('canServeDish leaves out low orbits and Direct-to-Cell satellites', () => {
+  assert.equal(canServeDish('STARLINK-3571', observerEcef(10, 20, 550)), true);
+  assert.equal(canServeDish('STARLINK-2253', observerEcef(10, 20, 210)), false);
+  assert.equal(canServeDish('STARLINK-11181 [DTC]', observerEcef(10, 20, 360)), false);
 });

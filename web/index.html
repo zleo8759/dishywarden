@@ -902,7 +902,7 @@
                   </div>
                   <div class="metric-card">
                     <div class="mc-label" x-text="t('distinct')"></div>
-                    <div class="mc-value" x-text="satData.distinctCount||0"></div>
+                    <div class="mc-value" x-text="satData.distinctCount ?? '--'"></div>
                     <div class="mc-sub" x-text="t('distinct_sub')"></div>
                   </div>
                 </div>
@@ -3894,7 +3894,8 @@
                 this.satData.sats = d.satellites;
                 this.satData.serving = d.satellites.find((s) => s.isBest) || null;
                 this.satData.visibleCount = d.totalVisible ?? d.satellites.length;
-                this.satData.distinctCount = d.totalTle ?? null; // size of the TLE catalogue
+                // Satellites above the horizon at any elevation (not the TLE catalogue size).
+                this.satData.distinctCount = d.totalAboveHorizon ?? null;
                 this.satData.tleAgeMs = d.tleAgeMs ?? null;
                 this.satData.tleUpdatedAt = d.tleUpdatedAt ?? null;
                 this.satData.tleSource = d.tleSource ?? null;
@@ -3903,9 +3904,10 @@
                 this.satData.avgEl = sats.length
                   ? (sats.reduce((a, s) => a + s.el, 0) / sats.length).toFixed(1) + '°'
                   : '--';
-                // Top 5 runners-up: non-best satellites, sorted by elevation descending
+                // Top 5 runners-up: non-best satellites that can serve a dish (not
+                // low orbit or Direct-to-Cell), sorted by elevation descending
                 this.satData.runnersUp = sats
-                  .filter((s) => !s.isBest)
+                  .filter((s) => !s.isBest && !s.nonServing)
                   .sort((a, b) => b.el - a.el)
                   .slice(0, 5);
                 if (this.satPage > this.satTotalPages() - 1) this.satPage = 0;

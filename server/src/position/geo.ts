@@ -67,6 +67,30 @@ export function gmstFor(tMs: number): Gmst {
   return gstime(new Date(tMs));
 }
 
+/**
+ * Lowest altitude (km) of a satellite that can be serving. Starlink's working
+ * shells are at about 340-570 km; below 300 km a satellite is being deorbited
+ * or is still raising its orbit after launch. Those are the closest satellites
+ * in the sky, so a closest-range pick would otherwise choose them (the TLE set
+ * holds a couple of hundred at any time).
+ */
+export const MIN_SERVING_ALT_KM = 300;
+
+/** Altitude (km) of an ECEF position above the spherical Earth used here. */
+export function altitudeKm(ecef: Vec3): number {
+  return Math.hypot(ecef.x, ecef.y, ecef.z) - EARTH_RADIUS_KM;
+}
+
+/**
+ * Whether a satellite can be serving a dish: at a working altitude, and not a
+ * Direct-to-Cell satellite (named "... [DTC]" in the TLE set, about 360 km
+ * up), which serves phones rather than dishes. Both kinds are among the
+ * closest in the sky, so a closest-range pick must leave them out.
+ */
+export function canServeDish(name: string, ecef: Vec3): boolean {
+  return altitudeKm(ecef) >= MIN_SERVING_ALT_KM && !name.includes('[DTC]');
+}
+
 /** Propagate one sat to ECEF (km) at UTC ms; null if decayed/unavailable. */
 export function satEcefAt(satrec: SatRec, tMs: number, gmst: Gmst): Vec3 | null {
   const pv = propagate(satrec, new Date(tMs), { communityDecayCheckEnabled: true });

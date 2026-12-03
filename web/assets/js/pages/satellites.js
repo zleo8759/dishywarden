@@ -60,7 +60,8 @@ function renderPolarRadar() {
     runners = [];
   for (const s of sats) {
     if (s.isBest) continue;
-    const near = serving && skySeparationDeg(s, serving) < RUNNER_SEPARATION_DEG;
+    // Sats that cannot serve a dish (low orbit, Direct-to-Cell) are never candidates.
+    const near = serving && !s.nonServing && skySeparationDeg(s, serving) < RUNNER_SEPARATION_DEG;
     (near ? runners : visible).push(polarPoint(s));
   }
   const bs = SL.satData.boresight;
