@@ -4,6 +4,11 @@
 
 ## Recently completed
 
+### Release 0.9.1: bundled TLE snapshot restored
+
+- `server/data/starlink_tle_snapshot.txt` was missing from the published packages (npm 0.8.8 and 0.9.0 had none): `.gitignore` excluded every `data/` folder, so the file was not in the repository and `pack.mjs` found nothing to copy. A first start without internet access therefore had no satellite orbits. The snapshot is now tracked (`.gitignore` excepts this one file; everything else in `server/data/` stays ignored) and refreshed from CelesTrak (Starlink group, 10573 satellites, newest epoch 2026-12-02).
+- Version 0.9.1 also carries the uninstall command and the manual fixes below.
+
 ### Uninstall command (portable packages included)
 
 - Added `sl-monitor uninstall [--purge]` (`scripts/uninstall.mjs`, dispatched from `scripts/start.mjs`). Portable users run it through the launcher: `SL-Monitor.exe uninstall`, `./SL-Monitor.command uninstall`, `./SL-Monitor.sh uninstall`.
