@@ -2942,18 +2942,22 @@
     >
       <div class="modal-box" style="max-width: 500px">
         <div class="modal-title" x-text="t('conn_test_result')"></div>
-        <div x-show="testResult">
-          <div
-            class="text-sm"
-            :class="testResult.ok?'text-accent':'text-danger'"
-            x-text="testMsg(testResult.message)"
-          ></div>
-          <div
-            class="text-xs text-muted mt-8"
-            x-show="testResult.diagnostics"
-            x-text="testMsg(testResult.diagnostics?.suggestion)"
-          ></div>
-        </div>
+        <!-- x-if, not x-show: with x-show the bindings below are evaluated
+             while testResult is still null and throw on every page load. -->
+        <template x-if="testResult">
+          <div>
+            <div
+              class="text-sm"
+              :class="testResult.ok?'text-accent':'text-danger'"
+              x-text="testMsg(testResult.message)"
+            ></div>
+            <div
+              class="text-xs text-muted mt-8"
+              x-show="testResult.diagnostics"
+              x-text="testMsg(testResult.diagnostics?.suggestion)"
+            ></div>
+          </div>
+        </template>
         <div class="flex-between mt-16">
           <span></span>
           <button
@@ -3207,7 +3211,12 @@
           testResultOpen: false,
           testResult: null,
           /* charts */
-          _charts: {},
+          // ECharts instances must not be wrapped in Alpine's reactive proxies:
+          // ECharts compares its own models by identity (e.g. a polar axis finding
+          // its polar component), and through a proxy those checks fail — the
+          // satellites radar then threw on every resize. __v_skip tells Alpine's
+          // reactivity layer to leave this object, and what is in it, alone.
+          _charts: Object.defineProperty({}, '__v_skip', { value: true }),
           _booted: false, // set by the first setLang() call inside init()
 
           /* ---- navigation ---- */
