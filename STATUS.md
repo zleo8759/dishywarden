@@ -4,6 +4,88 @@
 
 ## Recently completed
 
+### Latency chart: satellite switches shown again (predicted and confirmed)
+
+- Problem:
+  - The latency & loss chart showed no satellite switches. The monitor predicts a switch from orbital data every 15–45 s, but stored one only when latency spiked at that moment by +25 ms and ×1.4 (and SNR did not contradict it).
+  - Handovers rarely disrupt traffic that much. In the demo, none of 66 predictions in an hour passed, so the table stayed empty.
+  - Nothing said when the monitor was idle because no site location was set.
+- Data:
+  - Migration `016_sat_switch_confirmed` adds `sat_switch.confirmed`. Existing rows are confirmed, hence the default 1. `DEVICE_KEYED_TABLES` carries the column through the per-device rebuild.
+  - The monitor now stores every predicted switch, flagged confirmed or not (`isConfirmed()` in `monitor.ts`). No latency data yet means it is stored as predicted.
+  - `insertSatSwitch` is an upsert that upgrades predicted to confirmed and never the reverse.
+  - Only confirmed switches are broadcast. The frontend's WS `event` handler ignores `sat_switch` frames, which used to reload the alerts page.
+  - `/api/satellites/switches/history` returns `confirmed` per switch and `observerSet`.
+- Chart:
+  - A 10 px strip between the latency and loss panels carries a tick per switch: short and faint when predicted, tall when confirmed. Confirmed switches keep their dashed line through the latency panel.
+  - A custom axis tooltip lists a switch only when it is within 1/150 of the window of the pointer, instead of the nearest switch anywhere. It also formats latency (ms) and loss (%).
+  - Legend: "Sat switch (confirmed)" and "Sat switch (predicted)".
+  - Without a site, the chart header shows "No location set: switches not tracked".
+  - New keys `sat_switch_predicted`, `sw_no_site` and `sw_no_site_tip`, and new `sat_switch` text, in all 7 languages.
+- Verification:
+  - New `satellites/monitor.test.ts`: the confirmation rule, and insert / no-op / upgrade / no-downgrade per device on a temporary DB.
+  - An ad-hoc upgrade of a pre-013 database (switch table keyed on ts only) kept its row as confirmed with the (group_id, ts) key.
+  - In the demo, 9 switches (1 confirmed) were stored in about 3.5 min. A screenshot of the 15 min range shows the ticks, the line and the tooltip, with no page errors.
+  - Lint, format, typecheck, both audits, build and 267 tests pass.
+
+### Alert centre: summary tiles say what they count
+
+- The four tiles were hard to read:
+  - "Active alerts" was always red, even at 0.
+  - "Resolved" was coloured like a highlight.
+  - "Critical alerts" counted active and resolved critical alerts together, which the two tiles before it already showed. Its sub-line, "Total alerts", had nothing to do with it.
+  - Nothing said which numbers meant "right now" and which covered the selected range, or why the tiles could be lower than the filter tabs.
+- Now:
+  - "Active now" is coloured by its worst active severity: red if any critical, orange if any warning, plain otherwise.
+  - "Resolved (range)" and "Total alerts (range)" are plain and name the window. Total equals active plus resolved.
+  - The total tile's sub-line gives the number of alerts marked false positive and left out ("2 more marked false positive, not counted"). The tiles leave them out, like the nav badge; the tabs count every table row.
+  - The "Critical alerts" tile is gone, with its `al_critical_total` key.
+- Availability was a plain mean of per-bucket percentages, so a bucket with a handful of samples (the window's ends, a restart) weighed as much as a full one. It is now weighted by samples: 1 − outage samples / all samples. Its sub-line says that samples with 100 % packet loss count as down.
+- New keys `al_fp_excluded`, `al_fp_none` and `avail_sub`, and new `al_firing_total` text, in all 7 languages.
+- Verification: lint, format, markup and frontend audits pass. Screenshots of the alerts page in zh and en, empty and with sample counts filled in (active warning in orange, false-positive line), with no page errors.
+
+### DNS probes: strict IPv6 check, config errors kept apart
+
+- The IPv6 check was a character-class regex (`[0-9a-fA-F:]{2,39}`), so `:::::`, `1:2` or `1::2::3` were accepted as DNS server, baseline or ping target. They failed only at run time.
+- `isIp` now uses `net.isIPv6` and refuses zone ids (`fe80::1%eth0`), which the resolver cannot use. Ping targets and DNS targets use the same check.
+- Those run-time failures used to be classified as `resolution`, which raised a "DNS resolution failed" alert for what was really a bad setting.
+- `DnsFailureMode` has a third value, `config`, for codes raised before any query is sent: `ERR_INVALID_IP_ADDRESS`, `ERR_INVALID_ARG_*`, `EBADNAME`, `EBADFAMILY`, `ENOTINITIALIZED`, `EFILE` and similar.
+- A `config` failure raises neither `dns_failure` nor `probe_source_unavailable`. The probe result's detail says "probe misconfigured, no query sent (code)".
+- A failing resolver whose baseline is misconfigured gets the diagnosis `no_baseline` instead of `both_failed`.
+- Probes saved before this change with a bad address still run and now report `config`. They are not rewritten.
+- Verification: new tests for the validation cases, the classifier, a real `resolveVia` against `:::::` (fails in `setServers`, no network needed), `combineDual`, and the alert verdict. Lint, format, typecheck and 265 tests pass.
+
+### UI style pass 3: satellites and obstruction pages
+
+- Satellites page:
+  - The radar fills its card, with no empty band under the legend. `.sat-radar-box` is a flex column, and a `ResizeObserver` resizes the chart when the readings column beside it grows on data load, which fires no window resize.
+  - The caption "Green dots = live Starlink satellites currently in view" contradicted the legend (visible satellites are blue). The caption and its `radar_sub` key are gone.
+  - The table's "Serving" column, empty on every row but one, is gone. The serving tag now sits after the satellite name, which is the first column.
+  - Labels written in capitals in the strings themselves now use sentence case: "Serving candidate", "Runners-up", "Range (km)", "Satellite" and others, in en, vi, fr and de.
+- Obstruction page:
+  - The dome no longer has a black stats box over the southern sky. The box repeated the statistics card next to it.
+  - The trend chart has a transparent background instead of ECharts' purple dark-theme default. Its scale goes to the next 10 % (at least 10 %) instead of a fixed 100 %, where a few percent was a flat line on the floor.
+  - "Worst elevation" shows its unit (5°).
+  - The severity split has one decimal, so "Clear" matches "Clear view" beside it (90.8 %, where it used to show 91 %).
+  - Recent events is a dot / time / value grid. The time used to float in the middle of the row.
+- Global:
+  - The sidebar footer showed a fixed "every 60s", unrelated to the refresh setting in the header. It now shows only the version, and the `every60s` key is gone.
+  - The sidebar is 240 px wide, so the bold active item "Obstruction & Alignment" fits on one line in English. It still wraps in German.
+  - On the dashboard map, obstructed dots are no longer drawn smaller, so the red sectors stay visible at the denser dot count.
+- Verified: lint, format, markup and frontend audits; screenshots regenerated for all 7 languages and checked (en, de), no page errors.
+
+### UI style pass 2: dashboard without repeats, latency chart
+
+- The dashboard said several things more than once. Uptime, firmware and connection were in the overview band, on the connection card and in a "Device status" card. The obstruction share was on its metric card and again in Obstruction Insight, with the main direction and SNR. The device card is gone: the throughput chart now spans the full width, and the dish temperature (when reported) moved to the connection card after the SNR. Obstruction Insight keeps the "obstructed now" badge and the obstruction map, which grows from 148 px to up to 280 px. The map draws more dots on a bigger canvas instead of bigger dots.
+- Latency & loss chart: there are now two panels on one time axis, linked by the crosshair. Latency is on top with "ms" on its labels. Loss is thin red bars in a 52 px strip below, scaled to at least 0–5 % and labelled only at the ends. On the shared panel a few percent of loss used to be drawn as tall as the latency curve. Satellite switches are dashed vertical lines with the satellite name in the tooltip, still toggled by the legend. They used to be green diamonds on the axis floor. The 100 ms threshold line lost its arrowhead, which made it look like an annotation.
+- Verified: lint, format, markup and frontend audits; screenshots regenerated for all 7 languages and checked (en, zh). The switch lines were checked by injecting two switches into the chart in Chromium, because the demo had none in its window; no page errors.
+
+### UI style pass 1: colour meaning and type
+
+- Colour meaning: green now means only "healthy". Download is cyan and upload violet (`--sl-series-down` / `--sl-series-up`, both themes) instead of green and purple, in the throughput chart and the metric-card sparklines. Obstruction figures get one tone from `obsTone()` (obstruction.js): neutral below 2 %, amber from 2 %, red from 10 %. This applies on the dashboard card, Obstruction Insight, the obstruction statistics and each direction bar (previously all green, even NW at 25.9 %). "Clear view" and "Worst elevation" are no longer coloured. The active nav item is a quiet row with a green left bar instead of a green slab; the serving-satellite card lost its green glow and green name.
+- Type: one sans stack (Inter if installed, else the platform UI face; `system-ui` last because on Linux it can resolve to a CJK font with no bold) with `tabular-nums` on the body. Readings (`.mc-value`, `.text-mono`, table `.mono`, chips, tooltips, chart tooltips, the sky-map canvas label) use it instead of Consolas; `--sl-mono` is left for code, logs and secrets. Font sizes are now 7 tokens (`--fs-2xs` … `--fs-2xl`) instead of ~25 values between 0.65 and 1.9 rem. No more all-caps tracked labels (overview strip, metric cards, table headers, banner sections, serving readouts). The header status loses its "● ONLINE ·" prefix ("Online, network OK" in each language), and the English, Vietnamese and French "loss" label is capitalised now that CSS no longer uppercases it.
+- Verified: lint, format, markup and frontend audits pass; all 21 screenshots regenerated and checked (en, zh).
+
 ### Satellites page: in-range count and serving candidate
 
 - The card titled "DISTINCT IN RANGE / within best comm geometry" showed `totalTle`, the size of the TLE catalogue (10 573), not anything in range. `/api/satellites/visible` now also returns `totalAboveHorizon` (satellites at elevation ≥ 0°), and the card shows it as "Above horizon / satellites at any elevation" in all 7 languages, next to "Visible now (≥25°)".

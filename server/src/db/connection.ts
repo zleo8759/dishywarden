@@ -135,7 +135,7 @@ const DEVICE_KEYED_TABLES: Record<string, string[]> = {
     'pop_ping_latency_ms REAL',
     'pop_ping_drop_rate REAL',
   ],
-  sat_switch: ['norad_id TEXT NOT NULL', 'name TEXT'],
+  sat_switch: ['norad_id TEXT NOT NULL', 'name TEXT', 'confirmed INTEGER NOT NULL DEFAULT 1'],
   obstruction_stats: ['overall REAL', 'clear_pct REAL'],
   router_status: ['payload_json TEXT NOT NULL'],
   wifi_config: ['payload_json TEXT NOT NULL'],

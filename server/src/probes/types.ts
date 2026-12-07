@@ -20,6 +20,7 @@
  * limited to hostname / IP characters with no leading dash, so it can never be
  * read as an option.
  */
+import net from 'node:net';
 
 export type ProbeType = 'ping' | 'dns' | 'dns_dual' | 'tls' | 'traceroute';
 export const PROBE_TYPES: ProbeType[] = ['ping', 'dns', 'dns_dual', 'tls', 'traceroute'];
@@ -64,15 +65,19 @@ export const RECOMMENDED_PROBES: ReadonlyArray<Record<string, unknown>> = [
 
 const HOST_RE = /^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,251}[a-zA-Z0-9])?$/;
 const IPV4_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
-const IPV6_RE = /^[0-9a-fA-F:]{2,39}$/;
-
 export function isIpv4(v: string): boolean {
   const m = IPV4_RE.exec(v);
   return !!m && m.slice(1).every((o) => Number(o) <= 255);
 }
 
+/** A full IPv6 address as node:net parses it. A zone id (fe80::1%eth0) is
+ *  refused: it is host-specific and the DNS resolver cannot use it. */
+export function isIpv6(v: string): boolean {
+  return !v.includes('%') && net.isIPv6(v);
+}
+
 export function isIp(v: string): boolean {
-  return isIpv4(v) || (v.includes(':') && IPV6_RE.test(v));
+  return isIpv4(v) || isIpv6(v);
 }
 
 /** A hostname or an IP — nothing that could be an option or a shell token. */
@@ -210,14 +215,17 @@ export interface ProbeResult {
 }
 
 /**
- * Two ways a DNS probe fails, which mean different things:
+ * Three ways a DNS probe fails, which mean different things:
  *   unreachable — the DNS server could not be reached at all (refused, no
  *                 route). The thing being measured is gone; this says nothing
  *                 about whether names resolve.
  *   resolution  — the server answered, or timed out, without resolving the
  *                 name (NXDOMAIN, SERVFAIL, timeout). The real DNS fault.
+ *   config      — the query never left: the probe's own settings are wrong
+ *                 (invalid server address, malformed name) or the local
+ *                 resolver could not start. Says nothing about DNS health.
  */
-export type DnsFailureMode = 'unreachable' | 'resolution';
+export type DnsFailureMode = 'unreachable' | 'resolution' | 'config';
 
 export interface DnsOutcome {
   ok: boolean;

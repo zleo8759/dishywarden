@@ -273,7 +273,12 @@ The Dashboard is the home page.
 - red — **Offline**
 - grey — **No data** (collection was interrupted, so the state is unknown)
 
-**Charts** — *Latency & Loss Trend* and *Realtime Throughput*, following the Range selected in the header. Satellite switches are marked on the latency chart.
+**Charts** — *Latency & Loss Trend* and *Realtime Throughput*, following the Range selected in the header. Satellite switches are marked on the latency chart, in a thin strip between latency and loss:
+
+- A short, faint tick is a switch predicted from orbital data.
+- A tall tick with a dashed line through the latency curve is a confirmed switch, one where latency spiked at that moment.
+
+Hover a tick to see the satellite and the time. Switches are tracked only while DishyWarden runs and a site location is set in Settings. Without a location, the chart header says so.
 
 > **Stale data.** If the dish stops answering, a notice "No new data for …" appears. The values shown are then from the last successful sample, whose time is displayed.
 
@@ -330,7 +335,15 @@ Satellite positions are calculated from public orbit data (TLE) and are an estim
 
 ### 10.1 Overview
 
-The top of the page shows **Active alerts**, **Critical alerts** and **Total alerts**, plus a **By module** chart that splits faults across *System*, *Antenna*, *Router* and *Internet*.
+The top of the page has four tiles:
+
+- **Active now** counts the faults firing at this moment. It turns red when any of them is critical and orange when any is a warning.
+- **Resolved** and **Total alerts** count over the selected time range. Total is active plus resolved.
+- **Availability** is the share of samples in the range that were not at 100 % packet loss.
+
+Alerts you marked as false positives are left out of the tiles. The total tile says how many were left out, so the filter tabs, which count every row in the table, can show more.
+
+Beside the table, a **By module** panel splits faults across *System*, *Antenna*, *Router* and *Internet*.
 
 The list can be filtered by severity, module and status. Each alert shows:
 

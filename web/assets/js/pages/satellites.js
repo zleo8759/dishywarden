@@ -46,6 +46,15 @@ function initPolarRadar() {
   if (!dom || typeof echarts === 'undefined') return;
   if (SL._charts.polar) SL._charts.polar.dispose();
   SL._charts.polar = echarts.init(dom);
+  // The radar fills its card, whose height follows the readings column beside
+  // it; that column grows when data arrives, which fires no window resize.
+  if (!dom._slResize && typeof ResizeObserver !== 'undefined') {
+    dom._slResize = new ResizeObserver(() => {
+      const c = SL._charts.polar;
+      if (c && !c.isDisposed()) c.resize();
+    });
+    dom._slResize.observe(dom);
+  }
   renderPolarRadar();
 }
 

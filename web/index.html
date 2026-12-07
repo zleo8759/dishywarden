@@ -71,10 +71,7 @@
             </button>
           </template>
         </nav>
-        <div
-          class="sidebar-footer"
-          x-text="'DishyWarden '+(appVersion || '--')+' · '+t('every60s')"
-        ></div>
+        <div class="sidebar-footer" x-text="'DishyWarden '+(appVersion || '--')"></div>
       </aside>
       <div
         class="sidebar-backdrop"
@@ -293,7 +290,7 @@
                 <div class="mc-value" x-text="dashStateShort()"></div>
                 <div
                   class="mc-sub"
-                  x-text="'SNR '+(dash.snr!==null?Number(dash.snr).toFixed(1)+' dB':'--')"
+                  x-text="'SNR '+(dash.snr!==null?Number(dash.snr).toFixed(1)+' dB':'--')+(dash.temp!==null?' · '+Number(dash.temp).toFixed(1)+'°C':'')"
                 ></div>
                 <div class="status-strip" role="img" :aria-label="t('mc_connection')">
                   <template x-for="(s,i) in dashTl.strip" :key="i">
@@ -333,34 +330,37 @@
               </div>
               <div class="metric-card dash-metric">
                 <div class="mc-label">
-                  <span class="mc-dot bg-ok"></span><span x-text="t('download')"></span>
+                  <span class="mc-dot bg-down-series"></span><span x-text="t('download')"></span>
                 </div>
                 <div class="mc-value" x-text="fmtBps(dash.downlink)"></div>
                 <div class="mc-sub" x-text="dashPeak('down')"></div>
-                <svg class="spark c-accent" viewBox="0 0 100 32" preserveAspectRatio="none">
+                <svg class="spark c-down-series" viewBox="0 0 100 32" preserveAspectRatio="none">
                   <path class="spark-area" :d="dashTl.spark.down?dashTl.spark.down.area:''" />
                   <path class="spark-line" :d="dashTl.spark.down?dashTl.spark.down.line:''" />
                 </svg>
               </div>
               <div class="metric-card dash-metric">
                 <div class="mc-label">
-                  <span class="mc-dot bg-purple"></span><span x-text="t('upload')"></span>
+                  <span class="mc-dot bg-up-series"></span><span x-text="t('upload')"></span>
                 </div>
                 <div class="mc-value" x-text="fmtBps(dash.uplink)"></div>
                 <div class="mc-sub" x-text="dashPeak('up')"></div>
-                <svg class="spark c-purple" viewBox="0 0 100 32" preserveAspectRatio="none">
+                <svg class="spark c-up-series" viewBox="0 0 100 32" preserveAspectRatio="none">
                   <path class="spark-area" :d="dashTl.spark.up?dashTl.spark.up.area:''" />
                   <path class="spark-line" :d="dashTl.spark.up?dashTl.spark.up.line:''" />
                 </svg>
               </div>
               <div class="metric-card dash-metric">
                 <div class="mc-label">
-                  <span class="mc-dot" :class="dash.obstruction>0.05?'bg-warn':'bg-ok'"></span
+                  <span
+                    class="mc-dot"
+                    :class="obsTone(dash.obstruction)==='danger'?'bg-down':obsTone(dash.obstruction)?'bg-warn':'bg-ok'"
+                  ></span
                   ><span x-text="t('m_obs')"></span>
                 </div>
                 <div
                   class="mc-value"
-                  :class="dash.obstruction>0.05?'warn':''"
+                  :class="obsTone(dash.obstruction)"
                   x-text="fmtPct(dash.obstruction)"
                 ></div>
                 <div class="mc-sub" x-text="t('main_dir')+': '+(dash.obsDir||'--')"></div>
@@ -382,6 +382,12 @@
               <div class="chart-box">
                 <div class="card-header flex-between">
                   <span class="card-title" x-text="t('ch_latency')"></span>
+                  <span
+                    class="chart-hint"
+                    x-show="dash.swNoSite"
+                    x-text="t('sw_no_site')"
+                    :title="t('sw_no_site_tip')"
+                  ></span>
                   <span class="chart-now text-mono">
                     <span x-text="fmtMs(dash.latency)"></span> ·
                     <span x-text="fmtPct(dash.loss)"></span>
@@ -418,15 +424,11 @@
                     x-text="t('view_details')+' →'"
                   ></a>
                 </div>
+                <!-- The share and main direction are on the obstruction card above;
+                     this card answers "is the view blocked right now" and shows where. -->
                 <div class="dash-obs-head">
-                  <div
-                    class="dash-side-value text-mono"
-                    :class="dash.obstruction>0.05?'text-warn':'text-accent'"
-                    x-text="fmtPct(dash.obstruction)"
-                  ></div>
                   <!-- Is the dish's view blocked at this moment (get_status
-                       currentlyObstructed) — the percentage beside it is a
-                       long-run share, not the present state. -->
+                       currentlyObstructed), not the long-run share. -->
                   <span
                     class="badge dash-obs-now"
                     :class="dash.obstructedNow===true?'badge-red':dash.obstructedNow===false?'badge-green':'badge-gray'"
@@ -438,20 +440,8 @@
                     ></span>
                   </span>
                 </div>
-                <div class="text-xs text-muted mb-12" x-text="t('obstruction_rate')"></div>
-                <div class="dash-kv">
-                  <span x-text="t('main_dir')"></span
-                  ><span class="text-mono" x-text="dash.obsDir||'--'"></span>
-                </div>
-                <div class="dash-kv">
-                  <span x-text="t('m_signal')"></span
-                  ><span
-                    class="text-mono"
-                    x-text="dash.snr!==null?Number(dash.snr).toFixed(1)+' dB':'--'"
-                  ></span>
-                </div>
-                <!-- Small top-down preview of the obstruction map (north up), below
-                     the figures; the full view is one click away. -->
+                <!-- Top-down obstruction map (north up), filling the rest of the
+                     card; the full view is one click away. -->
                 <a
                   href="#"
                   class="dash-obs-mini"
@@ -467,70 +457,34 @@
               </div>
             </div>
 
-            <!-- Throughput + device -->
-            <div class="grid-2-1 mb-16">
-              <div class="chart-box">
-                <div class="card-header flex-between">
-                  <span class="card-title" x-text="t('ch_thru')"></span>
-                  <span class="chart-now text-mono">
-                    ↓ <span x-text="fmtBps(dash.downlink)"></span> · ↑
-                    <span x-text="fmtBps(dash.uplink)"></span>
-                  </span>
-                </div>
-                <div class="chart-wrap">
-                  <div id="chart-throughput"></div>
-                  <div
-                    class="chart-overlay chart-state"
-                    data-chart-state="throughput"
-                    role="status"
-                    aria-live="polite"
-                  >
-                    <i class="fa-solid fa-spinner fa-spin"></i>
-                    <span class="chart-state-text"></span>
-                    <button
-                      class="btn btn-xs btn-secondary chart-retry"
-                      type="button"
-                      @click="refreshNow()"
-                      hidden
-                    >
-                      <i class="fa-solid fa-rotate"></i><span x-text="t('refresh_now')"></span>
-                    </button>
-                  </div>
-                </div>
+            <!-- Throughput, full width. Uptime, firmware and connection are in the
+                 overview band; temperature is on the connection card. -->
+            <div class="chart-box">
+              <div class="card-header flex-between">
+                <span class="card-title" x-text="t('ch_thru')"></span>
+                <span class="chart-now text-mono">
+                  ↓ <span x-text="fmtBps(dash.downlink)"></span> · ↑
+                  <span x-text="fmtBps(dash.uplink)"></span>
+                </span>
               </div>
-              <div class="card dash-side">
-                <div class="card-header">
-                  <span class="card-title" x-text="t('m_device')"></span>
-                </div>
-                <div class="dash-kv">
-                  <span x-text="t('sb_connection')"></span
-                  ><span :class="'text-'+dashStatusTone()" x-text="dashStateShort()"></span>
-                </div>
-                <div class="dash-kv">
-                  <span x-text="t('sb_temp')"></span
-                  ><span
-                    class="text-mono"
-                    x-text="dash.temp!==null?Number(dash.temp).toFixed(1)+'°C':'--'"
-                  ></span>
-                </div>
-                <div class="dash-kv">
-                  <span x-text="t('sb_uptime')"></span
-                  ><span class="text-mono" x-text="fmtUptime(dash.uptime)"></span>
-                </div>
-                <div class="dash-kv">
-                  <span x-text="t('sb_firmware')"></span
-                  ><span
-                    class="text-mono ov-ellipsis"
-                    :title="dash.firmware||''"
-                    x-text="dash.firmware||'--'"
-                  ></span>
-                </div>
-                <div class="dash-kv">
-                  <span x-text="t('sb_location')"></span
-                  ><span
-                    class="text-mono"
-                    x-text="obsLat?Number(obsLat).toFixed(2)+'°N, '+Number(obsLon).toFixed(2)+'°E':'--'"
-                  ></span>
+              <div class="chart-wrap">
+                <div id="chart-throughput"></div>
+                <div
+                  class="chart-overlay chart-state"
+                  data-chart-state="throughput"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <i class="fa-solid fa-spinner fa-spin"></i>
+                  <span class="chart-state-text"></span>
+                  <button
+                    class="btn btn-xs btn-secondary chart-retry"
+                    type="button"
+                    @click="refreshNow()"
+                    hidden
+                  >
+                    <i class="fa-solid fa-rotate"></i><span x-text="t('refresh_now')"></span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -614,7 +568,7 @@
                         <div class="mc-label" x-text="t('obstruction_rate')"></div>
                         <div
                           class="mc-value"
-                          :class="obsData.fraction>0.05?'warn':'accent'"
+                          :class="obsTone(obsData.fraction)"
                           x-text="fmtPct(obsData.fraction)"
                         ></div>
                       </div>
@@ -624,11 +578,14 @@
                       </div>
                       <div class="metric-card">
                         <div class="mc-label" x-text="t('clear_view')"></div>
-                        <div class="mc-value accent" x-text="fmtPct(obsData.clearPct)"></div>
+                        <div class="mc-value" x-text="fmtPct(obsData.clearPct)"></div>
                       </div>
                       <div class="metric-card">
                         <div class="mc-label" x-text="t('worst_el')"></div>
-                        <div class="mc-value warn" x-text="obsData.worstEl||'--'"></div>
+                        <div
+                          class="mc-value"
+                          x-text="obsData.worstEl!=null?obsData.worstEl+'°':'--'"
+                        ></div>
                       </div>
                     </div>
                     <!-- Severity distribution: same fisheye buckets that used to be a
@@ -686,26 +643,10 @@
                   </div>
                   <div style="flex: 1; min-height: 0; max-height: 200px; overflow-y: auto">
                     <template x-for="e in obsEvents" :key="e.ts">
-                      <div
-                        class="flex-between text-xs"
-                        style="padding: 8px 0; border-bottom: 1px solid var(--sl-border)"
-                      >
-                        <span
-                          style="
-                            display: inline-block;
-                            width: 8px;
-                            height: 8px;
-                            border-radius: 50%;
-                            flex-shrink: 0;
-                          "
-                          :style="'background:'+e.color"
-                        ></span>
-                        <span
-                          class="text-muted text-mono"
-                          style="width: 110px"
-                          x-text="fmtTime(e.ts)"
-                        ></span>
-                        <span class="text-mono" x-text="fmtPct(e.overall)"></span>
+                      <div class="obs-event">
+                        <span class="obs-event-dot" :style="'background:'+e.color"></span>
+                        <span class="text-muted" x-text="fmtTime(e.ts)"></span>
+                        <span class="obs-event-val" x-text="fmtPct(e.overall)"></span>
                       </div>
                     </template>
                   </div>
@@ -846,7 +787,7 @@
             <!-- The radar is the page's main element, so it gets the wider column; readings go on the right. Collapses to one column on narrow screens. -->
             <div class="grid-3-2 mb-16">
               <!-- Left: polar radar -->
-              <div class="chart-box">
+              <div class="chart-box sat-radar-box">
                 <div class="card-header">
                   <span class="card-title" x-text="t('sky_map')"></span
                   ><span class="text-xs text-muted" x-text="t('zenith_note')"></span>
@@ -854,7 +795,6 @@
                 <!-- ECharts polar chart (assets/js/pages/satellites.js); its legend is part
                  of the chart and toggles the series. -->
                 <div class="polar-wrap" id="polar-radar"></div>
-                <p class="text-xs text-muted mt-8 text-center" x-text="t('radar_sub')"></p>
               </div>
 
               <!-- Right: serving satellite → counts → candidates -->
@@ -950,9 +890,8 @@
                 <table class="data-table">
                   <thead>
                     <tr>
-                      <th x-text="t('serving_tag')"></th>
-                      <th>NORAD</th>
                       <th x-text="t('sat_name')"></th>
+                      <th>NORAD</th>
                       <th
                         class="sortable"
                         @click="setSatSort('el')"
@@ -973,15 +912,15 @@
                   <tbody>
                     <template x-for="s in satPaged()" :key="s.noradId">
                       <tr :class="s.isBest ? 'row-serving' : ''">
-                        <td>
+                        <td class="mono">
+                          <span x-text="s.name||'--'"></span>
                           <span
-                            class="tag tag-green"
+                            class="tag tag-green sat-serving-tag"
                             x-show="s.isBest"
                             x-text="t('serving_tag')"
                           ></span>
                         </td>
                         <td class="mono" x-text="s.noradId"></td>
-                        <td class="mono" x-text="s.name||'--'"></td>
                         <td class="mono" x-text="s.el!=null?s.el.toFixed(1)+'°':'--'"></td>
                         <td class="mono" x-text="s.az!=null?s.az.toFixed(1)+'°':'--'"></td>
                         <td
@@ -1053,11 +992,13 @@
                 </template>
               </div>
             </div>
-            <!-- Summary tiles -->
+            <!-- Summary tiles. "Active" is the state right now; resolved and total
+                 cover the selected range. A tile is coloured only when it is bad news:
+                 active by its worst severity, nothing else. False positives are not
+                 counted (as in the nav badge) and the total tile says how many were left
+                 out, which is why the filter tabs, counting table rows, can be higher. -->
             <div class="metrics-grid mb-16">
-              <!-- Active and resolved each carry their own critical/warning/info
-                   split, so the tiles answer "how bad" as well as "how many". -->
-              <div class="metric-card danger">
+              <div class="metric-card" :class="alertActiveTone()">
                 <div class="mc-label" x-text="t('al_firing_total')"></div>
                 <div class="mc-value" x-text="alertCounts.active||0"></div>
                 <div class="sev-counts">
@@ -1072,8 +1013,8 @@
                   </template>
                 </div>
               </div>
-              <div class="metric-card accent">
-                <div class="mc-label" x-text="t('al_resolved')"></div>
+              <div class="metric-card">
+                <div class="mc-label" x-text="t('al_resolved')+' ('+rangeLabel()+')'"></div>
                 <div class="mc-value" x-text="alertCounts.resolved||0"></div>
                 <div class="sev-counts">
                   <template x-for="lv in alertSeverityOrder" :key="'r-'+lv">
@@ -1087,15 +1028,19 @@
                   </template>
                 </div>
               </div>
-              <div class="metric-card warn">
-                <div class="mc-label" x-text="t('al_critical_total')"></div>
-                <div class="mc-value" x-text="alertCounts.critical||0"></div>
-                <div class="mc-sub" x-text="t('al_total')+': '+(alertCounts.total||0)"></div>
+              <div class="metric-card">
+                <div class="mc-label" x-text="t('al_total')+' ('+rangeLabel()+')'"></div>
+                <div class="mc-value" x-text="alertCounts.total||0"></div>
+                <div
+                  class="mc-sub"
+                  x-text="alertCounts.falsePositives ? tf('al_fp_excluded', {n: alertCounts.falsePositives}) : t('al_fp_none')"
+                ></div>
               </div>
               <!-- alertAvail is already 0..100 — fmtPctRaw, not fmtPct. -->
               <div class="metric-card">
                 <div class="mc-label" x-text="t('availability')+' ('+rangeLabel()+')'"></div>
-                <div class="mc-value accent" x-text="fmtPctRaw(alertAvail)"></div>
+                <div class="mc-value" x-text="fmtPctRaw(alertAvail)"></div>
+                <div class="mc-sub" x-text="t('avail_sub')"></div>
               </div>
             </div>
             <!-- Main column: the alert table, which is what this page is for. The
@@ -3021,6 +2966,8 @@
             firmware: null,
             satCount: 0,
             alertCount: 0,
+            // No site set: the satellite-switch monitor idles (dashboard.js).
+            swNoSite: false,
             alerts: [],
             obsDir: null,
             state: null,
@@ -3089,7 +3036,7 @@
           alertFilter: 'all',
           // Flat tile counts. alertSeverity holds the per-level split of each status
           // and alertModules the per-module split, both from /api/alerts/summary.
-          alertCounts: { active: 0, critical: 0, resolved: 0, total: 0 },
+          alertCounts: { active: 0, resolved: 0, total: 0, falsePositives: 0 },
           alertSeverity: {
             active: { critical: 0, warning: 0, info: 0, total: 0 },
             resolved: { critical: 0, warning: 0, info: 0, total: 0 },
@@ -3308,6 +3255,8 @@
               // trace card straight from the frame's hops, so returning to the diagnostics page
               // always shows the latest result.
               if (d && d.kind === 'traceroute' && Array.isArray(d.hops)) this.traceroute = d.hops;
+              // A confirmed satellite switch is not an alert: nothing to reload.
+              if (d && d.kind === 'sat_switch') return;
               if (this.page === 'alerts') this._loadAlerts();
               else if (this.page === 'diagnostics') this._loadDiagnostics();
               // An alert fired or cleared: keep the nav badge current on every page.
@@ -3780,22 +3729,22 @@
             this.obsSev = [
               {
                 key: 'obs_sev_clear',
-                pct: Math.round((buckets.clear / total) * 100),
+                pct: Math.round((buckets.clear / total) * 1000) / 10,
                 color: '#4ade80',
               },
               {
                 key: 'obs_sev_mild',
-                pct: Math.round((buckets.mild / total) * 100),
+                pct: Math.round((buckets.mild / total) * 1000) / 10,
                 color: '#f59e0b',
               },
               {
                 key: 'obs_sev_moderate',
-                pct: Math.round((buckets.moderate / total) * 100),
+                pct: Math.round((buckets.moderate / total) * 1000) / 10,
                 color: '#f97316',
               },
               {
                 key: 'obs_sev_severe',
-                pct: Math.round((buckets.severe / total) * 100),
+                pct: Math.round((buckets.severe / total) * 1000) / 10,
                 color: '#ef4444',
               },
             ];
@@ -4022,9 +3971,9 @@
               });
               this.alertCounts = {
                 active: s.active || 0,
-                critical: s.critical || 0,
                 resolved: s.resolved || 0,
                 total: s.total || 0,
+                falsePositives: s.falsePositives || 0,
               };
               this.alertSeverity = {
                 active: sev(s.activeBySeverity),
@@ -4045,13 +3994,17 @@
 
               // availabilityPct is ALREADY a percentage — averaging then passing it
               // through fmtPct() (which multiplies by 100) is what produced "9930%".
+              // Weighted by samples, not a mean of bucket percentages: a bucket
+              // holding a few samples (the window's ragged ends, a restart) used to
+              // count as much as a full one.
               if (Array.isArray(avail) && avail.length) {
-                const vals = avail
-                  .map((r) => r.availabilityPct)
-                  .filter((v) => v != null && isFinite(v));
-                this.alertAvail = vals.length
-                  ? vals.reduce((s, v) => s + v, 0) / vals.length
-                  : null;
+                let total = 0,
+                  out = 0;
+                for (const r of avail) {
+                  total += r.totalSamples || 0;
+                  out += r.outageSamples || 0;
+                }
+                this.alertAvail = total > 0 ? (1 - out / total) * 100 : null;
               } else {
                 this.alertAvail = null;
               }

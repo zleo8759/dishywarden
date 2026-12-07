@@ -161,6 +161,11 @@ function alertTools() {
       const nav = this.NAV.find((x) => x.page === 'alerts');
       if (nav) nav.badge = n;
     },
+    /** The active tile's colour: its worst active severity, plain when none. */
+    alertActiveTone() {
+      const a = this.alertSeverity.active;
+      return a.critical ? 'danger' : a.warning ? 'warn' : '';
+    },
     /** Row count behind each filter tab — counted over the list the table shows. */
     alertTabCount(filter) {
       const list = this.alertList || [];

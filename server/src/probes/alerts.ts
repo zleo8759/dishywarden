@@ -13,6 +13,8 @@
  *                              not be reached at all. That is a different fault
  *                              ("the server is gone", not "DNS is broken"), so
  *                              it gets its own alert instead of a misleading one.
+ *   (neither)                — it failed because its own settings are wrong
+ *                              (failureMode 'config'): no query was sent.
  *
  *   internet_unreachable     — every ping probe aimed at the public internet
  *                              is down. One failing target among several is
@@ -55,7 +57,9 @@ export type DnsDiagnosis =
   /** The resolver in use fails while the public baseline works. */
   | 'resolver_down'
   /** Both fail: the network, or the name itself. */
-  | 'both_failed';
+  | 'both_failed'
+  /** The resolver fails and the baseline is misconfigured: no comparison. */
+  | 'no_baseline';
 
 export interface ProbeAlertVerdict {
   /** Evidence when dns_failure should be active, else null. */
@@ -101,10 +105,18 @@ export function evaluateProbeAlerts(
       error: last.error,
       consecutiveFailures: st.consecutiveFailures,
     };
+    // The probe's own settings are wrong: no query was sent, so there is
+    // nothing to say about DNS. The probes page shows the error.
+    if (last.failureMode === 'config') continue;
     if (last.failureMode === 'unreachable') {
       unreachable.push(entry);
     } else {
-      const diagnosis: DnsDiagnosis = last.dual?.baseline.ok ? 'resolver_down' : 'both_failed';
+      const base = last.dual?.baseline;
+      const diagnosis: DnsDiagnosis = base?.ok
+        ? 'resolver_down'
+        : base?.failureMode === 'config'
+          ? 'no_baseline'
+          : 'both_failed';
       failing.push({ ...entry, diagnosis, baselineError: last.dual?.baseline.error });
     }
   }

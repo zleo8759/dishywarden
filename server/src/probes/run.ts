@@ -43,11 +43,31 @@ const DNS_UNREACHABLE_CODES = new Set([
   'EPIPE',
 ]);
 
+/** Error codes raised before any query is sent: Node rejecting the server
+ *  address or an argument, c-ares rejecting the name or failing to start. */
+const DNS_CONFIG_CODES = new Set([
+  'ERR_INVALID_IP_ADDRESS',
+  'ERR_INVALID_ARG_TYPE',
+  'ERR_INVALID_ARG_VALUE',
+  'EBADNAME',
+  'EBADQUERY',
+  'EBADSTR',
+  'EBADFAMILY',
+  'EBADFLAGS',
+  'EBADHINTS',
+  'ENOTINITIALIZED',
+  'EFILE',
+  'ELOADIPHLPAPI',
+  'EADDRGETNETWORKPARAMS',
+]);
+
 /** Unknown or missing codes count as `resolution`: better one DNS alert too
  *  many than a real fault filed under "probe target unavailable". */
 export function classifyDnsError(code: string | undefined | null): DnsFailureMode {
   if (!code) return 'resolution';
-  return DNS_UNREACHABLE_CODES.has(String(code).toUpperCase()) ? 'unreachable' : 'resolution';
+  const c = String(code).toUpperCase();
+  if (DNS_CONFIG_CODES.has(c)) return 'config';
+  return DNS_UNREACHABLE_CODES.has(c) ? 'unreachable' : 'resolution';
 }
 
 function runPing(target: string, timeoutSec: number): Promise<{ stdout: string; code: number }> {
@@ -178,8 +198,15 @@ export function combineDual(
       delta > DNS_SLOW_DELTA_MS
         ? `resolver slower than baseline (+${Math.round(delta)} ms)`
         : 'both resolvers ok';
+  } else if (user.failureMode === 'config') {
+    detail = `probe misconfigured, no query sent (${user.error ?? 'invalid settings'})`;
   } else if (user.ok) {
-    detail = 'resolver ok, baseline failed';
+    detail =
+      baseline.failureMode === 'config'
+        ? `resolver ok, baseline misconfigured (${baseline.error ?? 'invalid settings'})`
+        : 'resolver ok, baseline failed';
+  } else if (baseline.failureMode === 'config') {
+    detail = `resolver failing, baseline misconfigured so no comparison (${baseline.error ?? 'invalid settings'})`;
   } else if (baseline.ok) {
     detail = 'resolver failing, baseline ok: the configured DNS server is the problem';
   } else if (user.failureMode === 'unreachable' && baseline.failureMode === 'unreachable') {

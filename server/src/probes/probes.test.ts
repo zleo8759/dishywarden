@@ -16,7 +16,7 @@ import {
   internetDown,
 } from './alerts.js';
 import { parsePingStats, pingArgs } from './ping-parse.js';
-import { classifyDnsError, combineDual } from './run.js';
+import { classifyDnsError, combineDual, resolveVia } from './run.js';
 import { ProbeScheduler } from './scheduler.js';
 import {
   RECOMMENDED_PROBES,
@@ -70,6 +70,7 @@ test('a ping target can never be read as an option or a shell token', () => {
     'host name',
     '',
     '999.1.1.1',
+    ':::::',
   ]) {
     assert.equal(errorOf({ name: 'x', type: 'ping', target }), 'validation.probeTarget', target);
   }
@@ -91,6 +92,25 @@ test('type, name and DNS fields are checked', () => {
     valid({ name: 'x', type: 'dns', target: 'example.com', server: '8.8.8.8' }).server,
     '8.8.8.8',
   );
+  // Only real IPv6 addresses: colon-and-hex strings that merely look like one
+  // used to pass, then failed at run time as if DNS were broken.
+  for (const server of [':::::', '1:2', 'abcd:', '1::2::3', 'fe80::1%eth0', 'ffff:ffff:ffff']) {
+    assert.equal(
+      errorOf({ name: 'x', type: 'dns_dual', target: 'example.com', server }),
+      'validation.probeDnsServer',
+      server,
+    );
+    assert.equal(
+      errorOf({ name: 'x', type: 'dns_dual', target: 'example.com', baseline: server }),
+      'validation.probeDnsServer',
+      server,
+    );
+  }
+  for (const server of ['2606:4700:4700::1111', '::1', '::ffff:1.2.3.4']) {
+    assert.equal(valid({ name: 'x', type: 'dns', target: 'example.com', server }).server, server);
+  }
+  // A DNS target that is an IPv6 address is still caught as an IP.
+  assert.equal(errorOf({ name: 'x', type: 'dns', target: '::1' }), 'validation.probeDnsName');
   // The baseline defaults; a ping probe carries no DNS fields even if sent.
   assert.equal(valid({ name: 'x', type: 'dns_dual', target: 'example.com' }).baseline, '1.1.1.1');
   const ping = valid({
@@ -204,6 +224,45 @@ test('classifyDnsError separates an unreachable server from a failed resolution'
   for (const code of ['ENOTFOUND', 'ESERVFAIL', 'ETIMEOUT', 'ENODATA', undefined, null, '']) {
     assert.equal(classifyDnsError(code), 'resolution', String(code));
   }
+  for (const code of ['ERR_INVALID_IP_ADDRESS', 'EBADNAME', 'ebadfamily', 'ENOTINITIALIZED']) {
+    assert.equal(classifyDnsError(code), 'config', code);
+  }
+});
+
+test('an invalid server address is a config failure, not a resolution failure', async () => {
+  // setServers throws before any packet is sent; no network needed.
+  const r = await resolveVia('example.com', ':::::', 1);
+  assert.equal(r.ok, false);
+  assert.equal(r.error, 'ERR_INVALID_IP_ADDRESS');
+  assert.equal(r.failureMode, 'config');
+});
+
+test('combineDual reports a misconfigured probe as such', () => {
+  const bad = badDns('ERR_INVALID_IP_ADDRESS');
+  const mis = combineDual('p', bad, okDns(20), 1);
+  assert.equal(mis.ok, false);
+  assert.equal(mis.failureMode, 'config');
+  assert.match(mis.detail ?? '', /misconfigured, no query sent/);
+  assert.match(combineDual('p', okDns(20), bad, 1).detail ?? '', /baseline misconfigured/);
+  assert.match(
+    combineDual('p', badDns('ETIMEOUT'), bad, 1).detail ?? '',
+    /baseline misconfigured so no comparison/,
+  );
+});
+
+test('a misconfigured DNS probe raises neither DNS alert', () => {
+  const v = evaluateProbeAlerts([dual], [failed(5, badDns('ERR_INVALID_IP_ADDRESS'), okDns(20))]);
+  assert.equal(v.dnsFailure, null);
+  assert.equal(v.sourceUnavailable, null);
+  // A broken baseline is not "both failed": there is nothing to compare with.
+  const nb = evaluateProbeAlerts(
+    [dual],
+    [failed(3, badDns('ETIMEOUT'), badDns('ERR_INVALID_IP_ADDRESS'))],
+  );
+  assert.equal(
+    (nb.dnsFailure?.probes as Array<Record<string, unknown>>)[0].diagnosis,
+    'no_baseline',
+  );
 });
 
 test('combineDual follows the resolver under test and explains the pair', () => {

@@ -20,6 +20,9 @@ function dashChartColors() {
     border: v('--sl-border', '#1e3348'),
     dim: v('--sl-text-dim', '#94a3b8'),
     muted: v('--sl-text-muted', '#64748b'),
+    down: v('--sl-series-down', '#22d3ee'),
+    up: v('--sl-series-up', '#a78bfa'),
+    font: getComputedStyle(document.body).fontFamily,
   };
 }
 
@@ -33,41 +36,65 @@ function initLatencyChart() {
   SL._charts.latency = chart;
   const c = dashChartColors();
 
+  // Two stacked panels on one time axis: latency on top, loss as thin bars in a
+  // short strip below. On a shared panel a 3 % loss blip was drawn as tall as
+  // the latency curve and drowned it. Between them a thin strip carries a tick
+  // per satellite switch: tall and bright when latency confirmed it, short and
+  // faint when it is predicted only. Confirmed switches also get a vertical
+  // line through the latency panel.
+  const x = (gridIndex, labels) => ({
+    type: 'time',
+    gridIndex,
+    axisLine: { lineStyle: { color: c.border } },
+    axisTick: { show: labels },
+    axisLabel: { show: labels, color: c.muted, fontSize: 10 },
+    splitLine: { show: false },
+  });
   const option = {
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'axis',
       backgroundColor: 'rgba(0,0,0,.8)',
       borderColor: '#1e3348',
-      textStyle: { fontSize: 12, fontFamily: 'Consolas,Menlo,monospace' },
+      textStyle: { fontSize: 12, fontFamily: c.font },
+      formatter: latencyTooltip,
     },
+    axisPointer: { link: [{ xAxisIndex: 'all' }] },
     legend: {
-      data: [t('latency'), t('loss'), t('sat_switch')],
+      data: [t('latency'), t('loss'), t('sat_switch'), t('sat_switch_predicted')],
       bottom: 0,
       textStyle: { color: c.dim, fontSize: 11 },
     },
-    grid: { left: 50, right: 50, top: 16, bottom: 52 },
-    xAxis: {
-      type: 'time',
-      axisLine: { lineStyle: { color: c.border } },
-      axisLabel: { color: c.muted, fontSize: 10 },
-      splitLine: { show: false },
-    },
+    grid: [
+      { left: 56, right: 20, top: 16, bottom: 128 },
+      { left: 56, right: 20, height: 52, bottom: 52 },
+      { left: 56, right: 20, height: 10, bottom: 112 },
+    ],
+    xAxis: [x(0, false), x(1, true), { ...x(2, false), axisLine: { show: false } }],
     yAxis: [
       {
         type: 'value',
-        name: 'ms',
-        nameTextStyle: { color: c.muted, fontSize: 10 },
-        axisLabel: { color: c.dim, fontSize: 10 },
+        gridIndex: 0,
+        axisLabel: { color: c.dim, fontSize: 10, formatter: '{value} ms' },
         splitLine: { lineStyle: { color: c.border, type: 'dashed' } },
       },
       {
         type: 'value',
-        name: '%',
-        nameTextStyle: { color: c.muted, fontSize: 10 },
-        axisLabel: { color: c.dim, fontSize: 10 },
+        gridIndex: 1,
+        min: 0,
+        // At least 0–5 %, so a 0.1 % blip stays a blip; labels only at the ends.
+        max: (v) => Math.max(5, Math.ceil(v.max)),
+        axisLabel: {
+          color: c.dim,
+          fontSize: 10,
+          formatter: '{value}%',
+          showMinLabel: true,
+          showMaxLabel: true,
+        },
+        splitNumber: 1,
         splitLine: { show: false },
       },
+      { type: 'value', gridIndex: 2, min: 0, max: 1, show: false },
     ],
     series: [
       {
@@ -79,50 +106,107 @@ function initLatencyChart() {
         data: [],
         lineStyle: { color: '#3b82f6', width: 2 },
         itemStyle: { color: '#3b82f6' },
-        areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(59,130,246,.25)' },
-            { offset: 1, color: 'rgba(59,130,246,0)' },
-          ]),
-        },
+        areaStyle: { color: '#3b82f6', opacity: 0.12 },
         markLine: {
           silent: true,
+          symbol: 'none',
           data: [{ yAxis: 100, lineStyle: { color: '#f59e0b', type: 'dashed', width: 1 } }],
           label: { show: false },
         },
       },
       {
         name: t('loss'),
-        type: 'line',
-        smooth: true,
-        showSymbol: false,
-        connectNulls: false,
+        type: 'bar',
+        xAxisIndex: 1,
         yAxisIndex: 1,
         data: [],
-        lineStyle: { color: '#ef4444', width: 2 },
+        barMinWidth: 1,
+        barMaxWidth: 3,
         itemStyle: { color: '#ef4444' },
-        areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(239,68,68,.2)' },
-            { offset: 1, color: 'rgba(239,68,68,0)' },
-          ]),
+      },
+      {
+        // Carries no points: the switches are its markLine, so the legend
+        // entry still shows and hides them.
+        name: t('sat_switch'),
+        type: 'line',
+        data: [],
+        itemStyle: { color: c.dim },
+        lineStyle: { color: c.dim, type: 'dashed', width: 1 },
+        markLine: {
+          symbol: 'none',
+          lineStyle: { color: c.dim, type: 'dashed', width: 1 },
+          label: { show: false },
+          tooltip: {
+            formatter: (p) =>
+              t('sat_switch') +
+              (p.name ? ': ' + p.name : '') +
+              '<br/>' +
+              new Date(p.value).toLocaleTimeString(),
+          },
+          data: [],
         },
       },
       {
+        // The confirmed switches' ticks in the strip. Same name as the line
+        // series above, so one legend entry shows and hides both.
         name: t('sat_switch'),
         type: 'scatter',
+        xAxisIndex: 2,
+        yAxisIndex: 2,
+        symbol: 'rect',
+        symbolSize: [2, 10],
+        itemStyle: { color: c.dim },
         data: [],
-        symbol: 'diamond',
-        symbolSize: 10,
-        itemStyle: { color: '#22c55e' },
-        tooltip: {
-          formatter: (p) => t('sat_switch') + '<br/>' + new Date(p.value[0]).toLocaleTimeString(),
-        },
+      },
+      {
+        name: t('sat_switch_predicted'),
+        type: 'scatter',
+        xAxisIndex: 2,
+        yAxisIndex: 2,
+        symbol: 'rect',
+        symbolSize: [1, 5],
+        itemStyle: { color: c.muted, opacity: 0.8 },
+        data: [],
       },
     ],
   };
   chart.setOption(option);
   return chart;
+}
+
+// Width of the latency chart's window (ms), for the tooltip to tell a switch
+// under the pointer from the nearest one somewhere else.
+let latencySpanMs = 3600_000;
+
+/** Axis tooltip of the latency chart: the time, latency and loss under the
+ *  pointer, and a satellite switch if one is within a few pixels. An axis
+ *  tooltip lists every series' nearest point, which for the switch strip
+ *  could be minutes away. */
+function latencyTooltip(params) {
+  const ps = Array.isArray(params) ? params : [params];
+  if (!ps.length) return '';
+  const at = ps[0].axisValue;
+  const near = latencySpanMs / 150;
+  const lines = [new Date(at).toLocaleTimeString()];
+  for (const p of ps) {
+    const v = p.value;
+    if (!Array.isArray(v) || v[1] == null) continue;
+    if (p.seriesType === 'scatter') {
+      if (Math.abs(v[0] - at) > near) continue;
+      lines.push(
+        p.marker +
+          p.seriesName +
+          (v[2] ? ': ' + v[2] : '') +
+          ' · ' +
+          new Date(v[0]).toLocaleTimeString(),
+      );
+    } else if (p.seriesType === 'bar') {
+      lines.push(p.marker + p.seriesName + ': ' + Number(v[1]).toFixed(2) + '%');
+    } else {
+      lines.push(p.marker + p.seriesName + ': ' + Math.round(v[1]) + ' ms');
+    }
+  }
+  return lines.join('<br/>');
 }
 
 /* ---- Throughput Chart (dual-area) ---- */
@@ -141,7 +225,7 @@ function initThroughputChart() {
       trigger: 'axis',
       backgroundColor: 'rgba(0,0,0,.8)',
       borderColor: '#1e3348',
-      textStyle: { fontSize: 12, fontFamily: 'Consolas,Menlo,monospace' },
+      textStyle: { fontSize: 12, fontFamily: c.font },
       formatter: function (ps) {
         let s = new Date(ps[0].value[0]).toLocaleTimeString();
         for (const p of ps)
@@ -174,14 +258,9 @@ function initThroughputChart() {
         showSymbol: false,
         connectNulls: false,
         data: [],
-        lineStyle: { color: '#22c55e', width: 2 },
-        itemStyle: { color: '#22c55e' },
-        areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(34,197,94,.25)' },
-            { offset: 1, color: 'rgba(34,197,94,0)' },
-          ]),
-        },
+        lineStyle: { color: c.down, width: 2 },
+        itemStyle: { color: c.down },
+        areaStyle: { color: c.down, opacity: 0.12 },
       },
       {
         name: t('upload'),
@@ -190,14 +269,9 @@ function initThroughputChart() {
         showSymbol: false,
         connectNulls: false,
         data: [],
-        lineStyle: { color: '#a855f7', width: 2 },
-        itemStyle: { color: '#a855f7' },
-        areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(168,85,247,.2)' },
-            { offset: 1, color: 'rgba(168,85,247,0)' },
-          ]),
-        },
+        lineStyle: { color: c.up, width: 2 },
+        itemStyle: { color: c.up },
+        areaStyle: { color: c.up, opacity: 0.1 },
       },
     ],
   };
@@ -471,17 +545,28 @@ async function refreshDashboardCharts() {
     const dlData = seriesWithGaps(tl.points, tl.gaps, (p) => p.downBps);
     const ulData = seriesWithGaps(tl.points, tl.gaps, (p) => p.upBps);
 
-    // Confirmed satellite switches for the diamond markers. Its own try/catch:
-    // the monitor may have written nothing yet, and an empty marker series must
-    // not cost us the latency/loss curves.
-    let swData = [];
+    // Satellite switches: confirmed ones as vertical lines plus a tall tick,
+    // predicted ones as a short tick. Its own try/catch: the monitor may have
+    // written nothing yet, and missing switches must not cost us the
+    // latency/loss curves.
+    let swLines = [],
+      swConfirmed = [],
+      swPredicted = [];
     try {
       const sw = await API.get('/api/satellites/switches/history?from=' + from + '&to=' + now);
       if (sw && Array.isArray(sw.switches)) {
-        // Markers sit on the latency axis; pin them to the axis floor (0) so a
-        // switch reads as a time event rather than a latency value.
-        swData = sw.switches.map((s) => ({ value: [s.t, 0], name: s.name || s.noradId || '' }));
+        for (const s of sw.switches) {
+          const name = s.name || s.noradId || '';
+          if (s.confirmed === false) {
+            swPredicted.push([s.t, 0.5, name]);
+          } else {
+            swConfirmed.push([s.t, 0.5, name]);
+            swLines.push({ xAxis: s.t, name });
+          }
+        }
       }
+      // The monitor does nothing without a site: say so beside the chart.
+      SL.dash.swNoSite = !!sw && sw.observerSet === false;
     } catch (e) {
       /* no switch history — markers stay empty */
     }
@@ -490,10 +575,17 @@ async function refreshDashboardCharts() {
     // a grey block there lines up with a break here.
     const xAxis = { min: tl.from, max: tl.to };
     const markArea = gapMarkArea(tl);
+    latencySpanMs = Math.max(60_000, tl.to - tl.from);
     if (SL._charts.latency) {
       SL._charts.latency.setOption({
-        xAxis,
-        series: [{ data: latData, markArea }, { data: lossData }, { data: swData }],
+        xAxis: [xAxis, xAxis, xAxis],
+        series: [
+          { data: latData, markArea },
+          { data: lossData, markArea: { ...markArea, label: { show: false } } },
+          { markLine: { data: swLines } },
+          { data: swConfirmed },
+          { data: swPredicted },
+        ],
       });
     }
     if (SL._charts.throughput) {
@@ -505,7 +597,7 @@ async function refreshDashboardCharts() {
     const has = (d) => d.some((x) => x[1] != null);
     setDashboardChartState(
       'latency',
-      has(latData) || has(lossData) || swData.length ? 'ready' : 'empty',
+      has(latData) || has(lossData) || swLines.length ? 'ready' : 'empty',
     );
     setDashboardChartState('throughput', has(dlData) || has(ulData) ? 'ready' : 'empty');
     dashShownRange = SL.rangeH;

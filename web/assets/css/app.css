@@ -27,14 +27,32 @@
   --sl-info-dim: #1e3a5f;
   --sl-cyan: #06b6d4;
   --sl-purple: #a855f7;
-  --sl-mono: 'Consolas', 'Menlo', 'Monaco', 'Courier New', monospace;
-  --sl-sans: 'Inter', 'Segoe UI', 'Helvetica Neue', sans-serif;
+  --sl-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --sl-sans:
+    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue',
+    Arial, 'PingFang SC', 'Hiragino Sans', 'Microsoft YaHei', 'Malgun Gothic', 'Noto Sans CJK SC',
+    system-ui, sans-serif;
+  /* Readings (values, IDs, times) use the text face with tabular figures so
+     columns of digits line up; the monospace face is kept for code and logs. */
+  --sl-num: var(--sl-sans);
+  /* Type scale: every font-size in this file is one of these steps. */
+  --fs-2xs: 0.72rem;
+  --fs-xs: 0.8rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.15rem;
+  --fs-xl: 1.35rem;
+  --fs-2xl: 1.75rem;
+  /* Data series colours, kept apart from the status colours (green = healthy,
+     amber = degraded, red = failing) so a chart line never reads as a verdict. */
+  --sl-series-down: #22d3ee;
+  --sl-series-up: #a78bfa;
   --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.5);
   --radius-sm: 6px;
   --radius: 10px;
   --radius-lg: 14px;
-  --sidebar-w: 220px;
+  --sidebar-w: 240px;
   --header-h: 52px;
 }
 
@@ -58,6 +76,8 @@
   --sl-info-dim: #dbeafe;
   --sl-cyan: #0891b2;
   --sl-purple: #9333ea;
+  --sl-series-down: #0891b2;
+  --sl-series-up: #7c3aed;
   --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.1);
 }
@@ -76,6 +96,7 @@ html {
 }
 body {
   font-family: var(--sl-sans);
+  font-variant-numeric: tabular-nums;
   background: var(--sl-bg);
   color: var(--sl-text);
   line-height: 1.5;
@@ -204,11 +225,11 @@ input[type='date'] {
 }
 .sidebar-brand .brand-text {
   font-weight: 700;
-  font-size: 1.05rem;
+  font-size: var(--fs-md);
   white-space: nowrap;
 }
 .sidebar-brand .brand-ver {
-  font-size: 0.7rem;
+  font-size: var(--fs-2xs);
   color: var(--sl-text-muted);
 }
 
@@ -227,7 +248,7 @@ input[type='date'] {
   padding: 9px 12px;
   border-radius: var(--radius-sm);
   color: var(--sl-text-dim);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   cursor: pointer;
   transition: all 0.15s;
   border: none;
@@ -240,18 +261,19 @@ input[type='date'] {
   color: var(--sl-text);
 }
 .nav-item.active {
-  background: var(--sl-accent-dim);
-  color: var(--sl-accent);
+  background: var(--sl-card-alt);
+  color: var(--sl-text);
   font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--sl-accent);
 }
 .nav-item i {
   width: 18px;
   text-align: center;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 .nav-item .badge {
   margin-left: auto;
-  font-size: 0.7rem;
+  font-size: var(--fs-2xs);
   background: var(--sl-danger);
   color: #fff;
   padding: 1px 7px;
@@ -265,7 +287,7 @@ input[type='date'] {
 .sidebar-footer {
   padding: 12px 14px;
   border-top: 1px solid var(--sl-border);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--sl-text-muted);
 }
 .sidebar-backdrop {
@@ -294,7 +316,7 @@ input[type='date'] {
   box-shadow: 0 0 6px var(--sl-danger);
 }
 .status-text {
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   color: var(--sl-text-dim);
 }
 .header-right {
@@ -314,7 +336,7 @@ input[type='date'] {
   gap: 6px;
 }
 .control-label {
-  font-size: 0.68rem;
+  font-size: var(--fs-2xs);
   color: var(--sl-text-muted);
   white-space: nowrap;
 }
@@ -349,7 +371,7 @@ input[type='date'] {
   background: var(--sl-card-alt);
   border: 1px solid var(--sl-border);
   color: var(--sl-text-dim);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   transition: all 0.15s;
 }
 .header-right button:hover,
@@ -364,7 +386,7 @@ input[type='date'] {
 }
 .header-right select {
   padding: 4px 8px;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   background: var(--sl-card-alt);
   border: 1px solid var(--sl-border);
   color: var(--sl-text-dim);
@@ -375,7 +397,7 @@ input[type='date'] {
   margin-left: 12px;
   max-width: 220px;
   padding: 4px 8px;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   background: var(--sl-card-alt);
   border: 1px solid var(--sl-border);
   color: var(--sl-text);
@@ -411,15 +433,13 @@ input[type='date'] {
   border-left: 0;
 }
 .ov-label {
-  font-size: 0.72rem;
+  font-size: var(--fs-2xs);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--sl-text-dim);
 }
 .ov-value {
   margin-top: 8px;
-  font-size: 1.35rem;
+  font-size: var(--fs-xl);
   font-weight: 700;
   line-height: 1.25;
   white-space: nowrap;
@@ -441,14 +461,14 @@ input[type='date'] {
   color: var(--sl-danger);
 }
 .ov-unit {
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   font-weight: 400;
   color: var(--sl-text-muted);
   margin-left: 2px;
 }
 .ov-sub {
   margin-top: 4px;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--sl-text-muted);
 }
 .ov-ellipsis {
@@ -468,7 +488,7 @@ input[type='date'] {
   padding: 10px 14px;
   border-radius: var(--radius);
   border: 1px solid;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   text-decoration: none;
   cursor: pointer;
 }
@@ -493,7 +513,7 @@ input[type='date'] {
 }
 .dash-banner-action {
   margin-left: auto;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 
 .dash-metrics {
@@ -513,7 +533,7 @@ input[type='date'] {
   gap: 7px;
 }
 .dash-metric .mc-value {
-  font-size: 1.3rem;
+  font-size: var(--fs-xl);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -544,6 +564,12 @@ input[type='date'] {
 }
 .mc-dot.bg-purple {
   background: var(--sl-purple);
+}
+.mc-dot.bg-down-series {
+  background: var(--sl-series-down);
+}
+.mc-dot.bg-up-series {
+  background: var(--sl-series-up);
 }
 .spark {
   display: block;
@@ -577,6 +603,12 @@ input[type='date'] {
 }
 .spark.c-purple {
   color: var(--sl-purple);
+}
+.spark.c-down-series {
+  color: var(--sl-series-down);
+}
+.spark.c-up-series {
+  color: var(--sl-series-up);
 }
 .spark.c-warn {
   color: var(--sl-warn);
@@ -617,15 +649,21 @@ input[type='date'] {
   display: flex;
   justify-content: space-between;
   margin-top: 3px;
-  font-size: 0.65rem;
+  font-size: var(--fs-2xs);
   color: var(--sl-text-muted);
   line-height: 1;
 }
 .dash-metric .spark {
   margin-bottom: calc(0.65rem + 3px);
 }
+.chart-hint {
+  font-size: var(--fs-xs);
+  color: var(--sl-warn);
+  margin-left: auto;
+  margin-right: 12px;
+}
 .chart-now {
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   color: var(--sl-text-dim);
   white-space: nowrap;
 }
@@ -634,7 +672,7 @@ input[type='date'] {
   flex-direction: column;
 }
 .dash-side-value {
-  font-size: 1.9rem;
+  font-size: var(--fs-2xl);
   font-weight: 700;
   line-height: 1.2;
 }
@@ -660,10 +698,11 @@ input[type='date'] {
 /* Below the figures, centred in whatever height the card has left. */
 .dash-obs-mini {
   flex: none;
-  width: 148px;
-  height: 148px;
+  width: min(100%, 280px);
+  aspect-ratio: 1;
   display: block;
   margin: auto;
+  padding-top: 12px;
 }
 .dash-obs-mini canvas {
   width: 100%;
@@ -687,7 +726,7 @@ input[type='date'] {
   gap: 12px;
   padding: 9px 0;
   border-top: 1px solid color-mix(in srgb, var(--sl-border) 60%, transparent);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 .dash-kv > span:first-child {
   color: var(--sl-text-muted);
@@ -736,11 +775,11 @@ input[type='date'] {
 }
 .card-title {
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: var(--fs-md);
   color: var(--sl-text);
 }
 .card-sub {
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   color: var(--sl-text-muted);
   margin-top: 2px;
 }
@@ -765,25 +804,23 @@ input[type='date'] {
   border-color: var(--sl-border-light);
 }
 .metric-card .mc-label {
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   color: var(--sl-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   margin-bottom: 6px;
 }
 .metric-card .mc-value {
-  font-family: var(--sl-mono);
-  font-size: 1.6rem;
+  font-family: var(--sl-num);
+  font-size: var(--fs-2xl);
   font-weight: 700;
 }
 .metric-card .mc-unit {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--sl-text-muted);
   margin-left: 3px;
   font-weight: 400;
 }
 .metric-card .mc-sub {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--sl-text-muted);
   margin-top: 4px;
 }
@@ -840,7 +877,7 @@ input[type='date'] {
   border-radius: var(--radius);
   z-index: 10;
   color: var(--sl-text-muted);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 .chart-state {
   flex-direction: column;
@@ -848,11 +885,11 @@ input[type='date'] {
   background: color-mix(in srgb, var(--sl-card) 90%, transparent);
 }
 .chart-state i {
-  font-size: 1.2rem;
+  font-size: var(--fs-lg);
   color: var(--sl-text-muted);
 }
 .chart-state-text {
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 .chart-state[data-state='empty'] i {
   display: none;
@@ -916,16 +953,14 @@ input[type='date'] {
 .data-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 .data-table th {
   text-align: left;
   padding: 10px 12px;
   color: var(--sl-text-muted);
   font-weight: 600;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: var(--fs-xs);
   border-bottom: 2px solid var(--sl-border);
   cursor: default;
   white-space: nowrap;
@@ -950,7 +985,7 @@ input[type='date'] {
   cursor: pointer;
 }
 .data-table .mono {
-  font-family: var(--sl-mono);
+  font-family: var(--sl-num);
 }
 .table-scroll {
   width: 100%;
@@ -966,7 +1001,7 @@ input[type='date'] {
   display: inline-block;
   padding: 2px 8px;
   border-radius: 99px;
-  font-size: 0.72rem;
+  font-size: var(--fs-2xs);
   font-weight: 600;
 }
 .badge-green {
@@ -995,7 +1030,7 @@ input[type='date'] {
   gap: 4px;
   padding: 2px 10px;
   border-radius: 99px;
-  font-size: 0.72rem;
+  font-size: var(--fs-2xs);
   font-weight: 500;
   border: 1px solid;
 }
@@ -1022,7 +1057,7 @@ input[type='date'] {
   gap: 6px;
   padding: 8px 16px;
   border-radius: var(--radius-sm);
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
   font-weight: 500;
   border: 1px solid transparent;
   transition: all 0.15s;
@@ -1054,11 +1089,11 @@ input[type='date'] {
 }
 .btn-sm {
   padding: 4px 10px;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
 }
 .btn-xs {
   padding: 2px 8px;
-  font-size: 0.7rem;
+  font-size: var(--fs-2xs);
 }
 .btn-ghost {
   background: transparent;
@@ -1101,7 +1136,7 @@ input[type='date'] {
 }
 .btn-group button {
   padding: 5px 12px;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   background: var(--sl-card-alt);
   color: var(--sl-text-dim);
   border: none;
@@ -1125,13 +1160,13 @@ input[type='date'] {
 }
 .form-label {
   display: block;
-  font-size: 0.82rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--sl-text-dim);
   margin-bottom: 4px;
 }
 .form-hint {
-  font-size: 0.73rem;
+  font-size: var(--fs-2xs);
   color: var(--sl-text-muted);
   margin-top: 3px;
 }
@@ -1195,7 +1230,7 @@ input[type='range'] {
 }
 .tab {
   padding: 8px 16px;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   color: var(--sl-text-dim);
   background: none;
   border: none;
@@ -1231,7 +1266,7 @@ input[type='range'] {
   border-radius: var(--radius);
   padding: 16px 20px;
   color: var(--sl-danger);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 /* Warning state (not an error): used by the satellites page's location hint instead of the default danger red */
 .alert-banner.warn {
@@ -1241,7 +1276,7 @@ input[type='range'] {
 }
 .alert-banner.warn > i {
   color: var(--sl-warn);
-  font-size: 1.15rem;
+  font-size: var(--fs-lg);
   margin-top: 2px;
 }
 /* Icon and content side by side */
@@ -1252,7 +1287,7 @@ input[type='range'] {
 }
 .alert-banner .banner-title {
   font-weight: 700;
-  font-size: 1rem;
+  font-size: var(--fs-md);
   margin-bottom: 6px;
 }
 .alert-banner .banner-section {
@@ -1260,10 +1295,8 @@ input[type='range'] {
 }
 .alert-banner .banner-section strong {
   display: block;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   margin-bottom: 2px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 /* ---- Obstruction Sky View ---- */
@@ -1310,12 +1343,12 @@ input[type='range'] {
   pointer-events: none;
   padding: 6px 9px;
   border-radius: var(--radius-sm);
-  font-size: 0.72rem;
+  font-size: var(--fs-2xs);
   line-height: 1.4;
   background: rgba(12, 17, 24, 0.94);
   color: #e2e8f0;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  font-family: var(--font-mono, monospace);
+  font-family: var(--sl-num);
   white-space: nowrap;
 }
 .sky-legend {
@@ -1325,7 +1358,7 @@ input[type='range'] {
   gap: 16px;
   flex-wrap: wrap;
   padding: 8px 14px;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--sl-text-dim);
 }
 .sky-legend .dot {
@@ -1343,6 +1376,37 @@ input[type='range'] {
   width: 100%;
   height: 420px;
 }
+/* The radar takes whatever height the readings column gives the row. */
+.sat-radar-box {
+  display: flex;
+  flex-direction: column;
+}
+.sat-radar-box .polar-wrap {
+  flex: 1;
+  height: auto;
+  min-height: 420px;
+}
+.sat-serving-tag {
+  margin-left: 8px;
+}
+/* Recent obstruction events: dot, time, share. */
+.obs-event {
+  display: grid;
+  grid-template-columns: 8px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--sl-border);
+  font-size: var(--fs-xs);
+}
+.obs-event-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.obs-event-val {
+  font-weight: 600;
+}
 
 /* ---- Topology ---- */
 .topo-chain {
@@ -1358,7 +1422,7 @@ input[type='range'] {
   align-items: center;
   gap: 8px;
   padding: 6px 18px;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 /* The icon sits on a round badge whose colour follows the status — easier than a bare
    icon to spot which hop failed at a glance, and consistent with the accent colours
@@ -1370,7 +1434,7 @@ input[type='range'] {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.15rem;
+  font-size: var(--fs-lg);
   border: 1.5px solid transparent;
   transition: transform 0.15s;
 }
@@ -1403,7 +1467,7 @@ input[type='range'] {
 }
 /* Status uses a badge rather than a bare symbol (the old "!" "✕" "?" were too subtle and read as layout noise). */
 .topo-node .node-status {
-  font-size: 0.68rem;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   padding: 1px 9px;
   border-radius: 99px;
@@ -1512,7 +1576,7 @@ input[type='range'] {
   align-items: center;
   gap: 8px;
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 .rt-verdict.st-ok .rt-verdict-title {
   color: var(--sl-accent);
@@ -1559,17 +1623,17 @@ input[type='range'] {
 }
 .rt-label {
   flex: 1;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   color: var(--sl-text);
 }
 .rt-value {
-  font-family: var(--font-mono, monospace);
-  font-size: 0.8rem;
+  font-family: var(--sl-num);
+  font-size: var(--fs-xs);
   color: var(--sl-text-muted);
 }
 .rt-badge {
   flex: none;
-  font-size: 0.7rem;
+  font-size: var(--fs-2xs);
   padding: 2px 8px;
   border-radius: 999px;
   font-weight: 600;
@@ -1636,7 +1700,7 @@ input[type='range'] {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
 }
 .dir-bar-row .dir-label {
   width: 24px;
@@ -1654,7 +1718,13 @@ input[type='range'] {
 .dir-bar-row .dir-fill {
   height: 100%;
   border-radius: 3px;
-  background: var(--sl-accent);
+  background: var(--sl-text-muted);
+}
+.dir-bar-row .dir-fill.warn {
+  background: var(--sl-warn);
+}
+.dir-bar-row .dir-fill.danger {
+  background: var(--sl-danger);
 }
 
 /* ---- Severity distribution bar (obstruction stats) ---- */
@@ -1678,7 +1748,7 @@ input[type='range'] {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 0.72rem;
+  font-size: var(--fs-2xs);
   color: var(--sl-text-muted);
 }
 .sev-legend .sev-dot {
@@ -1688,7 +1758,7 @@ input[type='range'] {
   flex: none;
 }
 .sev-legend .sev-pct {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--sl-num);
   color: var(--sl-text);
   font-weight: 600;
 }
@@ -1706,12 +1776,12 @@ input[type='range'] {
   display: flex;
   align-items: baseline;
   gap: 4px;
-  font-size: 0.72rem;
+  font-size: var(--fs-2xs);
   color: var(--sl-text-muted);
   white-space: nowrap;
 }
 .sev-counts .sc-num {
-  font-family: var(--sl-mono);
+  font-family: var(--sl-num);
   font-weight: 700;
   color: var(--sl-text);
 }
@@ -1739,7 +1809,7 @@ input[type='range'] {
 .pagination button {
   padding: 5px 10px;
   border-radius: var(--radius-sm);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   background: var(--sl-card-alt);
   color: var(--sl-text-dim);
   border: 1px solid var(--sl-border);
@@ -1757,7 +1827,7 @@ input[type='range'] {
   cursor: default;
 }
 .pagination .page-info {
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   color: var(--sl-text-muted);
   padding: 0 8px;
 }
@@ -1791,7 +1861,7 @@ input[type='range'] {
   text-align: center;
 }
 .svc-stopped > i {
-  font-size: 1.8rem;
+  font-size: var(--fs-2xl);
   color: var(--sl-text-muted);
   margin-bottom: 12px;
 }
@@ -1799,7 +1869,7 @@ input[type='range'] {
   margin-bottom: 18px;
 }
 .modal-box .modal-title {
-  font-size: 1.1rem;
+  font-size: var(--fs-lg);
   font-weight: 700;
   margin-bottom: 16px;
 }
@@ -1810,7 +1880,7 @@ input[type='range'] {
   padding: 12px;
   overflow-x: auto;
   font-family: var(--sl-mono);
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   color: var(--sl-text-dim);
 }
 /* Alpine: hide x-cloak elements until the framework boots, so modals
@@ -1831,8 +1901,8 @@ input[type='range'] {
   border: 1px solid var(--sl-border-light);
   border-radius: var(--radius-sm);
   padding: 6px 10px;
-  font-size: 0.75rem;
-  font-family: var(--sl-mono);
+  font-size: var(--fs-xs);
+  font-family: var(--sl-num);
   z-index: 60;
   white-space: nowrap;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
@@ -1843,7 +1913,7 @@ input[type='range'] {
   margin-bottom: 32px;
 }
 .settings-section .section-title {
-  font-size: 0.95rem;
+  font-size: var(--fs-md);
   font-weight: 700;
   color: var(--sl-text);
   padding-bottom: 8px;
@@ -1854,7 +1924,7 @@ input[type='range'] {
   gap: 8px;
 }
 .settings-section .section-desc {
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   color: var(--sl-text-muted);
   margin-bottom: 16px;
 }
@@ -1873,11 +1943,11 @@ input[type='range'] {
   flex: 1;
 }
 .setting-row .setting-label {
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   font-weight: 500;
 }
 .setting-row .setting-desc {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--sl-text-muted);
   margin-top: 2px;
 }
@@ -1994,11 +2064,11 @@ input[type='range'] {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   color: var(--sl-text-dim);
 }
 .ops-chip-val {
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 .ops-dot {
@@ -2066,14 +2136,14 @@ input[type='range'] {
 }
 .device-card .device-name {
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 .device-card .device-method {
-  font-size: 0.72rem;
+  font-size: var(--fs-2xs);
   color: var(--sl-text-muted);
 }
 .device-card .device-detail {
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   color: var(--sl-text-dim);
   font-family: var(--sl-mono);
 }
@@ -2182,13 +2252,13 @@ input[type='range'] {
   color: var(--sl-cyan);
 }
 .text-sm {
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 .text-xs {
-  font-size: 0.72rem;
+  font-size: var(--fs-2xs);
 }
 .text-mono {
-  font-family: var(--sl-mono);
+  font-family: var(--sl-num);
 }
 .font-bold {
   font-weight: 700;
@@ -2218,13 +2288,13 @@ input[type='range'] {
   opacity: 0.5;
 }
 .empty-state .empty-title {
-  font-size: 1rem;
+  font-size: var(--fs-md);
   font-weight: 600;
   margin-bottom: 4px;
   color: var(--sl-text-dim);
 }
 .empty-state .empty-sub {
-  font-size: 0.82rem;
+  font-size: var(--fs-xs);
 }
 
 /* ---- Loading Spinner ---- */
@@ -2260,7 +2330,7 @@ input[type='range'] {
 .toast {
   padding: 12px 18px;
   border-radius: var(--radius);
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
   box-shadow: var(--shadow-lg);
   max-width: 360px;
   animation: toastIn 0.25s ease-out;
@@ -2397,20 +2467,20 @@ input[type='range'] {
   }
   .header-right button,
   .header-right .hdr-btn {
-    font-size: 0.72rem;
+    font-size: var(--fs-2xs);
   }
   .header-right select {
-    font-size: 0.72rem;
+    font-size: var(--fs-2xs);
   }
   .btn-group button {
     padding: 4px 8px;
-    font-size: 0.72rem;
+    font-size: var(--fs-2xs);
   }
   .status-text {
     display: none;
   }
   .data-table {
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
   }
   .data-table th,
   .data-table td {
@@ -2456,7 +2526,7 @@ input[type='range'] {
   }
   .tab {
     padding: 8px 12px;
-    font-size: 0.8rem;
+    font-size: var(--fs-xs);
     white-space: nowrap;
   }
 }
@@ -2473,16 +2543,16 @@ input[type='range'] {
 /* Serving-satellite card: the page's primary info, with name + attitude + distance in one card */
 .serving-card {
   background: var(--sl-card);
-  border: 1px solid rgba(34, 197, 94, 0.28);
+  border: 1px solid var(--sl-border);
   border-radius: var(--radius);
   padding: 16px 18px;
-  box-shadow: 0 0 12px rgba(34, 197, 94, 0.18);
+  box-shadow: var(--shadow-card);
 }
 .serving-card .sc-name {
-  font-family: var(--sl-mono);
-  font-size: 1.5rem;
+  font-family: var(--sl-num);
+  font-size: var(--fs-xl);
   font-weight: 700;
-  color: var(--sl-accent);
+  color: var(--sl-text);
   line-height: 1.25;
   word-break: break-all;
 }
@@ -2494,14 +2564,12 @@ input[type='range'] {
   margin-top: 12px;
 }
 .serving-readouts .ro-label {
-  font-size: 0.7rem;
+  font-size: var(--fs-2xs);
   color: var(--sl-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .serving-readouts .ro-value {
-  font-family: var(--sl-mono);
-  font-size: 1.05rem;
+  font-family: var(--sl-num);
+  font-size: var(--fs-md);
   font-weight: 600;
   margin-top: 2px;
 }
@@ -2520,8 +2588,8 @@ input[type='range'] {
   border-radius: 999px;
   background: var(--sl-bg-soft);
   border: 1px solid var(--sl-border);
-  font-family: var(--sl-mono);
-  font-size: 0.75rem;
+  font-family: var(--sl-num);
+  font-size: var(--fs-xs);
 }
 .sat-chip .chip-el {
   color: var(--sl-warn);
@@ -2535,10 +2603,10 @@ input[type='range'] {
 
 /* ---- Font utilities ---- */
 .font-mono {
-  font-family: Consolas, Menlo, monospace;
+  font-family: var(--sl-num);
 }
 .text-2xl {
-  font-size: 1.5rem;
+  font-size: var(--fs-xl);
   line-height: 1.3;
 }
 
@@ -2620,9 +2688,9 @@ input[type='range'] {
   vertical-align: top;
 }
 .alerts-modules .am-total {
-  font-family: var(--sl-mono);
+  font-family: var(--sl-num);
   font-weight: 700;
-  font-size: 1.05rem;
+  font-size: var(--fs-md);
 }
 .alerts-modules .am-total.danger {
   color: var(--sl-danger);
@@ -2659,7 +2727,7 @@ input[type='range'] {
   white-space: pre-wrap;
   word-break: break-all;
   font-family: var(--sl-mono);
-  font-size: 0.72rem;
+  font-size: var(--fs-2xs);
   color: var(--sl-text-muted);
 }
 
@@ -2673,7 +2741,7 @@ input[type='range'] {
   background: var(--sl-bg-soft);
   border: 1px solid var(--sl-border);
   border-radius: var(--radius-sm);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 .cm-status-k {
   color: var(--sl-text-muted);
@@ -2711,14 +2779,14 @@ input[type='range'] {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 .cm-targets {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 20px;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 .cm-target {
   display: inline-flex;
@@ -2764,7 +2832,7 @@ input[type='range'] {
   gap: 8px 24px;
 }
 .avail-pct {
-  font-size: 1.9rem;
+  font-size: var(--fs-2xl);
   font-weight: 700;
   line-height: 1.2;
 }
@@ -2772,7 +2840,7 @@ input[type='range'] {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
-  font-size: 0.72rem;
+  font-size: var(--fs-2xs);
   color: var(--sl-text-muted);
 }
 .avail-legend > span {

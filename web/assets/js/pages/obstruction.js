@@ -400,32 +400,8 @@ function renderSkyView() {
       ctx.fill();
     }
   }
-
-  // Stats overlay
-  ctx.fillStyle = 'rgba(0,0,0,.7)';
-  const bw = 140 * devicePixelRatio,
-    bh = 60 * devicePixelRatio;
-  ctx.fillRect(cx - bw / 2, cy + R - bh - 10 * devicePixelRatio, bw, bh);
-  ctx.fillStyle = '#e2e8f0';
-  ctx.font = 12 * devicePixelRatio + 'px Consolas,Menlo,monospace';
-  ctx.textAlign = 'center';
-  // "Obstruction rate" uses Dishy's self-reported fraction (same source as the live
-  // dashboard), separate from the dome heatmap (matrix): the heatmap shows the
-  // per-direction distribution, the headline is the official total rate.
-  ctx.fillText(
-    t('obstruction_rate') +
-      ': ' +
-      (SL.obsData.fraction != null ? (SL.obsData.fraction * 100).toFixed(1) + '%' : '--'),
-    cx,
-    cy + R - bh + 22 * devicePixelRatio,
-  );
-  ctx.fillText(
-    t('clear_view') +
-      ': ' +
-      (SL.obsData.clearPct != null ? (SL.obsData.clearPct * 100).toFixed(1) + '%' : '--'),
-    cx,
-    cy + R - bh + 44 * devicePixelRatio,
-  );
+  // No stats box on the dome: the same two figures sit in the statistics card
+  // beside it, and the box covered the southern sky.
 }
 
 function colorForObs(v) {
@@ -469,17 +445,19 @@ function renderObsMini(m, boresightAz) {
 
   // Sunflower pattern: point i at radius sqrt(i/N), turned by the golden angle
   // each step, which spreads the dots evenly over the disc.
-  const N = 520;
+  // More dots on a bigger canvas rather than bigger dots: about 520 at the
+  // original 148 px, the same dot size in pixels when it is drawn larger.
+  const N = Math.round(520 * Math.max(1, (css / 148) ** 2));
   const GOLDEN = Math.PI * (3 - Math.sqrt(5));
-  const maxDot = inner * 0.034;
+  const maxDot = inner * 0.034 * Math.sqrt(520 / N);
   for (let i = 0; i < N; i++) {
     const f = Math.sqrt((i + 0.5) / N); // 0 = zenith, 1 = horizon
     const th = i * GOLDEN;
     const v = sampleMatrix(m, (th * 180) / Math.PI, 90 * (1 - f));
     if (v < 0) continue; // unmapped
     const blocked = v >= 0.02;
-    // Dots shrink towards the rim; obstructed ones are a little smaller.
-    const rad = maxDot * (1 - 0.72 * f * f) * (blocked ? 0.72 : 1);
+    // Dots shrink towards the rim.
+    const rad = maxDot * (1 - 0.72 * f * f);
     ctx.beginPath();
     ctx.arc(c + inner * f * Math.sin(th), c - inner * f * Math.cos(th), rad, 0, Math.PI * 2);
     ctx.fillStyle = blocked ? '#ff4d3a' : '#ffffff';
@@ -569,6 +547,19 @@ function hideSkyTip() {
   if (tip) tip.style.display = 'none';
 }
 
+/**
+ * Status tone for an obstruction share (0..1): '' while it is negligible,
+ * 'warn' once it costs some connectivity, 'danger' when outages are likely.
+ * Shared by the dashboard and obstruction pages so the same figure is never
+ * green in one place and amber in another.
+ */
+function obsTone(fraction) {
+  if (fraction == null || !Number.isFinite(fraction)) return '';
+  if (fraction >= 0.1) return 'danger';
+  if (fraction >= 0.02) return 'warn';
+  return '';
+}
+
 /* ---- Direction Bars ---- */
 function renderDirBars() {
   const container = document.getElementById('dir-bars');
@@ -581,7 +572,9 @@ function renderDirBars() {
     html += '<div class="dir-bar-row">';
     html += '<span class="dir-label">' + d + '</span>';
     html +=
-      '<span class="dir-track"><span class="dir-fill" style="width:' +
+      '<span class="dir-track"><span class="dir-fill ' +
+      obsTone(pct / 100) +
+      '" style="width:' +
       pct +
       '%;display:block"></span></span>';
     html += '<span class="text-xs text-muted">' + pct.toFixed(1) + '%</span>';
@@ -600,6 +593,7 @@ function initObsTrendChart() {
   SL._charts.obsTrend = chart;
 
   chart.setOption({
+    backgroundColor: 'transparent',
     tooltip: {
       trigger: 'axis',
       backgroundColor: 'rgba(0,0,0,.8)',
@@ -617,12 +611,16 @@ function initObsTrendChart() {
       name: '%',
       axisLabel: { color: '#94a3b8', fontSize: 10, formatter: (v) => (v * 100).toFixed(0) + '%' },
       splitLine: { lineStyle: { color: '#1e3348', type: 'dashed' } },
-      max: 1,
+      min: 0,
+      // Up to the next 10 %, at least 10 %: on a fixed 0–100 % scale a few
+      // percent of obstruction was a flat line on the floor.
+      max: (v) => Math.min(1, Math.max(0.1, Math.ceil(v.max * 10) / 10)),
     },
     series: [
       {
         type: 'line',
         smooth: true,
+        showSymbol: false,
         data: [],
         lineStyle: { color: '#f59e0b', width: 2 },
         areaStyle: {

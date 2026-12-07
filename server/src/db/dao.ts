@@ -487,17 +487,23 @@ export function queryMetricSnrRange(
     .all(from, to, scope(), limit) as { ts: number; snr: number }[];
 }
 
-// ---- sat_switch (persisted, latency-confirmed satellite handovers) ----
+// ---- sat_switch (predicted satellite handovers, confirmed or not) ----
 // Written by the background monitor (satellites/monitor.ts); read by the
-// dashboard via /api/satellites/switches/history. INSERT OR IGNORE on the ts
-// PK dedupes the monitor's overlapping re-evaluation windows across restarts.
+// dashboard via /api/satellites/switches/history. The (group_id, ts) key
+// dedupes the monitor's overlapping re-evaluation windows across restarts.
 
-/** Persist one confirmed switch. No-op if a switch at this ts already exists
- *  (dedupe on the ts PRIMARY KEY). Returns whether a row was actually inserted. */
+/** Persist one switch. A switch already stored at this ts is left alone,
+ *  except that a predicted one becomes confirmed when this row is confirmed
+ *  (never the other way). Returns whether a row was inserted or upgraded. */
 export function insertSatSwitch(row: SatSwitchRow): boolean {
   const res = getDb()
-    .prepare('INSERT OR IGNORE INTO sat_switch (ts, norad_id, name, group_id) VALUES (?, ?, ?, ?)')
-    .run(row.ts, row.norad_id, row.name ?? null, scope());
+    .prepare(
+      `INSERT INTO sat_switch (ts, norad_id, name, group_id, confirmed) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (group_id, ts) DO UPDATE
+         SET confirmed = 1, norad_id = excluded.norad_id, name = excluded.name
+         WHERE excluded.confirmed = 1 AND sat_switch.confirmed = 0`,
+    )
+    .run(row.ts, row.norad_id, row.name ?? null, scope(), row.confirmed === 0 ? 0 : 1);
   return res.changes > 0;
 }
 
@@ -511,7 +517,7 @@ export function maxSatSwitchTs(): number | null {
   return r?.m ?? null;
 }
 
-/** Range query over sat_switch — confirmed switches in [from, to], oldest
+/** Range query over sat_switch — stored switches in [from, to], oldest
  *  first (the chart plots left-to-right). Mirrors queryDishHistoryRange. */
 export function querySatSwitches(from: number, to: number, limit = 5000): SatSwitchRow[] {
   return getDb()

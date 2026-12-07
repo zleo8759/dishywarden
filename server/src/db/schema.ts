@@ -101,14 +101,17 @@ export interface DishHistoryRow {
   pop_ping_drop_rate: number | null;
 }
 
-/** A sat_switch row — one latency-confirmed satellite handover, written by the
- *  background sat-switch monitor (satellites/monitor.ts). `ts` is the 15 s-
- *  aligned switch moment (PRIMARY KEY dedupes the monitor's overlapping re-
- *  evaluation windows); norad_id/name identify the newly-serving satellite. */
+/** A sat_switch row — one satellite handover predicted from orbital data,
+ *  written by the background sat-switch monitor (satellites/monitor.ts). `ts`
+ *  is the 15 s-aligned switch moment (the key dedupes the monitor's overlapping
+ *  re-evaluation windows); norad_id/name identify the newly-serving satellite.
+ *  `confirmed` is 1 when latency (and SNR) showed a disruption at that moment,
+ *  0 when the switch is predicted only; omitted on insert means confirmed. */
 export interface SatSwitchRow {
   ts: number;
   norad_id: string;
   name: string | null;
+  confirmed?: number;
 }
 
 /** A router_status row — one wifiGetStatus snapshot. The full payload is stored

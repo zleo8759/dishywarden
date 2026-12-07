@@ -7,8 +7,8 @@
  * Continuously predicts satellite switches from TLE orbital geometry (the dish
  * gRPC exposes no serving-satellite ID — see position/index.ts's parked note for
  * why), confirms each against the persisted latency ring (dish_history), and
- * writes confirmed switches to the sat_switch table so the dashboard can read
- * them from the DB instead of computing on demand.
+ * writes every predicted switch to the sat_switch table, flagged confirmed or
+ * not, so the dashboard can read them from the DB instead of computing on demand.
  *
  * Lifecycle mirrors the position module: a setInterval timer started at boot
  * (index.ts), a reentrancy guard + try/finally so the loop never crashes, idle
@@ -62,7 +62,7 @@ let running = false;
 
 /** Read the persisted observer position from app_config. null when unset (the
  *  monitor idles — no switches are recorded until the operator sets a site). */
-function getObserverPos(): { lat: number; lon: number } | null {
+export function getObserverPos(): { lat: number; lon: number } | null {
   const lat = Number(getConfig('observer_lat'));
   const lon = Number(getConfig('observer_lon'));
   if (
@@ -124,6 +124,13 @@ function confirmBySnr(tickMs: number): boolean | null {
   return minimum <= baseline - SNR_DELTA_DB && minimum <= baseline * SNR_RATIO;
 }
 
+/** A predicted switch counts as confirmed when latency spiked at its moment
+ *  and SNR, when it was sampled, does not contradict that. SNR is read only
+ *  when latency already agrees. */
+export function isConfirmed(latency: boolean | null, snr: () => boolean | null): boolean {
+  return latency === true && snr() !== false;
+}
+
 function median(arr: number[]): number {
   if (!arr.length) return NaN;
   const s = [...arr].sort((a, b) => a - b);
@@ -148,19 +155,21 @@ async function runMonitor(): Promise<void> {
     for (const groupId of getActiveDeviceGroupIds()) {
       runWithDevice(groupId, () => {
         for (const sw of result.switches) {
-          const confirmed = confirmByLatency(sw.t);
-          if (confirmed !== true) continue; // false (no spike) or null (no data yet) — skip for now
-          const snrConfirmed = confirmBySnr(sw.t);
-          if (snrConfirmed === false) continue; // SNR is available and contradicts the handover
-          // INSERT OR IGNORE dedupes: a switch confirmed across two runs writes once.
-          const inserted = insertSatSwitch({
+          // Every predicted switch is stored; confirmed when latency spiked and
+          // SNR (if sampled) does not contradict it. No latency data yet (null)
+          // stores it as predicted, and a later run in the window can still
+          // upgrade it once dish_history catches up.
+          const confirmed = isConfirmed(confirmByLatency(sw.t), () => confirmBySnr(sw.t));
+          const changed = insertSatSwitch({
             ts: sw.t,
             norad_id: sw.noradId,
             name: sw.name ?? null,
+            confirmed: confirmed ? 1 : 0,
           });
-          if (inserted) {
-            // Surface new switches live so a dashboard can react without waiting
-            // for its 30 s poll (currently informational — the dashboard polls anyway).
+          if (changed && confirmed) {
+            // Surface confirmed switches live so a dashboard can react without
+            // waiting for its poll. Predicted ones arrive every 15-45 s and are
+            // not worth a frame each.
             broadcast({
               type: 'event',
               data: { kind: 'sat_switch', ts: sw.t, noradId: sw.noradId, name: sw.name, groupId },

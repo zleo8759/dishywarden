@@ -144,6 +144,7 @@ import { generateAgentToken, requireAgentToken, requireLoopback } from '../auth/
 import { fetchStarlinkTle } from '../tle/fetcher.js';
 import { getVisibleSatellites } from '../satellites/visible.js';
 import { getSatelliteSwitches } from '../satellites/switches.js';
+import { getObserverPos } from '../satellites/monitor.js';
 import { getPositionEstimate, requestPositionRefresh } from '../position/index.js';
 import { computeCalibrationPlan } from '../dish/calibration.js';
 import type { DeviceGroup } from '../db/schema.js';
@@ -670,10 +671,11 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     }
   });
 
-  // Persisted (DB-backed) confirmed switches over [from, to]. Serves the
-  // dashboard markers after the move to continuous monitoring: the background
-  // monitor (satellites/monitor.ts) predicts + latency-confirms switches and
-  // writes them to sat_switch, so the dashboard reads confirmed history here
+  // Persisted (DB-backed) switches over [from, to], each flagged confirmed or
+  // predicted. Serves the dashboard markers after the move to continuous
+  // monitoring: the background monitor (satellites/monitor.ts) predicts
+  // switches, checks each against latency / SNR and writes them all to
+  // sat_switch, so the dashboard reads the history here
   // instead of recomputing per request. No lat/lon (the monitor already used the
   // server-side observer position) and no agent token (operator-only data, same
   // sensitivity as the on-demand endpoint). `from` defaults to the ring span so a
@@ -688,7 +690,17 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     try {
       const rows = querySatSwitches(from, to, 5000);
       return {
-        data: { switches: rows.map((r) => ({ t: r.ts, noradId: r.norad_id, name: r.name })) },
+        data: {
+          switches: rows.map((r) => ({
+            t: r.ts,
+            noradId: r.norad_id,
+            name: r.name,
+            confirmed: r.confirmed !== 0,
+          })),
+          // The monitor idles without a site: say so, so the chart can tell
+          // "no switches" apart from "not looking for any".
+          observerSet: getObserverPos() !== null,
+        },
       };
     } catch (e) {
       return { data: null, error: (e as Error).message };
