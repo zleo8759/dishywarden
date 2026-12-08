@@ -291,7 +291,8 @@ This page has two tabs.
 ### 8.1 Obstruction tab
 
 - **Obstruction Sky-Map** — a heat-map centred on the dish. The centre is straight up (zenith, 90°) and the rim is the horizon (0°). Red areas are where the view of the sky is blocked. The antenna facing and the desired beam direction are marked.
-- **Obstruction Statistics** — main obstruction direction, impact level, worst elevation and the share of clear view.
+  - Sky the dish has not measured is left empty. That includes a band around the **geostationary arc**, drawn dashed when a site latitude is set in Settings. Starlink never points near that arc, to avoid interfering with geostationary satellites, so the dish has no data there.
+- **Obstruction Statistics** — main obstruction direction, impact level, worst elevation and the share of clear view. All of these count only sky the dish has measured; the empty band does not count as clear or as blocked.
 - **Obstruction Trend** — obstruction over time.
 - **By Direction / By Severity** — how obstruction is distributed (Clear, Mild, Moderate, Severe).
 - **Impact on Performance** — during obstruction, latency and loss rise and throughput drops.

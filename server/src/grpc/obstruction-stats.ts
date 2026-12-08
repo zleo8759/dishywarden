@@ -9,6 +9,8 @@ import type { ObstructionMap } from './client.js';
  * `clearPct` (fraction of in-circle cells with obstruction < 0.02). The grid is
  * a fisheye sky hemisphere centered at (cy,cx); cells beyond the inscribed
  * circle are "below horizon" and excluded so corner cells don't skew the mean.
+ * Cells the dish never measured (-1, including the geostationary avoidance
+ * band) are excluded too: both figures are shares of the MEASURED sky.
  *
  * Pure port of computeStats() in web/assets/js/components/obstruction-stats.js
  * (overall + clearPct only — the 8-direction breakdown stays client-side live).

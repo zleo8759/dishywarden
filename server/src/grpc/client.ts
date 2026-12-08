@@ -78,7 +78,8 @@ export type DishStatusProvider = () => Promise<DishStatus>;
 
 /**
  * 123x123 obstruction map. Served on demand (not every poll) since it is large
- * and changes slowly. Values are 0..1 (0 = clear sky, 1 = fully obstructed).
+ * and changes slowly. Values are 0..1 (0 = clear sky, 1 = fully obstructed),
+ * or -1 for a cell the dish has not measured (consumers skip those).
  * avgSnr is the mean of valid (>= 0) SNR measurements from the grid.
  */
 export interface ObstructionMap {

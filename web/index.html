@@ -549,6 +549,12 @@
                       ><span x-text="t('clear')"></span
                     ></span>
                     <span
+                      ><span class="dot dot-nodata"></span><span x-text="t('sky_nodata')"></span
+                    ></span>
+                    <span x-show="obsLat != null && obsLat !== ''" :title="t('sky_geo_tip')"
+                      ><span class="dash-swatch"></span><span x-text="t('sky_geo')"></span
+                    ></span>
+                    <span
                       ><span class="dot" style="background: #22d3ee"></span
                       ><span x-text="t('sky_antenna')"></span
                     ></span>
@@ -3014,7 +3020,9 @@
           },
           /* satellite data */
           positionReady: false,
-          obsLat: parseFloat(localStorage.getItem('sl-lat')) || null,
+          obsLat: Number.isFinite(parseFloat(localStorage.getItem('sl-lat')))
+            ? parseFloat(localStorage.getItem('sl-lat'))
+            : null,
           obsLon: parseFloat(localStorage.getItem('sl-lon')) || null,
           posSource: localStorage.getItem('sl-pos-source') || null,
           satData: {
@@ -3532,7 +3540,7 @@
                 // After Alpine has shown the canvas (a hidden one has no size).
                 this.$nextTick(() => {
                   if (typeof renderObsMini === 'function') {
-                    renderObsMini(d.matrix, this.dash.boresightAz);
+                    renderObsMini(d.matrix, this.dash.boresightAz, this.obsLat);
                   }
                 });
               }

@@ -104,16 +104,49 @@ export const ALIGNMENT = {
   attitudeUncertaintyDeg: 0.7,
 };
 
+/** Unit vector of a sky direction (degrees), east / north / up. */
+function skyVec(az, el) {
+  const a = (az * Math.PI) / 180,
+    e = (el * Math.PI) / 180;
+  return [Math.cos(e) * Math.sin(a), Math.cos(e) * Math.cos(a), Math.sin(e)];
+}
+
+/** The geostationary arc from latitude `lat`, as unit vectors (same maths as
+ *  geoArc() in web/assets/js/pages/obstruction.js). */
+function geoArcVecs(lat) {
+  const p = (lat * Math.PI) / 180;
+  const out = [];
+  for (let d = -90; d <= 90; d += 1) {
+    const dl = (d * Math.PI) / 180;
+    const x = 42164 * Math.cos(dl) - 6371 * Math.cos(p),
+      y = 42164 * Math.sin(dl),
+      z = -6371 * Math.sin(p);
+    const v = [y, -Math.sin(p) * x + Math.cos(p) * z, Math.cos(p) * x + Math.sin(p) * z];
+    const len = Math.hypot(...v);
+    out.push(v.map((k) => k / len));
+  }
+  return out;
+}
+
 /**
  * The dish's obstruction map: a 123 x 123 fisheye grid of SNR values (centre
  * zenith, edge horizon, north up). Clear sky reads about 13-15; a tree to the
- * north-west and a roof edge to the south-east read low; part of the low sky
- * the dish has not looked at yet is -1 (unknown).
+ * north-west and a roof edge to the south-east read low. The band around the
+ * geostationary arc, which Starlink never points into, is -1 (unknown), with
+ * a ragged edge as on a real dish.
  */
 export function obstructionMap() {
   const n = 123;
   const c = 61;
   const snr = new Array(n * n).fill(-1);
+  const arc = geoArcVecs(OBSERVER.lat);
+  // Angular distance (degrees) from the arc.
+  const fromArc = (az, el) => {
+    const s = skyVec(az, el);
+    let best = -1;
+    for (const a of arc) best = Math.max(best, a[0] * s[0] + a[1] * s[1] + a[2] * s[2]);
+    return (Math.acos(Math.min(1, best)) * 180) / Math.PI;
+  };
   for (let r = 0; r < n; r++) {
     for (let col = 0; col < n; col++) {
       const dx = col - c;
@@ -123,8 +156,8 @@ export function obstructionMap() {
       const el = 90 * (1 - dist / c);
       const az = (Math.atan2(dx, dy) * 180) / Math.PI + 360;
       const azm = az % 360;
-      // Unseen low sky in the south-west.
-      if (el < 22 && azm > 185 && azm < 250 && noise(r * n + col) > 0.25) continue;
+      // The geostationary avoidance band: never measured.
+      if (fromArc(azm, el) < 9 + 3 * noise(r * n + col)) continue;
       let v = 13 + 2 * noise(r * n + col + 101);
       // Tree: north-west, up to about 32 degrees, ragged top.
       const treeTop = 30 + 6 * Math.sin((azm - 290) / 6);
@@ -144,8 +177,8 @@ export const OBSERVER = { lat: 47.61, lon: -122.33 };
 
 /**
  * The obstruction figures derived from the map, the way the server does
- * (parsers.ts: SNR to an obstruction level, unknown cells count as clear):
- * overall obstruction and the share of clear sky.
+ * (parsers.ts: SNR to an obstruction level; unknown cells are left out):
+ * overall obstruction and the share of clear sky, of the measured sky.
  */
 export function obstructionSummary() {
   const map = obstructionMap();
@@ -154,7 +187,7 @@ export function obstructionSummary() {
     for (let c = 0; c < map.cols; c++) {
       if (Math.hypot(c - 61, 61 - r) <= 61) {
         const snr = map.snr[r * map.cols + c];
-        levels.push(snr < 0 ? 0 : Math.min(1, Math.max(0, 1 - snr / 12)));
+        if (snr >= 0) levels.push(Math.min(1, Math.max(0, 1 - snr / 12)));
       }
     }
   }

@@ -1368,6 +1368,20 @@ input[type='range'] {
   display: inline-block;
   margin-right: 4px;
 }
+/* Unmeasured sky is drawn as nothing: an empty ring on the dome's background. */
+.sky-legend .dot.dot-nodata {
+  background: #0b1120;
+  box-shadow: inset 0 0 0 1px var(--sl-text-muted);
+}
+/* The dashed geostationary arc. */
+.sky-legend .dash-swatch {
+  display: inline-block;
+  width: 18px;
+  height: 0;
+  border-top: 2px dashed rgba(167, 139, 250, 0.85);
+  margin-right: 6px;
+  vertical-align: middle;
+}
 
 /* ---- Satellite Radar ---- */
 /* The zenith chart is an ECharts polar plot with its legend inside; a fixed

@@ -78,13 +78,16 @@ function first<T>(...vals: Array<T | undefined>): T | undefined {
 }
 
 /**
- * Per-pixel SNR -> 0..1 obstruction. Higher SNR = clearer sky; negative SNR
- * (e.g. -1) marks an unmeasured pixel and maps to 0 (clear/transparent).
- * REF_SNR ~ clear-sky SNR; tunable.
+ * Per-pixel SNR -> 0..1 obstruction. Higher SNR = clearer sky. A negative SNR
+ * (-1) marks a pixel the dish has never measured and stays -1 ("no data"):
+ * sky it has not looked at yet, and the band around the geostationary arc
+ * that Starlink never points into. Counting those as clear inflated "clear
+ * view" and drew sky nobody measured as clear. REF_SNR ~ clear-sky SNR.
  */
 const REF_SNR = 12;
+const OBSTRUCTION_NO_DATA = -1;
 function snrToObstruction(snr: number): number {
-  if (!Number.isFinite(snr) || snr < 0) return 0; // unmeasured -> clear
+  if (!Number.isFinite(snr) || snr < 0) return OBSTRUCTION_NO_DATA;
   return Math.min(1, Math.max(0, 1 - snr / REF_SNR));
 }
 

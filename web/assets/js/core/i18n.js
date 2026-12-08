@@ -192,6 +192,10 @@ const I18N = {
     obs_page_sub: '天线遮挡分布、趋势与影响分析',
     obs_lvl_mild: '轻度遮挡',
     sky_antenna: '天线朝向',
+    sky_nodata: '未测量（不计入统计）',
+    sky_geo: '地球同步轨道弧',
+    sky_geo_tip:
+      'Starlink 不会指向地球同步轨道弧附近的天区，以免干扰同步卫星，所以这一带天空没有测量数据，也不计入遮挡统计。弧线按设置中的站点纬度推算。',
     sky_desired: '目标波束',
     sky_dir: '方向',
     sky_el: '仰角',
@@ -1155,6 +1159,10 @@ const I18N = {
     obs_page_sub: 'Antenna obstruction distribution, trend & impact analysis',
     obs_lvl_mild: 'Mild Obstruction',
     sky_antenna: 'Antenna facing',
+    sky_nodata: 'Not measured (not counted)',
+    sky_geo: 'Geostationary arc',
+    sky_geo_tip:
+      'Starlink never points near the geostationary arc, to avoid interfering with geostationary satellites, so the dish has no data for that band of sky and it is left out of the obstruction figures. The arc is computed from the site latitude in Settings.',
     sky_desired: 'Desired beam',
     sky_dir: 'Dir',
     sky_el: 'El',
@@ -2448,6 +2456,10 @@ const I18N = {
     'connTest.sug.agentFailed':
       'Agent への接続に失敗しました。確認事項：(1) Agent のホストとポート、(2) Agent が起動しているか、(3) Agent トークン（Agent モードが有効な場合）。',
     sky_antenna: 'アンテナの向き',
+    sky_nodata: '未測定（集計外）',
+    sky_geo: '静止軌道弧',
+    sky_geo_tip:
+      'Starlink は静止衛星への干渉を避けるため静止軌道弧の付近を向かないので、その帯の空には測定データがなく、遮蔽の集計にも含めません。弧は設定のサイト緯度から計算しています。',
     sky_desired: '目標ビーム',
     sky_dir: '方向',
     sky_el: '仰角',
@@ -3421,6 +3433,10 @@ const I18N = {
     obs_page_sub: '안테나 장애물 분포, 추세 및 영향 분석',
     obs_lvl_mild: '경미한 장애물',
     sky_antenna: '안테나 방향',
+    sky_nodata: '측정 안 됨 (집계 제외)',
+    sky_geo: '정지궤도 호',
+    sky_geo_tip:
+      'Starlink는 정지궤도 위성과의 간섭을 피하려고 정지궤도 호 근처를 향하지 않으므로, 그 띠 모양의 하늘은 측정 데이터가 없고 장애물 통계에서도 제외됩니다. 호는 설정의 사이트 위도로 계산합니다.',
     sky_desired: '목표 빔',
     sky_dir: '방향',
     sky_el: '고도각',
@@ -4427,6 +4443,10 @@ const I18N = {
     obs_page_sub: 'Phân bố che khuất của ăng-ten, xu hướng và phân tích ảnh hưởng',
     obs_lvl_mild: 'Che khuất nhẹ',
     sky_antenna: 'Hướng ăng-ten',
+    sky_nodata: 'Chưa đo (không tính)',
+    sky_geo: 'Cung địa tĩnh',
+    sky_geo_tip:
+      'Starlink không hướng gần cung địa tĩnh để tránh gây nhiễu vệ tinh địa tĩnh, nên vùng trời đó không có dữ liệu đo và không được tính vào số liệu vật cản. Cung được tính từ vĩ độ trạm trong Cài đặt.',
     sky_desired: 'Chùm tia mong muốn',
     sky_dir: 'Hướng',
     sky_el: 'Góc ngẩng',
@@ -5450,6 +5470,10 @@ const I18N = {
     obs_page_sub: "Répartition des obstructions de l'antenne, tendance et analyse d'impact",
     obs_lvl_mild: 'Obstruction légère',
     sky_antenna: "Orientation de l'antenne",
+    sky_nodata: 'Non mesuré (non compté)',
+    sky_geo: 'Arc géostationnaire',
+    sky_geo_tip:
+      'Starlink ne vise jamais près de l’arc géostationnaire, pour ne pas brouiller les satellites géostationnaires : cette bande de ciel n’a donc pas de mesures et n’entre pas dans les chiffres d’obstruction. L’arc est calculé à partir de la latitude du site dans les Réglages.',
     sky_desired: 'Faisceau souhaité',
     sky_dir: 'Dir.',
     sky_el: 'Élév.',
@@ -6511,6 +6535,10 @@ const I18N = {
     obs_page_sub: 'Verdeckungsverteilung der Antenne, Trend und Auswirkungsanalyse',
     obs_lvl_mild: 'Leichte Verdeckung',
     sky_antenna: 'Antennenausrichtung',
+    sky_nodata: 'Nicht gemessen (nicht gezählt)',
+    sky_geo: 'Geostationärer Bogen',
+    sky_geo_tip:
+      'Starlink richtet sich nie in die Nähe des geostationären Bogens, um geostationäre Satelliten nicht zu stören. Für dieses Himmelsband gibt es daher keine Messwerte, und es zählt nicht zu den Abschattungswerten. Der Bogen wird aus dem Breitengrad des Standorts in den Einstellungen berechnet.',
     sky_desired: 'Soll-Strahl',
     sky_dir: 'Richt.',
     sky_el: 'Elev.',

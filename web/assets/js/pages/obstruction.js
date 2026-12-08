@@ -50,6 +50,45 @@ function sampleMatrix(m, az, el) {
 }
 
 /**
+ * The geostationary arc as seen from latitude `latDeg`: the sky positions of
+ * satellites on the equator at 35 786 km, from 90° west to 90° east of the
+ * site, kept where they are above the horizon. Starlink does not point near
+ * this arc (to protect geostationary links), so the dish never measures the
+ * band around it and the obstruction map has no data there. Only latitude
+ * matters: the arc looks the same from every longitude. Returns [] without a
+ * latitude, or where the arc never rises (beyond about ±81°).
+ */
+function geoArc(latDeg) {
+  // The settings field is bound to a text input: '' or a numeric string.
+  const lat = latDeg === '' || latDeg == null ? NaN : Number(latDeg);
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) return [];
+  const RE = 6371,
+    RG = 42164; // Earth radius, geostationary orbit radius (km)
+  const p = (lat * Math.PI) / 180;
+  const sp = Math.sin(p),
+    cp = Math.cos(p);
+  const pts = [];
+  for (let d = -90; d <= 90; d += 1) {
+    const dl = (d * Math.PI) / 180;
+    // Satellite minus site, in Earth-centred axes with the site at longitude 0.
+    const x = RG * Math.cos(dl) - RE * cp,
+      y = RG * Math.sin(dl),
+      z = -RE * sp;
+    // Into the site's east / north / up axes.
+    const e = y,
+      n = -sp * x + cp * z,
+      u = cp * x + sp * z;
+    const el = (Math.atan2(u, Math.hypot(e, n)) * 180) / Math.PI;
+    if (el <= 0) continue;
+    pts.push({ az: ((Math.atan2(e, n) * 180) / Math.PI + 360) % 360, el });
+  }
+  return pts;
+}
+
+/** Stroke style shared by the dome and the dashboard preview. */
+const GEO_ARC_COLOR = 'rgba(167,139,250,.85)';
+
+/**
  * Project a sky (azimuth, elevation) onto the orbit-rotated 2D canvas.
  * Shared by the particle shell and the graticule so the grid always lies ON the
  * dome surface instead of drifting out of alignment with it.
@@ -346,6 +385,24 @@ function renderSkyView() {
     ctx.stroke();
   }
 
+  // The geostationary arc, dashed: the empty band around it is sky Starlink
+  // never points into, not missing data.
+  const arc = geoArc(SL.obsLat);
+  if (arc.length > 1) {
+    ctx.save();
+    ctx.strokeStyle = GEO_ARC_COLOR;
+    ctx.lineWidth = 1.5 * devicePixelRatio;
+    ctx.setLineDash([6 * devicePixelRatio, 4 * devicePixelRatio]);
+    ctx.beginPath();
+    arc.forEach((a, i) => {
+      const p = projectSky(a.az, a.el, cx, cy, R);
+      if (i === 0) ctx.moveTo(p.sx, p.sy);
+      else ctx.lineTo(p.sx, p.sy);
+    });
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // Cardinal labels, placed at their true azimuth just outside the horizon ring.
   ctx.fillStyle = '#64748b';
   ctx.font = 'bold ' + 11 * devicePixelRatio + 'px sans-serif';
@@ -419,9 +476,10 @@ function colorForObs(v) {
  * Centre = zenith, rim = horizon, north up. The outlined triangle on top marks
  * north; the filled one marks the direction the dish faces (`boresightAz`,
  * degrees clockwise from north; omitted when unknown). Sky the dish has not
- * mapped yet gets no dot.
+ * mapped yet gets no dot. With the site latitude (`latDeg`) the geostationary
+ * arc is drawn dashed, which explains the empty band around it.
  */
-function renderObsMini(m, boresightAz) {
+function renderObsMini(m, boresightAz, latDeg) {
   const canvas = document.getElementById('canvas-obs-mini');
   if (!canvas || !m || !m.length) return;
   const css = canvas.clientWidth || 132;
@@ -462,6 +520,26 @@ function renderObsMini(m, boresightAz) {
     ctx.arc(c + inner * f * Math.sin(th), c - inner * f * Math.cos(th), rad, 0, Math.PI * 2);
     ctx.fillStyle = blocked ? '#ff4d3a' : '#ffffff';
     ctx.fill();
+  }
+
+  // The geostationary arc, dashed, as on the obstruction page's dome.
+  const arc = geoArc(latDeg);
+  if (arc.length > 1) {
+    ctx.save();
+    ctx.strokeStyle = GEO_ARC_COLOR;
+    ctx.lineWidth = Math.max(1, size * 0.008);
+    ctx.setLineDash([size * 0.025, size * 0.018]);
+    ctx.beginPath();
+    arc.forEach((a, i) => {
+      const f = 1 - a.el / 90;
+      const th = (a.az * Math.PI) / 180;
+      const x = c + inner * f * Math.sin(th),
+        y = c - inner * f * Math.cos(th);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.restore();
   }
 
   ctx.beginPath();

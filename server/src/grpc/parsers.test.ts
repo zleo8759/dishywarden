@@ -186,10 +186,11 @@ test('parseObstructionMap maps the SNR grid to 0..1 obstruction', () => {
   });
   assert.equal(m.rows, 2);
   assert.equal(m.cols, 2);
-  // 12 dB = clear, 6 dB = half, 0 dB = fully obstructed, -1 = unmeasured -> clear
+  // 12 dB = clear, 6 dB = half, 0 dB = fully obstructed, -1 = unmeasured stays
+  // -1: never measured is not clear (e.g. the geostationary avoidance band).
   assert.deepEqual(m.matrix, [
     [0, 0.5],
-    [1, 0],
+    [1, -1],
   ]);
   assert.equal(m.avgSnr, 6); // mean of the measured cells only (12, 6, 0)
 });

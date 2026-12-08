@@ -4,6 +4,26 @@
 
 ## Recently completed
 
+### Obstruction map: unmeasured sky and the geostationary avoidance band
+
+- Problem:
+  - `parsers.ts` turned every unmeasured pixel (SNR -1) into obstruction 0, i.e. clear sky. That included sky the dish has not looked at yet and the band around the geostationary arc, which Starlink never points into.
+  - Those cells were drawn as clear dots and counted as clear in "clear view", the severity split and the persisted `obstruction_stats`. Every consumer already skipped values below 0, but the parser never let one through.
+- Fix:
+  - Unmeasured pixels stay -1. The dome, the dashboard preview, the direction bars, the severity split and `computeObstructionStats` now leave them out, so every figure is a share of the measured sky.
+  - In the demo, clear view moves from 91.1 % to 89.3 %.
+  - The persisted obstruction trend shifts the same way from this version on. Older points are not rewritten.
+- Geostationary arc:
+  - `geoArc(lat)` in `obstruction.js` computes the arc from the site latitude: satellites on the equator at 42 164 km radius, ±90° of longitude from the site, kept above the horizon.
+  - It is drawn dashed in violet on the dome and on the dashboard preview, so the empty band reads as avoided sky rather than missing data. The band's width is not guessed; it is whatever the dish leaves unmeasured.
+  - New legend entries: "Not measured (not counted)", and "Geostationary arc" (shown when a latitude is set) with a tooltip explaining the avoidance. Keys `sky_nodata`, `sky_geo` and `sky_geo_tip` in all 7 languages.
+  - `obsLat` no longer turns latitude 0 into null.
+- Demo map: the unseen south-west patch is replaced by a ragged 9–12° no-data band around the arc as seen from the demo site (47.6° N). `obstructionSummary()` leaves unknown cells out.
+- Verification:
+  - Parser test updated (-1 stays -1).
+  - Screenshots of the dome and the dashboard preview show the empty band with the arc through it, peaking at about 35° elevation due south as expected at 47.6° N.
+  - Lint, format, typecheck, audits and 267 tests pass. README screenshots regenerated in 7 languages.
+
 ### Latency chart: satellite switches shown again (predicted and confirmed)
 
 - Problem:
