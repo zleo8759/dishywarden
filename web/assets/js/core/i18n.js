@@ -169,8 +169,7 @@ const I18N = {
     ch_latency: '延迟与丢包走势',
     ch_thru: '实时吞吐量',
     latency: '延迟',
-    sat_switch: '卫星切换（已确认）',
-    sat_switch_predicted: '卫星切换（预测）',
+    sat_switch: '卫星切换',
     sw_no_site: '未设置位置，无法推算卫星切换',
     sw_no_site_tip: '在设置中填写站点经纬度后，后台才会按轨道数据推算卫星切换',
     lat_status: '网络质量稳定。约 10:42 检测到轻微延迟抖动。',
@@ -214,6 +213,8 @@ const I18N = {
     obs_impact: '对性能的影响',
     obs_impact_note: '遮挡期间延迟、丢包上升，吞吐量下降，并伴随卫星切换抖动。',
     obs_recent: '最近遮挡事件',
+    obs_recent_none: '最近没有因遮挡造成的中断',
+    obs_recent_dur: '中断 {d}',
     obs_advice_t: '智能建议',
     obs_advice: '东南方向低仰角持续遮挡，建议修剪树木或微调天线朝向以改善视野。',
     obs_adv1: '修剪东南方向低仰角的树木或障碍物。',
@@ -1138,8 +1139,7 @@ const I18N = {
     ch_latency: 'Latency & Loss Trend',
     ch_thru: 'Realtime Throughput',
     latency: 'Latency',
-    sat_switch: 'Sat switch (confirmed)',
-    sat_switch_predicted: 'Sat switch (predicted)',
+    sat_switch: 'Satellite switch',
     sw_no_site: 'No location set: switches not tracked',
     sw_no_site_tip:
       'Set the site latitude and longitude in Settings so switches can be predicted from orbital data',
@@ -1184,6 +1184,8 @@ const I18N = {
     obs_impact_note:
       'During obstruction, latency & loss rise and throughput drops, with satellite-switch jitter.',
     obs_recent: 'Recent Obstruction Events',
+    obs_recent_none: 'No outages caused by obstructions recently',
+    obs_recent_dur: 'Outage {d}',
     obs_advice_t: 'Smart Advice',
     obs_advice:
       'Persistent low-elevation obstruction to the SE — trim trees or fine-tune dish orientation to improve the view.',
@@ -2160,8 +2162,7 @@ const I18N = {
     ch_latency: '遅延と損失の推移',
     ch_thru: 'リアルタイムスループット',
     latency: '遅延',
-    sat_switch: '衛星切替（確認済み）',
-    sat_switch_predicted: '衛星切替（予測）',
+    sat_switch: '衛星切替',
     sw_no_site: '位置未設定のため衛星切替を推定できません',
     sw_no_site_tip: '設定でサイトの緯度・経度を入力すると、軌道データから衛星切替を推定します',
     lat_status: 'ネットワーク品質は安定しています。10:42頃に軽微な遅延変動を検出。',
@@ -2190,6 +2191,8 @@ const I18N = {
     obs_impact: 'パフォーマンスへの影響',
     obs_impact_note: '障害時は遅延・損失が上昇し、スループットが低下、衛星切替ジッターも発生。',
     obs_recent: '最近の障害イベント',
+    obs_recent_none: '最近、障害物による切断はありません',
+    obs_recent_dur: '切断 {d}',
     obs_advice_t: 'スマートアドバイス',
     obs_advice:
       '南東方向の低仰角に持続的な障害があります。樹木の剪定またはアンテナ向きの微調整を推奨。',
@@ -3172,8 +3175,7 @@ const I18N = {
     ch_latency: '지연 및 손실 추이',
     ch_thru: '실시간 처리량',
     latency: '지연',
-    sat_switch: '위성 전환 (확인됨)',
-    sat_switch_predicted: '위성 전환 (예측)',
+    sat_switch: '위성 전환',
     sw_no_site: '위치 미설정: 위성 전환을 추정할 수 없음',
     sw_no_site_tip: '설정에서 사이트 위도와 경도를 입력해야 궤도 데이터로 위성 전환을 추정합니다',
     obs_insight: '장애물 개요',
@@ -3460,6 +3462,8 @@ const I18N = {
     obs_impact_note:
       '장애물이 있는 동안 지연과 손실이 늘고 처리량이 떨어지며, 위성 전환 지터가 발생합니다.',
     obs_recent: '최근 장애물 이벤트',
+    obs_recent_none: '최근 장애물로 인한 끊김이 없습니다',
+    obs_recent_dur: '끊김 {d}',
     obs_advice_t: '스마트 제안',
     obs_advice:
       '남동쪽 저고도에 장애물이 지속됩니다. 나무를 다듬거나 안테나 방향을 미세 조정해 시야를 개선하세요.',
@@ -4185,8 +4189,7 @@ const I18N = {
     ch_latency: 'Xu hướng độ trễ & mất gói',
     ch_thru: 'Thông lượng thời gian thực',
     latency: 'Độ trễ',
-    sat_switch: 'Chuyển vệ tinh (đã xác nhận)',
-    sat_switch_predicted: 'Chuyển vệ tinh (dự đoán)',
+    sat_switch: 'Chuyển vệ tinh',
     sw_no_site: 'Chưa đặt vị trí: không theo dõi chuyển vệ tinh',
     sw_no_site_tip:
       'Nhập vĩ độ và kinh độ của trạm trong Cài đặt để dự đoán chuyển vệ tinh từ dữ liệu quỹ đạo',
@@ -4471,6 +4474,8 @@ const I18N = {
     obs_impact_note:
       'Khi bị che khuất, độ trễ và mất gói tăng, thông lượng giảm, kèm dao động khi chuyển vệ tinh.',
     obs_recent: 'Sự kiện che khuất gần đây',
+    obs_recent_none: 'Gần đây không có gián đoạn do che khuất',
+    obs_recent_dur: 'Gián đoạn {d}',
     obs_advice_t: 'Gợi ý thông minh',
     obs_advice:
       'Che khuất kéo dài ở góc thấp hướng Đông Nam — hãy tỉa cây hoặc tinh chỉnh hướng ăng-ten để cải thiện tầm nhìn.',
@@ -5211,8 +5216,7 @@ const I18N = {
     ch_latency: 'Tendance latence & perte',
     ch_thru: 'Débit en temps réel',
     latency: 'Latence',
-    sat_switch: 'Changement sat. (confirmé)',
-    sat_switch_predicted: 'Changement sat. (prévu)',
+    sat_switch: 'Changement de satellite',
     sw_no_site: 'Position non définie : changements non suivis',
     sw_no_site_tip:
       'Saisissez la latitude et la longitude du site dans les Réglages pour prévoir les changements à partir des orbites',
@@ -5499,6 +5503,8 @@ const I18N = {
     obs_impact_note:
       'Pendant une obstruction, la latence et les pertes augmentent et le débit baisse, avec de la gigue lors des changements de satellite.',
     obs_recent: 'Obstructions récentes',
+    obs_recent_none: 'Aucune coupure due à une obstruction récemment',
+    obs_recent_dur: 'Coupure {d}',
     obs_advice_t: 'Conseils intelligents',
     obs_advice:
       "Obstruction persistante à basse élévation vers le sud-est — élaguez les arbres ou ajustez l'orientation de l'antenne pour dégager la vue.",
@@ -6274,8 +6280,7 @@ const I18N = {
     ch_latency: 'Latenz- & Verlusttrend',
     ch_thru: 'Echtzeit-Durchsatz',
     latency: 'Latenz',
-    sat_switch: 'Sat-Wechsel (bestätigt)',
-    sat_switch_predicted: 'Sat-Wechsel (vorhergesagt)',
+    sat_switch: 'Satellitenwechsel',
     sw_no_site: 'Kein Standort: Wechsel werden nicht verfolgt',
     sw_no_site_tip:
       'Breiten- und Längengrad des Standorts in den Einstellungen eintragen, damit Wechsel aus Bahndaten vorhergesagt werden',
@@ -6565,6 +6570,8 @@ const I18N = {
     obs_impact_note:
       'Bei Verdeckung steigen Latenz und Verlust, der Durchsatz sinkt, und beim Satellitenwechsel tritt Jitter auf.',
     obs_recent: 'Letzte Verdeckungsereignisse',
+    obs_recent_none: 'Zuletzt keine Unterbrechung durch Hindernisse',
+    obs_recent_dur: 'Unterbrechung {d}',
     obs_advice_t: 'Intelligente Empfehlung',
     obs_advice:
       'Anhaltende Verdeckung in niedriger Elevation Richtung Südosten – Bäume zurückschneiden oder die Antennenausrichtung nachjustieren, um die Sicht zu verbessern.',

@@ -426,6 +426,32 @@ export function queryObstructionStatsRange(
     .all(from, to, scope(), limit) as ObstructionStatsRow[];
 }
 
+/** The dish's own outages whose cause is an obstruction (alert_event rows of
+ *  type outage_OBSTRUCTED etc., written by persistOutageEvents with the group
+ *  id in device_id), newest first, for the obstruction page's recent events. */
+export function queryObstructionOutages(
+  limit = 10,
+): Array<{ ts: number; durationMs: number | null }> {
+  const rows = getDb()
+    .prepare(
+      // GROUP BY ts: the seen-set that dedupes outages is in memory, so an
+      // outage still in the dish's ring is written again after a restart.
+      "SELECT ts, MAX(payload_json) AS payload_json FROM alert_event WHERE type LIKE 'outage\\_%OBSTRUCT%' ESCAPE '\\' AND device_id IS ? GROUP BY ts ORDER BY ts DESC LIMIT ?",
+    )
+    .all(scope(), limit) as Array<{ ts: number; payload_json: string | null }>;
+  return rows.map((r) => {
+    let durationMs: number | null = null;
+    try {
+      const p = JSON.parse(r.payload_json ?? 'null') as { durationMs?: unknown } | null;
+      const d = Number(p?.durationMs);
+      if (Number.isFinite(d) && d >= 0) durationMs = d;
+    } catch {
+      /* malformed payload: keep the time, drop the duration */
+    }
+    return { ts: r.ts, durationMs };
+  });
+}
+
 // --- dish_history (per-second ring samples, persisted by the collector) ---
 
 let insDishHistory: ReturnType<ReturnType<typeof getDb>['prepare']> | null = null;

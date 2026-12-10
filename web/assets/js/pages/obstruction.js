@@ -89,6 +89,15 @@ function geoArc(latDeg) {
 const GEO_ARC_COLOR = 'rgba(167,139,250,.85)';
 
 /**
+ * Sky disc fill shared by the dome and the dashboard preview: slate grey rather
+ * than black, so the disc does not stand out so harshly from the card. White
+ * (clear) and red (obstructed) dots still read clearly on it.
+ */
+function obsDiscFill() {
+  return document.documentElement.getAttribute('data-theme') === 'light' ? '#64748b' : '#334155';
+}
+
+/**
  * Project a sky (azimuth, elevation) onto the orbit-rotated 2D canvas.
  * Shared by the particle shell and the graticule so the grid always lies ON the
  * dome surface instead of drifting out of alignment with it.
@@ -325,7 +334,7 @@ function renderSkyView() {
   ctx.clearRect(0, 0, w, h);
 
   // Background
-  ctx.fillStyle = '#0b1120';
+  ctx.fillStyle = obsDiscFill();
   ctx.beginPath();
   ctx.arc(cx, cy, R, 0, Math.PI * 2);
   ctx.fill();
@@ -374,7 +383,7 @@ function renderSkyView() {
   // particles, so the grid reads as lying on the dome instead of floating in
   // front of a flat circle.
   for (const el of [0, 15, 30, 45, 60, 75]) {
-    ctx.strokeStyle = el === 0 ? 'rgba(148,163,184,.3)' : 'rgba(100,116,139,.15)';
+    ctx.strokeStyle = el === 0 ? 'rgba(203,213,225,.4)' : 'rgba(203,213,225,.14)';
     ctx.lineWidth = (el === 0 ? 1.6 : 1) * devicePixelRatio;
     ctx.beginPath();
     for (let az = 0; az <= 360; az += 3) {
@@ -470,7 +479,7 @@ function colorForObs(v) {
 
 /**
  * Small top-down preview of the obstruction map for the dashboard, in the style
- * of the Starlink app's obstruction view: a black disc inside a bold ring,
+ * of the Starlink app's obstruction view: a grey disc inside a bold ring,
  * filled with a sunflower (golden-angle) pattern of dots — white where the sky
  * is clear, red where it is obstructed — that shrink towards the horizon.
  * Centre = zenith, rim = horizon, north up. The outlined triangle on top marks
@@ -498,7 +507,7 @@ function renderObsMini(m, boresightAz, latDeg) {
   ctx.clearRect(0, 0, size, size);
   ctx.beginPath();
   ctx.arc(c, c, R, 0, Math.PI * 2);
-  ctx.fillStyle = '#000';
+  ctx.fillStyle = obsDiscFill();
   ctx.fill();
 
   // Sunflower pattern: point i at radius sqrt(i/N), turned by the golden angle
@@ -646,16 +655,18 @@ function renderDirBars() {
   const names = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   let html = '';
   for (const d of names) {
-    const pct = dirs[d] != null ? dirs[d] * 100 : 0;
+    // null = the dish has not measured that sector: an empty bar and "—".
+    const known = dirs[d] != null && Number.isFinite(dirs[d]);
+    const pct = known ? dirs[d] * 100 : 0;
     html += '<div class="dir-bar-row">';
     html += '<span class="dir-label">' + d + '</span>';
     html +=
       '<span class="dir-track"><span class="dir-fill ' +
-      obsTone(pct / 100) +
+      (known ? obsTone(pct / 100) : '') +
       '" style="width:' +
       pct +
       '%;display:block"></span></span>';
-    html += '<span class="text-xs text-muted">' + pct.toFixed(1) + '%</span>';
+    html += '<span class="text-xs text-muted">' + (known ? pct.toFixed(1) + '%' : '—') + '</span>';
     html += '</div>';
   }
   container.innerHTML = html;
@@ -677,8 +688,10 @@ function initObsTrendChart() {
       backgroundColor: 'rgba(0,0,0,.8)',
       borderColor: '#1e3348',
       textStyle: { fontSize: 12 },
+      // Values are 0..1 fractions: show them as a percentage with 2 decimals.
+      valueFormatter: (v) => (v == null || !Number.isFinite(v) ? '--' : (v * 100).toFixed(2) + '%'),
     },
-    grid: { left: 50, right: 20, top: 16, bottom: 24 },
+    grid: { left: 58, right: 20, top: 16, bottom: 24 },
     xAxis: {
       type: 'time',
       axisLabel: { color: '#64748b', fontSize: 10 },
@@ -687,7 +700,7 @@ function initObsTrendChart() {
     yAxis: {
       type: 'value',
       name: '%',
-      axisLabel: { color: '#94a3b8', fontSize: 10, formatter: (v) => (v * 100).toFixed(0) + '%' },
+      axisLabel: { color: '#94a3b8', fontSize: 10, formatter: (v) => (v * 100).toFixed(2) + '%' },
       splitLine: { lineStyle: { color: '#1e3348', type: 'dashed' } },
       min: 0,
       // Up to the next 10 %, at least 10 %: on a fixed 0–100 % scale a few

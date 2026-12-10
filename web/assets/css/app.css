@@ -1353,13 +1353,20 @@ input[type='range'] {
 }
 .sky-legend {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
-  flex-wrap: wrap;
+  gap: 6px;
   padding: 8px 14px;
   font-size: var(--fs-xs);
   color: var(--sl-text-dim);
+}
+/* Row 1: what a dot means; row 2: the markers. Each still wraps when narrow. */
+.sky-legend-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 16px;
+  flex-wrap: wrap;
 }
 .sky-legend .dot {
   width: 10px;
@@ -1368,10 +1375,13 @@ input[type='range'] {
   display: inline-block;
   margin-right: 4px;
 }
-/* Unmeasured sky is drawn as nothing: an empty ring on the dome's background. */
+/* Unmeasured sky is drawn as nothing: an empty ring on the dome's grey disc. */
 .sky-legend .dot.dot-nodata {
-  background: #0b1120;
+  background: #334155; /* obsDiscFill(), dark theme */
   box-shadow: inset 0 0 0 1px var(--sl-text-muted);
+}
+[data-theme='light'] .sky-legend .dot.dot-nodata {
+  background: #64748b; /* obsDiscFill(), light theme */
 }
 /* The dashed geostationary arc. */
 .sky-legend .dash-swatch {
@@ -1403,7 +1413,7 @@ input[type='range'] {
 .sat-serving-tag {
   margin-left: 8px;
 }
-/* Recent obstruction events: dot, time, share. */
+/* Recent obstruction events: dot, time, outage length. */
 .obs-event {
   display: grid;
   grid-template-columns: 8px 1fr auto;

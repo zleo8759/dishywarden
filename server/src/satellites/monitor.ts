@@ -26,6 +26,7 @@
 import { runWithDevice } from '../config/device-context.js';
 import { getActiveDeviceGroupIds } from '../db/dao.js';
 import { getSatelliteSwitches } from './switches.js';
+import { getServingMask } from './serving-mask.js';
 import { getConfig } from '../db/dao.js';
 import { queryDishHistoryRange, queryMetricSnrRange, insertSatSwitch } from '../db/dao.js';
 import { broadcast } from '../realtime/ws.js';
@@ -39,11 +40,14 @@ const WINDOW_MS = 90_000;
 // Latency-spike confirmation (ported from the frontend heuristic, now reading
 // the persisted dish_history ring server-side — single source of truth). A real
 // handover briefly disrupts traffic, spiking popPingLatencyMs at the switch
-// moment; the spike window spans the whole switch cycle (dish phase ±~15 s) and
-// the baseline is the prior clean cycle so a phase-offset disruption never
-// contaminates it.
-const SPIKE_BEFORE_S = 14; // spike window extends this far before the tick
-const SPIKE_AFTER_S = 8; // …and this far after (disruption is brief)
+// moment. Ticks now sit on Starlink's reallocation moments (:12/:27/:42/:57,
+// switches.ts CYCLE_OFFSET_MS), so the window is only a few seconds around the
+// tick (allowing for the ring's 1 Hz timestamps). The old ±15 s window covered
+// an unknown phase, so one spike confirmed two neighbouring ticks. The baseline
+// is the stretch before the window; its median shrugs off the previous tick's
+// brief spike.
+const SPIKE_BEFORE_S = 4; // spike window extends this far before the tick
+const SPIKE_AFTER_S = 6; // …and this far after (disruption is brief)
 const BASE_LEN_S = 15; // baseline window length (the clean cycle before the spike)
 const SPIKE_DELTA_MS = 25; // absolute rise over baseline to count as a spike
 const SPIKE_RATIO = 1.4; // relative rise over baseline (handles low + high baselines)
@@ -148,12 +152,14 @@ async function runMonitor(): Promise<void> {
     if (!pos) return; // no site set — idle (honest, not an error)
     const now = Date.now();
     const from = now - WINDOW_MS;
-    const result = await getSatelliteSwitches(pos.lat, pos.lon, from, now);
-    if (!result || !result.switches.length) return;
-    // The predicted ticks depend on the site only; whether a tick really was a
-    // switch is confirmed against each active device's own latency / SNR.
+    // Each active device gets its own prediction (its field of view and
+    // obstruction map decide which satellites it can use) and its own
+    // confirmation against its latency / SNR.
     for (const groupId of getActiveDeviceGroupIds()) {
-      runWithDevice(groupId, () => {
+      await runWithDevice(groupId, async () => {
+        const mask = await getServingMask();
+        const result = await getSatelliteSwitches(pos.lat, pos.lon, from, now, undefined, mask);
+        if (!result || !result.switches.length) return;
         for (const sw of result.switches) {
           // Every predicted switch is stored; confirmed when latency spiked and
           // SNR (if sampled) does not contradict it. No latency data yet (null)

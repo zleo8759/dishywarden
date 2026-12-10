@@ -87,18 +87,24 @@ function persistOutageEvents(h: {
     if (markSeen(`outage:${o.startMs}`)) continue;
     const cause = (o.cause || 'unknown').toUpperCase();
     try {
-      insertAlertEvent({
-        ts: o.startMs,
-        type: `outage_${cause}`,
-        severity: cause.includes('OBSTRUCT') ? 'warning' : 'info',
-        device_id: deviceRegistry.getActiveSpec()?.groupId ?? null,
-        payload_json: JSON.stringify({
-          startMs: o.startMs,
-          durationMs: o.durationMs,
-          endMs: o.endMs,
-          cause: o.cause,
-        }),
-      });
+      insertAlertEvent(
+        {
+          ts: o.startMs,
+          type: `outage_${cause}`,
+          severity: cause.includes('OBSTRUCT') ? 'warning' : 'info',
+          device_id: deviceRegistry.getActiveSpec()?.groupId ?? null,
+          payload_json: JSON.stringify({
+            startMs: o.startMs,
+            durationMs: o.durationMs,
+            endMs: o.endMs,
+            cause: o.cause,
+          }),
+        },
+        // Recorded for the event lists, not pushed: an obstructed dish has
+        // many short outages, and obstruction alerts already come from the
+        // dish's alert flags and the rule engine.
+        { notify: false },
+      );
       broadcast({ type: 'event', data: { kind: 'outage', ts: o.startMs, cause: o.cause } });
     } catch {
       /* fire-and-forget — never break the persist path */

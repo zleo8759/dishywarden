@@ -61,6 +61,7 @@ import {
   queryProbeResults,
   insertObstructionStats,
   queryObstructionStatsRange,
+  queryObstructionOutages,
   queryDishHistoryRange,
   queryDishHistoryAgg,
   querySatSwitches,
@@ -145,6 +146,7 @@ import { generateAgentToken, requireAgentToken, requireLoopback } from '../auth/
 import { fetchStarlinkTle } from '../tle/fetcher.js';
 import { getVisibleSatellites } from '../satellites/visible.js';
 import { getSatelliteSwitches } from '../satellites/switches.js';
+import { getServingMask } from '../satellites/serving-mask.js';
 import { getObserverPos } from '../satellites/monitor.js';
 import { getPositionEstimate, requestPositionRefresh } from '../position/index.js';
 import { computeCalibrationPlan } from '../dish/calibration.js';
@@ -506,6 +508,15 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     return { data: queryObstructionStatsRange(from, to, limit) };
   });
 
+  // Recent obstruction outages (the dish's outages[] with an OBSTRUCT* cause),
+  // newest first: {ts, durationMs}. Feeds "Recent obstruction events".
+  app.get('/api/obstruction/outages', async (req) => {
+    const q = req.query as { limit?: string };
+    const n = Number(q.limit ?? 10);
+    const limit = Number.isFinite(n) ? Math.min(Math.max(1, Math.floor(n)), 100) : 10;
+    return { data: queryObstructionOutages(limit) };
+  });
+
   // Clear the dish's learned obstruction map (the dish_clear_obstruction_map gRPC
   // command — "dishClearObstructionMap"), then drop the server's cached matrix +
   // SWR copy so the next poll re-fetches the post-clear (mostly-clear) map
@@ -625,7 +636,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       return { data: null, error: 'sat.needLatLon', reason: 'invalid-position' };
     }
     try {
-      const r = await getVisibleSatellites(lat, lon, Math.min(limit, 200));
+      const r = await getVisibleSatellites(lat, lon, Math.min(limit, 200), await getServingMask());
       if (!r) return { data: null, error: 'sat.tleUnavailable', reason: 'no-tle' };
       return { data: r };
     } catch (e) {
@@ -664,7 +675,14 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     const from = Number(q.from ?? to - 15 * 60_000);
     const step = Number(q.step ?? 0);
     try {
-      const r = await getSatelliteSwitches(lat, lon, from, to, step || undefined);
+      const r = await getSatelliteSwitches(
+        lat,
+        lon,
+        from,
+        to,
+        step || undefined,
+        await getServingMask(),
+      );
       if (!r) return { data: null, error: 'sat.tleUnavailable', reason: 'no-tle' };
       return { data: r };
     } catch (e) {

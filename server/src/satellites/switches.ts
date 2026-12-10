@@ -12,7 +12,7 @@
  * When that satellite's NORAD ID changes between consecutive samples, that is
  * a predicted switch — marked at the moment the new satellite takes over.
  *
- * Reuses buildSatrecs/gmstFor/satEcefAt/observerEcef/enuBasisEcef/
+ * Reuses buildSatrecs/gmstFor/satEcefAt/siteEcef (WGS84)/enuBasisEcef/
  * lookFromObserver from position/geo.ts (the same self-consistent spherical
  * model the visible-sat radar + position estimator use), and fetchStarlinkTle
  * (2h in-memory + on-disk cache). A per-time best-sat cache (bounded, evicted
@@ -30,13 +30,15 @@ import {
   buildSatrecs,
   gmstFor,
   satEcefAt,
-  observerEcef,
+  siteEcef,
+  satNorad,
   enuBasisEcef,
   lookFromObserver,
   canServeDish,
 } from '../position/geo.js';
 import type { SatRec } from '../position/geo.js';
 import { tleEpochMs } from '../position/sampler.js';
+import { judge, type ServingMask } from './serving-mask.js';
 
 export interface SatSwitch {
   /** epoch ms — the moment the new (closer) satellite takes over */
@@ -76,6 +78,11 @@ const MIN_ELEVATION_DEG = 25;
 // switches are only ever detected at evaluation timestamps (which are ≥15 s
 // apart), the emitted switches are guaranteed ≥15 s apart — the minimum-period
 // invariant holds by construction.
+//
+// The cycle's phase: published measurements of Starlink put the global
+// scheduler's reallocations at about 12, 27, 42 and 57 s past each UTC minute,
+// so evaluation moments sit there rather than on :00/:15/:30/:45.
+export const CYCLE_OFFSET_MS = 12_000;
 const DEFAULT_STEP_MS = 15_000; // 15 s — matches the Starlink scheduling cycle
 const MIN_STEP_MS = 15_000; // floor at the cycle; finer evaluation is meaningless
 const MAX_STEP_MS = 60_000; // allow coarser for long historical windows
@@ -91,12 +98,6 @@ const CACHE_TTL_MS = 40 * 60_000;
 // Round observer position to 0.01° (≈1 km) for the cache key, matching visible.ts.
 function roundPos(v: number): number {
   return Math.round(v * 100) / 100;
-}
-
-/** Extract NORAD ID from TLE line 1 (columns 3–7). Mirrors visible.ts. */
-function extractNoradId(l1: string): string {
-  const m = /^1\s+(\d{5})\S/.exec(l1);
-  return m ? m[1] : '—';
 }
 
 interface BestSat {
@@ -132,9 +133,15 @@ interface CacheState {
   tleAgeMs: number | null;
   /** monotonically increasing guard so a concurrent refresh can't double-compute */
   computing: boolean;
+  /** device mask (serving-mask.ts) used for ticks evaluated from now on. Ticks
+   *  already in byT keep the pick made with the map of their time. */
+  mask: ServingMask | null;
 }
 
-let _cache: CacheState | null = null;
+/** One cache per (site, device): each dish has its own field of view and
+ *  obstruction map, so the same tick can have a different pick per device. */
+const _caches = new Map<string, CacheState>();
+const MAX_CACHES = 16;
 
 /** Yield to the event loop between timestamp scans so pending requests drain
  *  during a cold pass. No-op cost on warm calls (no missing timestamps). */
@@ -177,7 +184,7 @@ async function ensureTle(c: CacheState): Promise<void> {
 /** Find the closest above-min-elevation satellite at one moment. O(n_sats). */
 function bestAt(c: CacheState, t: number): BestSat | null {
   const gmst = gmstFor(t);
-  const obs = observerEcef(c.lat, c.lon, 0);
+  const obs = siteEcef(c.lat, c.lon, 0);
   const basis = enuBasisEcef(c.lat, c.lon);
   let best: BestSat | null = null;
   const recs = c.satrecs;
@@ -188,9 +195,11 @@ function bestAt(c: CacheState, t: number): BestSat | null {
     const elDeg = (look.el * 180) / Math.PI;
     if (elDeg < MIN_ELEVATION_DEG) continue;
     if (!canServeDish(c.names[i] || '', ecef)) continue; // low orbit or Direct-to-Cell
+    // Outside this dish's field of view, or behind an obstruction on its map.
+    if (judge(c.mask, look.az, look.el) !== 'ok') continue;
     if (!best || look.range < best.rangeKm) {
       best = {
-        noradId: extractNoradId(c.entries[i]?.l1 ?? ''),
+        noradId: satNorad(recs[i]),
         name: c.names[i] || 'UNKNOWN',
         rangeKm: look.range,
         elDeg,
@@ -201,16 +210,14 @@ function bestAt(c: CacheState, t: number): BestSat | null {
 }
 
 /** Build the evenly-spaced evaluation timestamps across [from, to]. */
-function buildTimes(from: number, to: number, stepMs: number): number[] {
+export function buildTimes(from: number, to: number, stepMs: number): number[] {
   if (!Number.isFinite(from) || !Number.isFinite(to) || to < from) return [];
   const arr: number[] = [];
-  // Anchor to the step grid (ceil to the next 15 s multiple from epoch). Since
-  // the epoch is a 15 s multiple, evaluation lands on UTC :00/:15/:30/:45 —
-  // i.e. integer-multiple-of-15 s clock moments, matching Starlink's 15 s
-  // scheduling cycle (the dish only hands over on its 15 s tick). This also
+  // Anchor to the step grid shifted by CYCLE_OFFSET_MS, so evaluation lands on
+  // UTC :12/:27/:42/:57, Starlink's reallocation moments. This also
   // keeps cache keys stable across calls with slightly-shifting [from,to]
   // (the ring's newest sample drifts each poll).
-  const start = Math.ceil(from / stepMs) * stepMs;
+  const start = Math.ceil((from - CYCLE_OFFSET_MS) / stepMs) * stepMs + CYCLE_OFFSET_MS;
   for (let t = start; t <= to; t += stepMs) arr.push(t);
   return arr;
 }
@@ -245,7 +252,9 @@ function evictStale(c: CacheState, to: number): void {
 
 /**
  * Compute predicted satellite switches over [from, to].
- * `from`/`to` are epoch ms. `step` (ms) clamps to [2s, 60s], default 10s.
+ * `from`/`to` are epoch ms. `step` (ms) clamps to [15s, 60s], default 15s.
+ * `mask` (the device's serving mask) leaves out satellites this dish cannot
+ * use; null picks from the whole sky above 25°.
  * Returns null when TLE is unavailable (offline + no snapshot).
  */
 export async function getSatelliteSwitches(
@@ -254,14 +263,18 @@ export async function getSatelliteSwitches(
   from: number,
   to: number,
   step = DEFAULT_STEP_MS,
+  mask: ServingMask | null = null,
 ): Promise<SwitchResult | null> {
   const rLat = roundPos(lat);
   const rLon = roundPos(lon);
 
-  // Position is part of the cache key; a meaningful move (>0.01°) rebuilds.
+  // Position and device are the cache key; a meaningful move (>0.01°) rebuilds.
   // For a fixed dish this never triggers.
-  if (!_cache || _cache.lat !== rLat || _cache.lon !== rLon) {
-    _cache = {
+  const key = `${rLat},${rLon}|${mask?.key ?? ''}`;
+  let c = _caches.get(key);
+  if (!c) {
+    if (_caches.size >= MAX_CACHES) _caches.delete(_caches.keys().next().value as string);
+    c = {
       tleHash: '',
       lat: rLat,
       lon: rLon,
@@ -272,9 +285,11 @@ export async function getSatelliteSwitches(
       tleFetchedAt: 0,
       tleAgeMs: null,
       computing: false,
+      mask: null,
     };
+    _caches.set(key, c);
   }
-  const c = _cache;
+  c.mask = mask;
   await ensureTle(c);
   if (c.satrecs.length === 0) return null; // no TLE
 

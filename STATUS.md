@@ -4,6 +4,85 @@
 
 ## Recently completed
 
+### Release 0.10.1 (2026-12-10)
+
+Contents: every entry above this one, since 0.10.0. Headline: obstruction figures fixed (normalized 0..1 SNR grid, dish-frame maps resampled north-up), real outage parsing, WGS84 observer, switches on the :12/:27/:42/:57 cycle with the serving pick limited to the dish's view.
+
+- **Version**: `package.json` / `package-lock.json` 0.10.1 and the user manual's version line. The server workspace stays at 0.7.0.
+- **Verified** in a `node:22-bookworm-slim` container (this host's glibc 2.28 cannot load the SQLite module): `npm run check` (282 tests, all pass) and `test:package`.
+- **Packages** (same container, `--init`): Linux x64/arm64 and macOS arm64/x64 (full and platform packages), main package (`app.zip` / `app.tar.gz`), source archive (269 files), npm stage `dist-pack/sl-monitor-0.10.1`. Checked that `obstruction-frame.js`, `serving-mask.js`, migration 017 and the TLE snapshot are in the Linux package. Linux x64 smoke test passed (start via `SL-Monitor.sh`, `/api/version` = 0.10.1, `/api/obstruction/outages` answers, status, stop).
+- **Windows package** `sl-monitor-0.10.1-win-x64.zip`, built on Windows and copied into `dist-pack/`. Checked: app version 0.10.1, the app file list (4251 files) identical to the Linux package's, `obstruction-frame.js`, `serving-mask.js`, migration 017 and the TLE snapshot present, the new frontend markers (violet switch series, two-row legend, outage durations, 2-decimal trend) present. Compiled files differ byte-wise only through the per-build obfuscation. Not smoke-tested here.
+- **Release notes**: `dist-pack/release-notes-0.10.1.md`. Dependencies are unchanged from 0.10.0, so portable installs can upgrade online.
+
+### Obstruction dome legend in two rows
+
+- The legend under the dome had seven entries in one long row. It is now two centred rows (`.sky-legend-row`, each still wraps when narrow): what a dot means (obstructed, mild, clear, not measured), then the markers drawn on the dome (geostationary arc, antenna direction, desired direction). The "not measured" swatch now uses the grey disc colour (`#334155` dark, `#64748b` light, as `obsDiscFill()`) instead of the old near-black. Markup and frontend audits, lint and format pass; not checked in a browser.
+
+### Latency chart: one violet "Satellite switch" series, predicted points only
+
+- The latency & loss chart drew confirmed switches as tall ticks with a dashed line through the latency panel and predicted ones as short faint ticks, under two legend entries. It now has one scatter series, "Satellite switch": a violet tick (`SAT_SWITCH_COLOR` `#a855f7`, distinct from latency blue, loss red and the amber 100 ms line) in the strip for each switch from `/api/satellites/switches/history` with `confirmed === false`, i.e. predicted only. Confirmed switches are not drawn, and there are no vertical lines. The `confirmed` flag is still stored and served.
+- `sat_switch` is now plain "Satellite switch" in 7 languages; `sat_switch_predicted` is removed. User manual updated.
+- Verification: lint and frontend audit pass; not checked in a browser.
+
+### Obstruction trend chart: two decimals
+
+- The obstruction trend chart (`initObsTrendChart`, obstruction.js) shows its numbers as percentages with two decimals. The tooltip, which printed the raw 0..1 fraction (e.g. 0.3470209), now uses `valueFormatter` (ECharts 5.6), and the y-axis labels follow. The left margin grows from 50 to 58 px for labels like "10.00%". Lint and frontend audit pass; not checked in a browser.
+
+### Satellite switches on Starlink's :12/:27/:42/:57 cycle; serving pick limited to the dish's view
+
+- Ticks: `buildTimes` (switches.ts) is offset by `CYCLE_OFFSET_MS` = 12 s, so evaluation and predicted switches land on :12/:27/:42/:57 past the minute, the reallocation moments published measurements report, instead of :00/:15/:30/:45. With the phase known, the latency confirmation window (monitor.ts) narrows from -14 s / +8 s to -4 s / +6 s around the tick. The old window was wider than the 15 s cycle, so one spike could confirm two neighbouring ticks. The baseline is still the 15 s before the window (median).
+- Serving pick: new `satellites/serving-mask.ts`. From the device's obstruction map (north-up after obstruction-frame.ts) it leaves out satellites on a cell with obstruction >= 0.5. For a FRAME_UT map, which now carries `fov` (boresight + the dish's max_theta, 80°), it also leaves out satellites more than max_theta off the boresight. Unmeasured cells are allowed. No map, or a map still in the dish's frame, means no filter (the previous behaviour).
+  - Used by the switch prediction (per device: the monitor now predicts inside `runWithDevice` for each active group, and the cache is keyed by site + device) and by the radar (`VisibleSat.view` = ok | outOfView | obstructed; `isBest` only for `ok`). The radar's runner-up list and the polar chart's runners also skip non-ok satellites. `/api/satellites/visible` and `/api/satellites/switches` use the current device's mask. `getServingMask` waits at most 3 s for the (120 s cached) map, else no filter.
+  - A tick where every candidate is filtered out has no pick (as with no satellite above 25°): no switch is predicted across it.
+- Not done: no explicit geostationary-band exclusion. The band's width is not documented, and on a young map it cannot be told apart from sky the dish has not looked at yet.
+- Verification: new `serving-mask.test.ts` (fisheye lookup, obstructed / out of view / unmeasured / no mask, no mask from a FRAME_UT map, ticks at :12/:27/:42/:57). License, lint, format, typecheck, build and frontend audits pass; `npm test` passes except the SQLite-backed test (glibc 2.28 host). Not checked against a live dish or in a browser.
+
+### Satellite geometry: observer on the WGS84 ellipsoid; NORAD ID from the satrec
+
+- Review of `satellites/` + `position/geo.ts`. Measured against the bundled TLE snapshot (10 573 sats, newest epoch 2026-12-02):
+  - `observerEcef()` puts the geodetic latitude on a 6371 km sphere, 16-21 km from the true ground point (23° / 40° / 55° N). For satellites above 25° that is a mean 1.1-1.6° (max 2.8°) az/el error, and over 120 ticks at 40° N the closest-range "serving" pick went to a different satellite 13 times (7 at 23° N).
+  - Fix: new `siteEcef()` (satellite.js `geodeticToEcf`, WGS84), used by the radar (`visible.ts`) and switch prediction (`switches.ts`). The parked position estimator keeps the spherical model, whose residual is self-consistent.
+  - The NORAD ID was read from `entries[i].l1` with `i` indexing the satrec array. `buildSatrecs` skips a TLE it cannot parse, which would shift every later ID. No entry is skipped today, but the ID now comes from `satrec.satnum` (`satNorad()`).
+  - The SNR-scale fix (entry below) also matters here: `confirmBySnr` read the 0..1 map mean as dB, so whenever SNR samples existed it answered "no 1.5 dB drop" and blocked the confirmation of predicted switches.
+- Not changed, noted for a decision: switch ticks are anchored at :00/:15/:30/:45. Published measurements put Starlink's 15 s reallocation at about :12/:27/:42/:57. The latency confirmation window (-14 s / +8 s) still covers that offset. The serving pick is the closest range above 25°: it ignores the dish's field of view, the geostationary avoidance band and the (now north-up) obstruction map, so the predicted satellite is a geometric guess.
+- Verification: `geo.test.ts` (WGS84 equator/pole radii, the 40° N offset, `satNorad`). Lint, format, typecheck, build and license pass; `npm test` passes except the SQLite-backed test (glibc 2.28 host).
+
+### Obstruction map: dish-frame (FRAME_UT) maps resampled to north-up
+
+- Problem: a real dish reports `map_reference_frame = FRAME_UT`, `max_theta_deg = 80`, `min_elevation_deg = 10`. Its grid is a fisheye around the dish's own axis (the boresight), out to 80°, not a zenith-centred north-up sky. Every consumer (direction bars, main direction, worst elevation, dome, dashboard preview, `computeObstructionStats`) read it as zenith-centred north-up with the rim at the horizon, so the direction labels were rotated and tilted.
+- Convention, settled on real data (`obs.json` + `status.json` from a dish with boresight 304° / 70°, compared with a Starlink app screenshot that showed clear sky to the north-east and obstructions from south-east round to west): the grid centre is the boresight, its top points to the boresight azimuth, and right is clockwise. Of the variants tried (no rotation; rotation by the azimuth, plus 180°, ±30/60/90°; mirrored), only this one matched: N 19 %, NE 14 %, E 3 %, SE 66 %, S 55 %, SW 98 %, W 97 %, NW 94 %. Before the fix the same data read N 100 %, SE 10 %.
+- Fix: `grpc/obstruction-frame.ts` `toEarthFrame()` resamples into the consumers' frame (inverse mapping, nearest cell; sky beyond max_theta is -1, i.e. unmeasured). FRAME_EARTH grids with `maxThetaDeg` ≠ 90 are rescaled the same way. `createObstructionMapProvider` (`client.ts`) applies it to gRPC/SSH maps. The boresight comes from one `get_status` per fetched map (a WeakMap keyed by the cached raw map). Without a boresight the map is served as reported. Agents serve their own resampled map. The result carries `referenceFrame: 'FRAME_EARTH'` and `sourceFrame`.
+- On the real map: 15 ms per resample, 621 measured cells after resampling (783 in the dish grid, because the output cells are coarser), overall 34.7 % (35.7 % before), clear 58.9 %. The persisted obstruction trend shifts accordingly from this version on.
+- Verification: new `obstruction-frame.test.ts` (boresight at the centre, top = boresight azimuth with right clockwise, an EARTH rim at 80°, pass-through, attitude parsing). Lint, format, typecheck, build, license and frontend audits pass. `npm test` passes except the SQLite-backed test (glibc 2.28 host). Not checked in a browser.
+
+### Recent obstruction events from the dish's own outages; outage parsing fixed; direction bars
+
+- "Recent obstruction events" listed `obstruction_stats` snapshots: the matrix mean saved every 30 s, the 10 OLDEST of the last hour (ascending query), so it showed one near-constant value (97.1 % before the SNR-scale fix).
+  - It now lists the dish's outages with an obstruction cause, newest first: start time and length ("Outage 3s"), amber under 5 s, red longer. New `GET /api/obstruction/outages?limit=` (`queryObstructionOutages` in `dao.ts`, scoped by group, grouped by start time because the outage seen-set is in memory and a restart writes outages still in the ring again). With none, the card says so instead of hiding. Keys `obs_recent_none`, `obs_recent_dur` in 7 languages.
+- Outage parsing: `parseDishHistory` read `startTimestamp` / `durationMs`, but `DishOutage` in `dish.protoset` has `start_timestamp_ns` / `duration_ns`, so no outage from a real dish was ever recorded. It now reads `startTimestampNs` / `durationNs` (old spellings kept as fallbacks). Whether the start is on the Unix or the GPS clock is not documented: of the two readings, ten years apart, the one nearer to now is used.
+  - Outage rows are now written with `notify: false`. They had never been written before, and an obstructed dish has many short outages, so pushing each one would flood email and webhooks. Obstruction alerts still come from the dish's alert flags and the rule engine.
+- Direction bars: a sector with no measured cells was shown as 0 % (clear) and could not be the main direction anyway; it is now `null`, drawn as an empty bar with "—".
+- `parseObstructionMap` passes through the dish's `minElevationDeg`, `maxThetaDeg`, `mapReferenceFrame` (as `referenceFrame`) and the SNR scale it chose (`snrScale`) in `/api/obstruction`. Not used in the maths yet: with `FRAME_UT` the map is relative to the dish's heading, and with `maxThetaDeg` < 90 the rim is not the horizon, which would shift the direction and worst-elevation figures. These need checking against a real dish.
+- Verification: new parser test (ns fields, Unix and GPS clocks); the outage query checked against an in-memory SQLite (`node:sqlite`): type filter, group scope, newest first. License, lint, format, typecheck, build and frontend audits pass; `npm test` passes except the SQLite-backed test (glibc 2.28 host). Not checked on a real dish or in a browser.
+
+### Obstruction map: grey sky disc instead of black
+
+- The dome on the obstruction page (`#0b1120`) and the dashboard preview (`#000`) drew the sky disc in black, which contrasted harshly with the card. Both now use `obsDiscFill()` in `obstruction.js`: slate `#334155` in the dark theme, `#64748b` in the light theme. White (clear), amber and red dots stay as they were. The dome's elevation rings are lighter (`rgba(203,213,225,…)`) so they still show on grey.
+- Verification: lint, format and `audit-frontend.js` pass. Not checked visually in a browser.
+
+### Obstruction map: normalized 0..1 SNR grid (fix for ~97 % obstruction)
+
+- Problem: after 0.10.0 a real dish showed about 97 % obstruction on the obstruction page while the dish itself reported 43.3 %, and the dashboard SNR read "0.3 dB".
+  - Current firmware sends the obstruction map as a normalized 0..1 quality per pixel (1 = full signal, 0 = obstructed). `parsers.ts` read it as dB against a 12 dB reference, so every measured cell came out at least 92 % obstructed (mean 0.3 -> 97.5 %).
+  - Until 0.10.0 the unmeasured cells counted as clear and diluted this. Leaving them out (entry below) exposed it.
+  - The map mean (0.3) was also stored in `metric_raw.snr` as dB, so the low-SNR rule (< 5 dB) could stay raised.
+- Fix:
+  - `parseObstructionMap` takes a grid whose largest measured value is <= 1.5 as normalized and maps it as `1 - snr`, the same way starlink-grpc-tools draws it. Larger values keep the 12 dB reading.
+  - A normalized grid yields no `avgSnr`, so `persistSnr` stores nothing, the dashboard SNR shows "--" and the low-SNR rule resolves.
+  - Migration `017_clear_normalized_snr.sql` clears stored `metric_raw.snr` values in 0..1. Already persisted `obstruction_stats` points are not rewritten.
+- Not verified on the real dish: the exact distribution of its grid values was not captured. Map-derived figures are expected to sit above the dish's own fraction, because the map is cumulative over the measured sky and not time-weighted.
+- Verification: new parser test (normalized grid: mapping, no `avgSnr`). License headers, lint, format, typecheck and build pass; `npm test` passes except the SQLite-backed test, which cannot load `better-sqlite3` on this host (glibc 2.28). The migration was not run here for the same reason.
+
 ### Release 0.10.0 (2026-12-10)
 
 Contents: every entry above this one, since 0.9.1. Headline: cloud registration waits for gRPC and the device ID is derived from the dish ID, so existing installs show up in the cloud under a new ID after upgrading.

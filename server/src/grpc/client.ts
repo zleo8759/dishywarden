@@ -4,6 +4,12 @@
 import type { DishState } from '../dish/state.js';
 import { deviceRegistry } from '../config/devices.js';
 import {
+  attitudeFromStatus,
+  needsEarthFrame,
+  toEarthFrame,
+  type Attitude,
+} from './obstruction-frame.js';
+import {
   createSshDishStatusProvider,
   createSshObstructionMapProvider,
   createSshDishHistoryProvider,
@@ -80,7 +86,8 @@ export type DishStatusProvider = () => Promise<DishStatus>;
  * 123x123 obstruction map. Served on demand (not every poll) since it is large
  * and changes slowly. Values are 0..1 (0 = clear sky, 1 = fully obstructed),
  * or -1 for a cell the dish has not measured (consumers skip those).
- * avgSnr is the mean of valid (>= 0) SNR measurements from the grid.
+ * avgSnr is the mean of valid (>= 0) SNR measurements, only when the grid is in
+ * dB; firmware that sends a normalized 0..1 grid leaves it undefined.
  */
 export interface ObstructionMap {
   ts: number;
@@ -88,6 +95,14 @@ export interface ObstructionMap {
   cols: number; // 123
   matrix: number[][]; // [row][col]
   avgSnr?: number; // average SNR in dB (from valid measurements)
+  minElevationDeg?: number; // dish-reported, informational
+  maxThetaDeg?: number; // zenith angle at the grid rim, informational
+  referenceFrame?: string; // FRAME_EARTH (north-up) | FRAME_UT (dish-relative)
+  snrScale?: 'normalized' | 'db'; // how the SNR grid was read
+  sourceFrame?: string; // frame the dish sent, when the matrix was resampled to FRAME_EARTH
+  /** The dish's field of view used for the resample: its boresight and how far
+   *  off it the dish maps (the original max_theta). Set for FRAME_UT maps. */
+  fov?: { azDeg: number; elDeg: number; maxThetaDeg: number };
 }
 
 export type ObstructionMapProvider = () => Promise<ObstructionMap>;
@@ -190,9 +205,36 @@ export function createObstructionMapProvider(): ObstructionMapProvider {
   return async () => {
     const spec = deviceRegistry.getActiveSpec();
     if (!spec) throw new Error('no active device group');
-    const p = spec.method === 'agent' ? agentObstruction() : sshObstruction();
-    return p();
+    // An agent resamples its own map before serving it.
+    if (spec.method === 'agent') return agentObstruction()();
+    return earthFrame(await sshObstruction()());
   };
+}
+
+/** Resampled maps, keyed by the cached raw map object, so the dish's status is
+ *  read once per fetched map (every 120 s), not on every provider call. */
+const earthFrameCache = new WeakMap<ObstructionMap, ObstructionMap>();
+
+/** Resample a dish-frame (FRAME_UT) or narrower-than-90° map into the
+ *  zenith-centred north-up frame all consumers use (obstruction-frame.ts).
+ *  FRAME_UT needs the dish's boresight, taken from a fresh get_status; if the
+ *  status or its boresight is unavailable the map is returned as reported. */
+async function earthFrame(map: ObstructionMap): Promise<ObstructionMap> {
+  if (!needsEarthFrame(map)) return map;
+  const hit = earthFrameCache.get(map);
+  if (hit) return hit;
+  let attitude: Attitude | undefined;
+  if (map.referenceFrame === 'FRAME_UT') {
+    try {
+      attitude = attitudeFromStatus((await sshStatus()()).extra);
+    } catch {
+      /* no status: leave the map in the dish's frame */
+    }
+    if (!attitude) return map; // not cached: try again on the next call
+  }
+  const out = toEarthFrame(map, attitude);
+  earthFrameCache.set(map, out);
+  return out;
 }
 
 /** Drop the in-memory obstruction-map cache (the versioned TTL closure on each

@@ -13,6 +13,9 @@ import {
   lookFromObserver,
   MIN_SERVING_ALT_KM,
   observerEcef,
+  siteEcef,
+  satNorad,
+  buildSatrecs,
 } from './geo.js';
 
 const near = (actual: number, expected: number, eps = 1e-9) =>
@@ -95,4 +98,27 @@ test('canServeDish leaves out low orbits and Direct-to-Cell satellites', () => {
   assert.equal(canServeDish('STARLINK-3571', observerEcef(10, 20, 550)), true);
   assert.equal(canServeDish('STARLINK-2253', observerEcef(10, 20, 210)), false);
   assert.equal(canServeDish('STARLINK-11181 [DTC]', observerEcef(10, 20, 360)), false);
+});
+
+test('siteEcef puts the observer on the WGS84 ellipsoid', () => {
+  const eq = siteEcef(0, 0, 0);
+  near(eq.x, 6378.137, 1e-3);
+  const pole = siteEcef(90, 0, 0);
+  near(pole.z, 6356.752, 1e-3);
+  // 40° N: about 21 km from where the spherical model puts it.
+  const a = siteEcef(40, 113, 0);
+  const b = observerEcef(40, 113, 0);
+  const off = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  assert.ok(off > 15 && off < 25, `offset ${off}`);
+});
+
+test('satNorad reads the catalog number from the satrec', () => {
+  const [rec] = buildSatrecs([
+    {
+      n: 'STARLINK-1007',
+      l1: '1 44713U 19074A   26336.50000000  .00001000  00000+0  70000-4 0  9990',
+      l2: '2 44713  53.0540 100.0000 0001500  90.0000 270.0000 15.06400000 10000',
+    },
+  ]).satrecs;
+  assert.equal(satNorad(rec), '44713');
 });

@@ -1,6 +1,6 @@
 # DishyWarden User Manual
 
-**Starlink monitoring and analysis software — version 0.10.0**
+**Starlink monitoring and analysis software — version 0.10.1**
 
 DishyWarden (package name `sl-monitor`) collects live data from your Starlink dish and router, stores it locally, analyses it, and alerts you when something goes wrong. It runs as a small background service on your computer, and you use it from a web browser.
 
@@ -273,10 +273,7 @@ The Dashboard is the home page.
 - red — **Offline**
 - grey — **No data** (collection was interrupted, so the state is unknown)
 
-**Charts** — *Latency & Loss Trend* and *Realtime Throughput*, following the Range selected in the header. Satellite switches are marked on the latency chart, in a thin strip between latency and loss:
-
-- A short, faint tick is a switch predicted from orbital data.
-- A tall tick with a dashed line through the latency curve is a confirmed switch, one where latency spiked at that moment.
+**Charts** — *Latency & Loss Trend* and *Realtime Throughput*, following the Range selected in the header. Satellite switches predicted from orbital data are marked on the latency chart as violet ticks in a thin strip between latency and loss. Only switches that latency has not confirmed are shown (the dish does not report which satellite it uses).
 
 Hover a tick to see the satellite and the time. Switches are tracked only while DishyWarden runs and a site location is set in Settings. Without a location, the chart header says so.
 

@@ -82,13 +82,32 @@ function first<T>(...vals: Array<T | undefined>): T | undefined {
  * (-1) marks a pixel the dish has never measured and stays -1 ("no data"):
  * sky it has not looked at yet, and the band around the geostationary arc
  * that Starlink never points into. Counting those as clear inflated "clear
- * view" and drew sky nobody measured as clear. REF_SNR ~ clear-sky SNR.
+ * view" and drew sky nobody measured as clear.
+ *
+ * Two scales exist. Current firmware sends a normalized 0..1 quality per pixel
+ * (1 = full signal, 0 = obstructed; starlink-grpc-tools draws it the same
+ * way). Reading that as dB against a 12 dB reference made every measured cell
+ * at least 92 % obstructed (a real dish: map mean 0.3 -> 97.5 %, while the dish
+ * itself reported 43 %). A grid whose largest measured value is <= 1.5 is taken
+ * as normalized; anything larger keeps the dB reading (REF_SNR ~ clear sky).
  */
-const REF_SNR = 12;
+const REF_SNR_DB = 12;
+const NORMALIZED_MAX = 1.5;
 const OBSTRUCTION_NO_DATA = -1;
-function snrToObstruction(snr: number): number {
+function snrToObstruction(snr: number, ref: number): number {
   if (!Number.isFinite(snr) || snr < 0) return OBSTRUCTION_NO_DATA;
-  return Math.min(1, Math.max(0, 1 - snr / REF_SNR));
+  return Math.min(1, Math.max(0, 1 - snr / ref));
+}
+
+/** GPS epoch (1980-01-06) in Unix ms, less the 18 leap seconds since. */
+const GPS_TO_UNIX_MS = 315_964_800_000 - 18_000;
+/** An outage start in ms on either the Unix or the GPS clock (firmware is not
+ *  documented on which). The two readings are ten years apart and an outage
+ *  in the dish's ring is recent, so the one nearer to now is the right one. */
+function outageEpochMs(ms: number): number {
+  const now = Date.now();
+  const gps = ms + GPS_TO_UNIX_MS;
+  return Math.abs(gps - now) < Math.abs(ms - now) ? gps : ms;
 }
 
 /**
@@ -274,7 +293,8 @@ export function parseDishStatus(resp: unknown): DishStatus {
  * Parse a dish_get_obstruction_map response into a numRows x numCols 0..1 matrix.
  * The dish returns a flat `snr` grid (123*123 = 15129); each entry is mapped
  * SNR -> obstruction. Legacy `obstructionMatrix` (already 0..1) is used as a
- * fallback if `snr` is absent. Also calculates avgSnr from valid (>= 0) measurements.
+ * fallback if `snr` is absent. Also calculates avgSnr (dB) from valid (>= 0)
+ * measurements of a dB grid; a normalized 0..1 grid has no dB average.
  */
 export function parseObstructionMap(resp: unknown): ObstructionMap {
   const r = asObj(resp);
@@ -295,11 +315,16 @@ export function parseObstructionMap(resp: unknown): ObstructionMap {
     ? numArr(node.obstructionMatrix)
     : undefined;
 
-  // Calculate average SNR from valid measurements (SNR >= 0)
+  // Measured cells only (SNR >= 0). avgSnr is a dB figure (it feeds the SNR
+  // readout and the low-SNR rule), so a normalized 0..1 grid yields none.
   let avgSnr: number | undefined;
+  let ref = REF_SNR_DB;
   if (snrArr) {
-    const validSnr = snrArr.filter((s) => s >= 0);
-    if (validSnr.length > 0) {
+    const validSnr = snrArr.filter((s) => Number.isFinite(s) && s >= 0);
+    const max = validSnr.reduce((m, v) => Math.max(m, v), 0);
+    if (validSnr.length > 0 && max <= NORMALIZED_MAX) {
+      ref = 1;
+    } else if (validSnr.length > 0) {
       avgSnr = validSnr.reduce((sum, v) => sum + v, 0) / validSnr.length;
     }
   }
@@ -311,7 +336,7 @@ export function parseObstructionMap(resp: unknown): ObstructionMap {
       const idx = i * cols + j;
       let v: number;
       if (snrArr) {
-        v = snrToObstruction(snrArr[idx] ?? -1);
+        v = snrToObstruction(snrArr[idx] ?? -1, ref);
       } else if (obstructionArr) {
         v = Math.min(1, Math.max(0, obstructionArr[idx] ?? 0));
       } else {
@@ -322,7 +347,24 @@ export function parseObstructionMap(resp: unknown): ObstructionMap {
     matrix.push(row);
   }
 
-  return { ts: Date.now(), rows, cols, matrix, avgSnr };
+  // Geometry the dish reports with the grid. Not used in the maths yet: kept so
+  // the real values can be checked (EARTH = north-up, UT = relative to the dish;
+  // max_theta_deg = zenith angle at the rim, which may be less than 90°).
+  const minElevationDeg = asNum(first(node.minElevationDeg, node.min_elevation_deg));
+  const maxThetaDeg = asNum(first(node.maxThetaDeg, node.max_theta_deg));
+  const referenceFrame = asStr(first(node.mapReferenceFrame, node.map_reference_frame));
+
+  return {
+    ts: Date.now(),
+    rows,
+    cols,
+    matrix,
+    avgSnr,
+    ...(minElevationDeg !== undefined ? { minElevationDeg } : {}),
+    ...(maxThetaDeg !== undefined ? { maxThetaDeg } : {}),
+    ...(referenceFrame !== undefined ? { referenceFrame } : {}),
+    ...(snrArr ? { snrScale: ref === 1 ? 'normalized' : 'db' } : {}),
+  };
 }
 
 /**
@@ -391,22 +433,30 @@ export function parseDishHistory(resp: unknown): DishHistory {
   // there are no .proto files in-repo (reflection is primary), so probe
   // camelCase + snake_case variants defensively. Unrecognized entries yield
   // empty arrays (no fake data); `raw` preserves the original for the viewer.
-  // start_timestamp is int64 seconds (community-documented); the > 1e12 guard
-  // tolerates a firmware that already returns ms.
+  // Real firmware (dish.protoset DishOutage) sends start_timestamp_ns and
+  // duration_ns, i.e. startTimestampNs / durationNs after the JSON-name rewrite;
+  // these were not read before, so no outage was ever recorded from a real dish.
+  // The older second/ms spellings stay as fallbacks (> 1e12 = already ms).
   const outagesArr = Array.isArray(first(h.outages, h.outagesList, h.outageList))
     ? (first(h.outages, h.outagesList, h.outageList) as unknown[])
     : [];
   const outages: DishOutage[] = [];
   for (const entry of outagesArr) {
     const o = asObj(entry);
+    const startNs = asNum(first(o.startTimestampNs, o.start_timestamp_ns));
     const startS = asNum(
       first(o.startTimestamp, o.start_timestamp, o.startTime, o.start_time, o.timestamp),
     );
-    const durMs = asNum(first(o.durationMs, o.duration_ms, o.duration));
-    const cause = asStr(first(o.triggered, o.cause, o.outageCause, o.type)) ?? 'unknown';
-    if (startS !== undefined) {
-      const startMs = startS > 1e12 ? startS : startS * 1000;
-      const d = durMs ?? 0;
+    const durNs = asNum(first(o.durationNs, o.duration_ns));
+    const durMs =
+      durNs !== undefined ? durNs / 1e6 : asNum(first(o.durationMs, o.duration_ms, o.duration));
+    const cause = asStr(first(o.cause, o.triggered, o.outageCause, o.type)) ?? 'unknown';
+    let startMs: number | undefined;
+    if (startNs !== undefined) startMs = outageEpochMs(startNs / 1e6);
+    else if (startS !== undefined) startMs = startS > 1e12 ? startS : startS * 1000;
+    if (startMs !== undefined) {
+      const d = Math.max(0, Math.round(durMs ?? 0));
+      startMs = Math.round(startMs);
       outages.push({ startMs, durationMs: d, endMs: startMs + d, cause, raw: o });
     }
   }

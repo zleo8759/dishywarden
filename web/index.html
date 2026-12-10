@@ -535,33 +535,38 @@
                     <canvas id="canvas-sky"></canvas>
                     <div class="sky-tip" id="sky-tip"></div>
                   </div>
+                  <!-- Two rows: what a dot means, then the markers drawn on the dome. -->
                   <div class="sky-legend mt-8">
-                    <span
-                      ><span class="dot" style="background: #ef4444"></span
-                      ><span x-text="t('obstructed')"></span
-                    ></span>
-                    <span
-                      ><span class="dot" style="background: #f59e0b"></span
-                      ><span x-text="t('obs_lvl_mild')"></span
-                    ></span>
-                    <span
-                      ><span class="dot" style="background: #e2e8f0"></span
-                      ><span x-text="t('clear')"></span
-                    ></span>
-                    <span
-                      ><span class="dot dot-nodata"></span><span x-text="t('sky_nodata')"></span
-                    ></span>
-                    <span x-show="obsLat != null && obsLat !== ''" :title="t('sky_geo_tip')"
-                      ><span class="dash-swatch"></span><span x-text="t('sky_geo')"></span
-                    ></span>
-                    <span
-                      ><span class="dot" style="background: #22d3ee"></span
-                      ><span x-text="t('sky_antenna')"></span
-                    ></span>
-                    <span
-                      ><span class="dot" style="background: #d946ef"></span
-                      ><span x-text="t('sky_desired')"></span
-                    ></span>
+                    <div class="sky-legend-row">
+                      <span
+                        ><span class="dot" style="background: #ef4444"></span
+                        ><span x-text="t('obstructed')"></span
+                      ></span>
+                      <span
+                        ><span class="dot" style="background: #f59e0b"></span
+                        ><span x-text="t('obs_lvl_mild')"></span
+                      ></span>
+                      <span
+                        ><span class="dot" style="background: #e2e8f0"></span
+                        ><span x-text="t('clear')"></span
+                      ></span>
+                      <span
+                        ><span class="dot dot-nodata"></span><span x-text="t('sky_nodata')"></span
+                      ></span>
+                    </div>
+                    <div class="sky-legend-row">
+                      <span x-show="obsLat != null && obsLat !== ''" :title="t('sky_geo_tip')"
+                        ><span class="dash-swatch"></span><span x-text="t('sky_geo')"></span
+                      ></span>
+                      <span
+                        ><span class="dot" style="background: #22d3ee"></span
+                        ><span x-text="t('sky_antenna')"></span
+                      ></span>
+                      <span
+                        ><span class="dot" style="background: #d946ef"></span
+                        ><span x-text="t('sky_desired')"></span
+                      ></span>
+                    </div>
                   </div>
                 </div>
                 <div class="stack">
@@ -638,21 +643,28 @@
                   <div class="chart-wrap" id="chart-obs-trend" style="height: 200px"></div>
                 </div>
 
-                <!-- Recent events -->
-                <div
-                  class="card"
-                  x-show="obsEvents.length"
-                  style="display: flex; flex-direction: column"
-                >
+                <!-- Recent events: the dish's own obstruction outages -->
+                <div class="card" style="display: flex; flex-direction: column">
                   <div class="card-header">
                     <span class="card-title" x-text="t('obs_recent')"></span>
                   </div>
-                  <div style="flex: 1; min-height: 0; max-height: 200px; overflow-y: auto">
+                  <div
+                    x-show="!obsEvents.length"
+                    class="text-sm text-dim"
+                    x-text="t('obs_recent_none')"
+                  ></div>
+                  <div
+                    x-show="obsEvents.length"
+                    style="flex: 1; min-height: 0; max-height: 200px; overflow-y: auto"
+                  >
                     <template x-for="e in obsEvents" :key="e.ts">
                       <div class="obs-event">
                         <span class="obs-event-dot" :style="'background:'+e.color"></span>
                         <span class="text-muted" x-text="fmtTime(e.ts)"></span>
-                        <span class="obs-event-val" x-text="fmtPct(e.overall)"></span>
+                        <span
+                          class="obs-event-val"
+                          x-text="e.durationMs!=null?tf('obs_recent_dur',{d:fmtDur(e.durationMs)}):'--'"
+                        ></span>
                       </div>
                     </template>
                   </div>
@@ -2995,7 +3007,7 @@
             boresight: null,
           },
           obsSev: [], // [{key:'obs_sev_clear', pct:88, color:'#4ade80'}, ...]
-          obsEvents: [], // [{ts, overall, mainDir, color}, ...]
+          obsEvents: [], // [{ts, durationMs, color}, ...] obstruction outages, newest first
           obsClearing: false, // obstruction map clear in progress (button disabled + label swapped)
           /* alignment */
           // applicable starts as null rather than false: false would flash the "not
@@ -3607,8 +3619,8 @@
                 if (typeof initSkyView === 'function') initSkyView();
                 if (typeof renderDirBars === 'function') renderDirBars();
                 this._calcObsSeverity(d.matrix);
-                this._loadObsEvents();
               }
+              this._loadObsEvents();
             } catch (e) {
               console.error('obstruction load error', e);
             }
@@ -3680,9 +3692,10 @@
             let mainDir = null,
               mainVal = -1;
             for (let i = 0; i < 8; i++) {
-              const mean = secCnt[i] ? secSum[i] / secCnt[i] : 0;
+              // A sector the dish has not measured is unknown, not clear.
+              const mean = secCnt[i] ? secSum[i] / secCnt[i] : null;
               dirs[NAMES[i]] = mean;
-              if (mean > mainVal) {
+              if (mean != null && mean > mainVal) {
                 mainVal = mean;
                 mainDir = NAMES[i];
               }
@@ -3759,12 +3772,14 @@
           },
 
           async _loadObsEvents() {
+            // The dish's own outages caused by an obstruction, newest first. Colour
+            // by length: under 5 s amber, longer red.
             try {
-              const rows = await API.get('/api/obstruction/history?limit=10');
+              const rows = await API.get('/api/obstruction/outages?limit=10');
               this.obsEvents = (rows || []).map((r) => ({
                 ts: r.ts,
-                overall: r.overall,
-                color: r.overall > 0.05 ? '#ef4444' : r.overall > 0.02 ? '#f59e0b' : '#38bdf8',
+                durationMs: r.durationMs,
+                color: r.durationMs != null && r.durationMs < 5000 ? '#f59e0b' : '#ef4444',
               }));
             } catch (e) {
               this.obsEvents = [];
@@ -3862,9 +3877,10 @@
                   ? (sats.reduce((a, s) => a + s.el, 0) / sats.length).toFixed(1) + '°'
                   : '--';
                 // Top 5 runners-up: non-best satellites that can serve a dish (not
-                // low orbit or Direct-to-Cell), sorted by elevation descending
+                // low orbit or Direct-to-Cell, and not outside this dish's view or
+                // behind an obstruction on its map), sorted by elevation descending
                 this.satData.runnersUp = sats
-                  .filter((s) => !s.isBest && !s.nonServing)
+                  .filter((s) => !s.isBest && !s.nonServing && (s.view || 'ok') === 'ok')
                   .sort((a, b) => b.el - a.el)
                   .slice(0, 5);
                 if (this.satPage > this.satTotalPages() - 1) this.satPage = 0;

@@ -195,6 +195,20 @@ test('parseObstructionMap maps the SNR grid to 0..1 obstruction', () => {
   assert.equal(m.avgSnr, 6); // mean of the measured cells only (12, 6, 0)
 });
 
+test('parseObstructionMap reads a normalized 0..1 grid (current firmware)', () => {
+  const m = parseObstructionMap({
+    dishGetObstructionMap: { numRows: 2, numCols: 2, snr: [1, 0.25, 0, -1] },
+  });
+  // 1 = full signal, 0 = obstructed; NOT dB against 12 (which would make 1 -> 0.917).
+  assert.deepEqual(m.matrix, [
+    [0, 0.75],
+    [1, -1],
+  ]);
+  // A normalized grid has no dB average: it must not feed the SNR readout or
+  // the low-SNR rule (0.4 "dB" would raise it on every sample).
+  assert.equal(m.avgSnr, undefined);
+});
+
 test('parseObstructionMap clamps a legacy obstructionMatrix and pads short grids', () => {
   const m = parseObstructionMap({
     dishGetObstructionMap: { numRows: 2, numCols: 2, obstructionMatrix: [1.5, -0.5, 0.3] },
@@ -288,6 +302,33 @@ test('parseDishHistory normalizes outages and the event log', () => {
   assert.equal(eventLog.length, 1);
   assert.equal(eventLog[0].ts, 1_800_000_000_000);
   assert.equal(eventLog[0].eventType, 'REBOOT');
+});
+
+test('parseDishHistory reads the real DishOutage fields (ns, Unix or GPS clock)', () => {
+  const now = Date.now();
+  const unixNs = String(now - 60_000) + '000000';
+  const gpsNs = String(now - 120_000 - (315_964_800_000 - 18_000)) + '000000';
+  const h = parseDishHistory({
+    dishGetHistory: {
+      current: 0,
+      outages: [
+        { cause: 'OBSTRUCTED', startTimestampNs: unixNs, durationNs: '2500000000' },
+        {
+          cause: 'NO_SCHEDULE',
+          startTimestampNs: gpsNs,
+          durationNs: '1000000000',
+          didSwitch: true,
+        },
+      ],
+    },
+  });
+  const o = h.outages ?? [];
+  assert.equal(o.length, 2);
+  assert.ok(Math.abs(o[0].startMs - (now - 60_000)) < 5);
+  assert.equal(o[0].durationMs, 2500);
+  assert.equal(o[0].cause, 'OBSTRUCTED');
+  assert.ok(Math.abs(o[1].startMs - (now - 120_000)) < 5);
+  assert.equal(o[1].durationMs, 1000);
 });
 
 test('parseDishHistory tolerates an empty response', () => {

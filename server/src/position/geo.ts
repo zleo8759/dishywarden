@@ -14,7 +14,7 @@
  * solver's azOff/elOff free parameters, so no quaternion transform is needed
  * for the core solve.
  */
-import { twoline2satrec, propagate, gstime, eciToEcf } from 'satellite.js';
+import { twoline2satrec, propagate, gstime, eciToEcf, geodeticToEcf } from 'satellite.js';
 import type { TleEntry } from '../tle/fetcher.js';
 import type { SatEcefCache, Vec3 } from './types.js';
 
@@ -111,6 +111,30 @@ export function observerEcef(latDeg: number, lonDeg: number, altKm: number): Vec
   const co = Math.cos(lon);
   const so = Math.sin(lon);
   return { x: r * cl * co, y: r * cl * so, z: r * sl };
+}
+
+/**
+ * Observer ECEF (km) on the WGS84 ellipsoid, for looking at REAL satellite
+ * positions (the visible-sat radar, switch prediction). observerEcef() puts a
+ * geodetic latitude on a sphere, which is 16-21 km off the true ground point
+ * at mid latitudes: 1-3° of error in a satellite's az/el, and at 40° N about
+ * one closest-range pick in nine went to a different satellite. The position
+ * estimator keeps the spherical model (its residual is self-consistent).
+ */
+export function siteEcef(latDeg: number, lonDeg: number, altKm: number): Vec3 {
+  const p = geodeticToEcf({
+    latitude: (latDeg * Math.PI) / 180,
+    longitude: (lonDeg * Math.PI) / 180,
+    height: altKm,
+  } as Parameters<typeof geodeticToEcf>[0]);
+  return { x: p.x, y: p.y, z: p.z };
+}
+
+/** NORAD catalog number of a parsed TLE, read from the satrec itself so it can
+ *  never fall out of step with the entries array. */
+export function satNorad(satrec: SatRec): string {
+  const n = String((satrec as { satnum?: unknown }).satnum ?? '').trim();
+  return n || '—';
 }
 
 /** ENU basis columns (E, N, U) in ECEF for a geodetic observer (deg). */

@@ -38,10 +38,9 @@ function initLatencyChart() {
 
   // Two stacked panels on one time axis: latency on top, loss as thin bars in a
   // short strip below. On a shared panel a 3 % loss blip was drawn as tall as
-  // the latency curve and drowned it. Between them a thin strip carries a tick
-  // per satellite switch: tall and bright when latency confirmed it, short and
-  // faint when it is predicted only. Confirmed switches also get a vertical
-  // line through the latency panel.
+  // the latency curve and drowned it. Between them a thin strip carries one
+  // violet tick per predicted satellite switch that latency has not confirmed
+  // (confirmed switches are not drawn; no vertical lines).
   const x = (gridIndex, labels) => ({
     type: 'time',
     gridIndex,
@@ -61,7 +60,7 @@ function initLatencyChart() {
     },
     axisPointer: { link: [{ xAxisIndex: 'all' }] },
     legend: {
-      data: [t('latency'), t('loss'), t('sat_switch'), t('sat_switch_predicted')],
+      data: [t('latency'), t('loss'), t('sat_switch')],
       bottom: 0,
       textStyle: { color: c.dim, fontSize: 11 },
     },
@@ -125,47 +124,14 @@ function initLatencyChart() {
         itemStyle: { color: '#ef4444' },
       },
       {
-        // Carries no points: the switches are its markLine, so the legend
-        // entry still shows and hides them.
-        name: t('sat_switch'),
-        type: 'line',
-        data: [],
-        itemStyle: { color: c.dim },
-        lineStyle: { color: c.dim, type: 'dashed', width: 1 },
-        markLine: {
-          symbol: 'none',
-          lineStyle: { color: c.dim, type: 'dashed', width: 1 },
-          label: { show: false },
-          tooltip: {
-            formatter: (p) =>
-              t('sat_switch') +
-              (p.name ? ': ' + p.name : '') +
-              '<br/>' +
-              new Date(p.value).toLocaleTimeString(),
-          },
-          data: [],
-        },
-      },
-      {
-        // The confirmed switches' ticks in the strip. Same name as the line
-        // series above, so one legend entry shows and hides both.
+        // One tick per predicted switch, in the strip between the panels.
         name: t('sat_switch'),
         type: 'scatter',
         xAxisIndex: 2,
         yAxisIndex: 2,
         symbol: 'rect',
         symbolSize: [2, 10],
-        itemStyle: { color: c.dim },
-        data: [],
-      },
-      {
-        name: t('sat_switch_predicted'),
-        type: 'scatter',
-        xAxisIndex: 2,
-        yAxisIndex: 2,
-        symbol: 'rect',
-        symbolSize: [1, 5],
-        itemStyle: { color: c.muted, opacity: 0.8 },
+        itemStyle: { color: SAT_SWITCH_COLOR, opacity: 0.9 },
         data: [],
       },
     ],
@@ -208,6 +174,10 @@ function latencyTooltip(params) {
   }
   return lines.join('<br/>');
 }
+
+/** Satellite-switch ticks on the latency chart: violet, apart from latency
+ *  (blue), loss (red) and the 100 ms line (amber). */
+const SAT_SWITCH_COLOR = '#a855f7';
 
 /* ---- Throughput Chart (dual-area) ---- */
 function initThroughputChart() {
@@ -545,24 +515,17 @@ async function refreshDashboardCharts() {
     const dlData = seriesWithGaps(tl.points, tl.gaps, (p) => p.downBps);
     const ulData = seriesWithGaps(tl.points, tl.gaps, (p) => p.upBps);
 
-    // Satellite switches: confirmed ones as vertical lines plus a tall tick,
-    // predicted ones as a short tick. Its own try/catch: the monitor may have
-    // written nothing yet, and missing switches must not cost us the
-    // latency/loss curves.
-    let swLines = [],
-      swConfirmed = [],
-      swPredicted = [];
+    // Satellite switches: one tick per predicted switch that latency has not
+    // confirmed; confirmed ones are not drawn. Its own try/catch: the
+    // monitor may have written nothing yet, and missing switches must not cost
+    // us the latency/loss curves.
+    let swPoints = [];
     try {
       const sw = await API.get('/api/satellites/switches/history?from=' + from + '&to=' + now);
       if (sw && Array.isArray(sw.switches)) {
+        // Only switches latency has not confirmed (confirmed === false).
         for (const s of sw.switches) {
-          const name = s.name || s.noradId || '';
-          if (s.confirmed === false) {
-            swPredicted.push([s.t, 0.5, name]);
-          } else {
-            swConfirmed.push([s.t, 0.5, name]);
-            swLines.push({ xAxis: s.t, name });
-          }
+          if (s.confirmed === false) swPoints.push([s.t, 0.5, s.name || s.noradId || '']);
         }
       }
       // The monitor does nothing without a site: say so beside the chart.
@@ -582,9 +545,7 @@ async function refreshDashboardCharts() {
         series: [
           { data: latData, markArea },
           { data: lossData, markArea: { ...markArea, label: { show: false } } },
-          { markLine: { data: swLines } },
-          { data: swConfirmed },
-          { data: swPredicted },
+          { data: swPoints },
         ],
       });
     }
@@ -597,7 +558,7 @@ async function refreshDashboardCharts() {
     const has = (d) => d.some((x) => x[1] != null);
     setDashboardChartState(
       'latency',
-      has(latData) || has(lossData) || swLines.length ? 'ready' : 'empty',
+      has(latData) || has(lossData) || swPoints.length ? 'ready' : 'empty',
     );
     setDashboardChartState('throughput', has(dlData) || has(ulData) ? 'ready' : 'empty');
     dashShownRange = SL.rangeH;
