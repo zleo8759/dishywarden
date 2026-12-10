@@ -4,7 +4,7 @@
 
 ## Recently completed
 
-### Release 0.10.0 (in preparation, not published)
+### Release 0.10.0 (2026-12-10)
 
 Contents: every entry above this one, since 0.9.1. Headline: cloud registration waits for gRPC and the device ID is derived from the dish ID, so existing installs show up in the cloud under a new ID after upgrading.
 
@@ -12,7 +12,9 @@ Contents: every entry above this one, since 0.9.1. Headline: cloud registration 
 - **Verified** in a `node:22-bookworm-slim` container (this host's glibc 2.28 cannot load the SQLite module): `npm run check` (269 tests, all pass), `test:package`, `test:uninstall`.
 - **Packages** (built in the same container with `--init`; without it the stopped server is left as an unreaped zombie and the Linux smoke test's `stop` times out): Linux x64/arm64 and macOS arm64/x64 (full and platform packages), main package (`app.zip` / `app.tar.gz`), source archive, npm stage `dist-pack/sl-monitor-0.10.0`. Linux x64 smoke test passed (start via launcher, `/api/version` = 0.10.0, relaunch, stop). Not tested: Linux arm64 and macOS (need such a host). No Windows package yet (Windows only).
 - **Release notes**: `dist-pack/release-notes-0.10.0.md`. `release:github --dry-run` lists 10 packages and `SHA256SUMS-linux.txt`.
-- **Before publishing**: (1) on the cloud server, clean up the old random device IDs so their stopped heartbeats do not send "device offline" notifications; (2) a GitHub token with contents write for `release:github`, and a valid npm token (`npm whoami` currently answers 401; the account needs 2FA or an automation token to publish). Publishing to npm makes installed copies upgrade within the hour.
+- **Cloud**: before publishing, the operator turned off the cloud server's notifications so that the old random device IDs, which stop reporting after the upgrade, raise no "device offline" emails or webhooks. Old IDs are UUID version 4; IDs derived from the dish are version 8.
+- **GitHub release** [v0.10.0](https://github.com/zleo8759/dishywarden/releases/tag/v0.10.0) "DishyWarden 0.10.0" (tag on `main` at `f7bc226`): 4 full packages, 2 main packages, 4 Linux/macOS platform packages, `SHA256SUMS-linux.txt`; uploaded sizes match the local files. Created as a draft first. A PATCH sending only `name` left the draft without its tag, so it went live as `untagged-…`; a second PATCH with `tag_name` / `target_commitish` created `v0.10.0`. No Windows package yet.
+- **npm**: `sl-monitor@0.10.0` published from `dist-pack/sl-monitor-0.10.0` (main package only, 135 files, dependencies unchanged from 0.9.1, so portable installs can upgrade online), with the token in `~zhf/.npm_token` (the one in `~/.npmrc` is no longer valid). The registry listed it as `latest` about 6.5 minutes later; the downloaded tarball matches the published shasum, has version 0.10.0, 135 files, `dish-identity.js`, the TLE snapshot and `uninstall.mjs`. Installed copies upgrade at their next check.
 
 ### Cloud registration waits for gRPC; device ID derived from the dish ID
 
