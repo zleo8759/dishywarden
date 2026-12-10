@@ -4,6 +4,16 @@
 
 ## Recently completed
 
+### Release 0.10.0 (in preparation, not published)
+
+Contents: every entry above this one, since 0.9.1. Headline: cloud registration waits for gRPC and the device ID is derived from the dish ID, so existing installs show up in the cloud under a new ID after upgrading.
+
+- **Version**: `package.json` / `package-lock.json` 0.10.0 and the user manual's version line. The server workspace stays at 0.7.0, as before.
+- **Verified** in a `node:22-bookworm-slim` container (this host's glibc 2.28 cannot load the SQLite module): `npm run check` (269 tests, all pass), `test:package`, `test:uninstall`.
+- **Packages** (built in the same container with `--init`; without it the stopped server is left as an unreaped zombie and the Linux smoke test's `stop` times out): Linux x64/arm64 and macOS arm64/x64 (full and platform packages), main package (`app.zip` / `app.tar.gz`), source archive, npm stage `dist-pack/sl-monitor-0.10.0`. Linux x64 smoke test passed (start via launcher, `/api/version` = 0.10.0, relaunch, stop). Not tested: Linux arm64 and macOS (need such a host). No Windows package yet (Windows only).
+- **Release notes**: `dist-pack/release-notes-0.10.0.md`. `release:github --dry-run` lists 10 packages and `SHA256SUMS-linux.txt`.
+- **Before publishing**: (1) on the cloud server, clean up the old random device IDs so their stopped heartbeats do not send "device offline" notifications; (2) a GitHub token with contents write for `release:github`, and a valid npm token (`npm whoami` currently answers 401; the account needs 2FA or an automation token to publish). Publishing to npm makes installed copies upgrade within the hour.
+
 ### Cloud registration waits for gRPC; device ID derived from the dish ID
 
 - **When**: a device group is registered with the cloud server (and sends heartbeats) only after its dish has answered over gRPC this boot, i.e. the collector's first successful `get_status` (`noteDishId` in `collector/index.ts`, kept in memory by the new `heartbeat/dish-identity.ts`). Before that, `tick()` checks again every 5 s instead of waiting a full interval, and the status reads "waiting for a successful gRPC connection to the dish". When a dish ID first appears or changes, the next tick registers at once (`onDishIdChange` sets `lastRunTs = 0`). Deactivating a group, or stopping the collector, forgets its dish ID. `registerNow` covers only connected groups, and the routes call it only when `canRegister()` is true, so saving push settings before the dish answers does not show a "register failed" toast.

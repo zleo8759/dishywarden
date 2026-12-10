@@ -1,6 +1,6 @@
 {
   "name": "sl-monitor",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "Starlink monitoring and analysis (Node.js + SQLite + Web)",
   "license": "LGPL-3.0-or-later",
   "author": "Leo Zhang <zleo8759@gmail.com>",

@@ -1,6 +1,6 @@
 # DishyWarden User Manual
 
-**Starlink monitoring and analysis software — version 0.9.1**
+**Starlink monitoring and analysis software — version 0.10.0**
 
 DishyWarden (package name `sl-monitor`) collects live data from your Starlink dish and router, stores it locally, analyses it, and alerts you when something goes wrong. It runs as a small background service on your computer, and you use it from a web browser.
 
