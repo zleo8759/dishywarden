@@ -4997,7 +4997,9 @@
                 : push;
             }
             if (!s.hb.hbNotifyOffline) return t('ops_off');
-            if (!this.hbDeviceId) return t('cm_nodevice_short');
+            if (!this.hbDeviceGroup) return t('cm_nodevice_short');
+            // The device ID comes from the dish over gRPC; no registration before.
+            if (!this.hbDeviceId) return t('cm_waitdish_short');
             if (!this.hbEffContacts.email && !this.hbEffContacts.webhookUrl)
               return t('cm_nocontact_short');
             if (!this.hbHasKey) return t('ops_hb_nokey');

@@ -12,11 +12,12 @@ import {
 import { gatherAgentTokenInfo } from '../auth/agent-token.js';
 import { contactsFromPush, type HeartbeatContacts } from './contacts.js';
 import { isNotifyLang, type NotifyLang } from '../alerts/messages.js';
+import { deviceCodeFromDishId, dishIdOf } from './dish-identity.js';
 
 // Plaintext request bodies for the heartbeat server API
 // (docs/superpowers/api.yaml: RegisterRequest / HeartbeatRequest). They are
 // sealed by crypto.ts before sending. device_code is the device ID of the
-// active device group (deviceCodeFor).
+// active device group, derived from its dish's gRPC device ID (deviceCodeFor).
 
 export type { HeartbeatContacts };
 
@@ -56,82 +57,53 @@ export interface HeartbeatRequest {
 }
 
 /**
- * The device ID reported to the cloud (the server's device_code): one random
- * UUID per device group, minted when first needed and never changed after. It
- * is not a setting — nothing can edit it — and it belongs to exactly one
- * group: another group gets another ID, and a deleted group's ID is dropped.
+ * The device ID reported to the cloud (the server's device_code) for a device
+ * group: derived from the ID of the dish the group reached over gRPC
+ * (deviceCodeFromDishId). null until the group's first successful get_status
+ * this boot — such a group is not registered and sends no heartbeat.
  *
- * Stored as { groupId: uuid } in app_config `device_codes`. Installs from
- * before this had one install-wide ID (`install_id`); the first group to need
- * an ID inherits it, so a device already registered keeps its identity.
+ * Installs from before this kept a random UUID per group (app_config
+ * `device_codes` / `install_id`); those are no longer used.
  */
-export function deviceCodeFor(groupId: string): string {
-  let codes: Record<string, string> = {};
-  try {
-    const raw = JSON.parse(getConfig('device_codes') || '{}');
-    if (raw && typeof raw === 'object' && !Array.isArray(raw)) codes = raw;
-  } catch {
-    /* corrupt — start over */
-  }
-  // Forget the IDs of groups that no longer exist (never the one asked for).
-  const alive = new Set(getDeviceGroups().map((g) => g.id));
-  let changed = false;
-  for (const id of Object.keys(codes)) {
-    if (id !== groupId && !alive.has(id)) {
-      delete codes[id];
-      changed = true;
-    }
-  }
-  if (!codes[groupId]) {
-    const legacy = getConfig('install_id');
-    const taken = new Set(Object.values(codes));
-    codes[groupId] = legacy && !taken.has(legacy) ? legacy : crypto.randomUUID();
-    changed = true;
-  }
-  if (changed) setConfig('device_codes', JSON.stringify(codes));
-  return codes[groupId];
+export function deviceCodeFor(groupId: string): string | null {
+  const dishId = dishIdOf(groupId);
+  return dishId ? deviceCodeFromDishId(dishId) : null;
 }
 
 /**
  * The device secret reported with every register and heartbeat: 32 random
- * bytes (base64url, 43 chars) per device group, minted when first needed and
- * kept in app_config `device_secrets` as { groupId: secret }. It only ever
- * leaves the machine inside the sealed (RSA-OAEP + AES-GCM) envelope.
+ * bytes (base64url, 43 chars) per device ID, minted when first needed and kept
+ * in app_config `device_secrets_by_code` as { deviceCode: secret }. It only
+ * ever leaves the machine inside the sealed (RSA-OAEP + AES-GCM) envelope.
+ * Keyed by device ID, not group, so two groups reaching the same dish report
+ * with the same secret.
  *
  * The heartbeat server binds the first secret it sees to the device_code and
- * refuses that device_code without it afterwards. Losing it (e.g. a wiped
- * local DB) therefore locks the device out until the server operator clears
- * the binding (DELETE /api/v1/devices/:code/secret); the next register then
- * binds the new secret.
+ * refuses that device_code without it afterwards. Since the device ID follows
+ * the dish, losing the secret (e.g. a wiped local DB, or the same dish
+ * monitored from another install) locks the device out until the server
+ * operator clears the binding (DELETE /api/v1/devices/:code/secret); the next
+ * register then binds the new secret.
  */
-export function deviceSecretFor(groupId: string): string {
+export function deviceSecretFor(code: string): string {
   let secrets: Record<string, string> = {};
   try {
-    const raw = JSON.parse(getConfig('device_secrets') || '{}');
+    const raw = JSON.parse(getConfig('device_secrets_by_code') || '{}');
     if (raw && typeof raw === 'object' && !Array.isArray(raw)) secrets = raw;
   } catch {
     /* corrupt — start over */
   }
-  const alive = new Set(getDeviceGroups().map((g) => g.id));
-  let changed = false;
-  for (const id of Object.keys(secrets)) {
-    if (id !== groupId && !alive.has(id)) {
-      delete secrets[id];
-      changed = true;
-    }
-  }
-  const cur = secrets[groupId];
-  if (typeof cur !== 'string' || !/^[A-Za-z0-9_-]{32,128}$/.test(cur)) {
-    secrets[groupId] = crypto.randomBytes(32).toString('base64url');
-    changed = true;
-  }
-  if (changed) setConfig('device_secrets', JSON.stringify(secrets));
-  return secrets[groupId];
+  const cur = secrets[code];
+  if (typeof cur === 'string' && /^[A-Za-z0-9_-]{32,128}$/.test(cur)) return cur;
+  secrets[code] = crypto.randomBytes(32).toString('base64url');
+  setConfig('device_secrets_by_code', JSON.stringify(secrets));
+  return secrets[code];
 }
 
 /** The active device group and its device ID; null when no group is active —
- *  then there is no device to monitor and nothing is reported. */
-export function getActiveDevice(): { groupId: string; name: string; code: string } | null {
+ *  then there is no device to monitor and nothing is reported. `code` is null
+ *  while the group's dish has not answered over gRPC yet. */
+export function getActiveDevice(): { groupId: string; name: string; code: string | null } | null {
   const id = getActiveDeviceGroupId();
   const group = id ? getDeviceGroups().find((g) => g.id === id) : undefined;
   return group ? { groupId: group.id, name: group.name, code: deviceCodeFor(group.id) } : null;
@@ -214,7 +186,7 @@ export async function buildRegister(): Promise<{ body: RegisterRequest; fingerpr
     notify_methods: methods,
     webhook_url: contacts.webhookUrl,
     email_address: contacts.email,
-    device_secret: device ? deviceSecretFor(device.groupId) : '',
+    device_secret: device?.code ? deviceSecretFor(device.code) : '',
     lang: cloudLang(),
     timestamp: Math.floor(Date.now() / 1000),
   };
@@ -232,6 +204,6 @@ export function buildHeartbeat(): HeartbeatRequest {
   return {
     device_code: device?.code ?? '',
     timestamp: Math.floor(Date.now() / 1000),
-    device_secret: device ? deviceSecretFor(device.groupId) : '',
+    device_secret: device?.code ? deviceSecretFor(device.code) : '',
   };
 }

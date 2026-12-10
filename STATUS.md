@@ -4,6 +4,14 @@
 
 ## Recently completed
 
+### Cloud registration waits for gRPC; device ID derived from the dish ID
+
+- **When**: a device group is registered with the cloud server (and sends heartbeats) only after its dish has answered over gRPC this boot, i.e. the collector's first successful `get_status` (`noteDishId` in `collector/index.ts`, kept in memory by the new `heartbeat/dish-identity.ts`). Before that, `tick()` checks again every 5 s instead of waiting a full interval, and the status reads "waiting for a successful gRPC connection to the dish". When a dish ID first appears or changes, the next tick registers at once (`onDishIdChange` sets `lastRunTs = 0`). Deactivating a group, or stopping the collector, forgets its dish ID. `registerNow` covers only connected groups, and the routes call it only when `canRegister()` is true, so saving push settings before the dish answers does not show a "register failed" toast.
+- **Device ID**: `device_code` = SHA-256 of `dishywarden-device:` plus the lower-cased gRPC `DeviceInfo.id`, formatted as a UUID (version 8) by `deviceCodeFromDishId`. The same dish gets the same ID on every install, and the raw dish ID never leaves the machine. The old random per-group IDs (`app_config.device_codes` / `install_id`) are no longer read, so existing installs register under a new ID once and the old entry on the cloud goes offline.
+- **Secret**: `deviceSecretFor` is now keyed by device ID (`app_config.device_secrets_by_code`) rather than by group, so two groups pointing at the same dish share one secret. Caveat: because the ID follows the dish, a wiped local DB, or a second install monitoring the same dish, presents a new secret for an ID the cloud has already bound, and is refused until the cloud operator clears the binding (`DELETE /api/v1/devices/:code/secret`).
+- **UI**: the operations summary shows "Waiting for dish connection" (new key `cm_waitdish_short`, 7 languages) when a group is active but its dish has not answered yet. `GET /api/config/heartbeat` returns `deviceId: null` in that state.
+- **Verification**: new `heartbeat/dish-identity.test.ts`. License, lint, format, typecheck, build and the frontend audits pass. `npm test` passes except the SQLite-backed tests, which cannot load `better-sqlite3` on this host (glibc 2.28).
+
 ### Obstruction map: unmeasured sky and the geostationary avoidance band
 
 - Problem:

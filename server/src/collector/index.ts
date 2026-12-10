@@ -25,6 +25,7 @@ import {
   seedHistoryTs,
 } from './persist.js';
 import { recordLinkFailure, markLinkOk } from './link-fail.js';
+import { noteDishId, forgetDishId } from '../heartbeat/dish-identity.js';
 import { classifyAlert } from '../alerts/classify.js';
 import { raiseAlert, resolveAlert, reconcileDeviceAlerts } from '../alerts/lifecycle.js';
 import {
@@ -203,12 +204,14 @@ export function stopCollector(): void {
   // survive that. Deactivating or deleting a group closes its alerts
   // explicitly (closeDeviceAlerts in the API routes).
   devices.clear();
+  forgetDishId();
 }
 
 /** Forget one device's in-memory state (it was deactivated); the collector
  *  stops altogether once no group is active. */
 export function stopCollectingDevice(deviceId: string): void {
   devices.delete(deviceId);
+  forgetDishId(deviceId);
   if (!getActiveDeviceGroupIds().length) stopCollector();
 }
 
@@ -242,6 +245,9 @@ async function poll(deviceId: string): Promise<void> {
     // A successful get_status means the SSH/gRPC link is up — reset the
     // link-failure dedup state so the next failure is a fresh ok->fail edge.
     markLinkOk();
+    // The dish answered: its ID is what the cloud registration is keyed on,
+    // and registration waits for it (heartbeat/dish-identity.ts).
+    noteDishId(deviceId, s.deviceId);
     state.latestStatus = s;
     detectEvents(s, state, deviceId);
     insertMetric(s);

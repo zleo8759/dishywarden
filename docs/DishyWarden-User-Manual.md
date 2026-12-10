@@ -489,7 +489,7 @@ Each channel has its own **Enabled** switch and **Minimum severity** (*Follow gl
 
 If the whole site loses power or internet, it cannot tell you so itself. With heartbeat reporting, DishyWarden periodically sends an encrypted heartbeat to a heartbeat server; when the heartbeats stop, the server notifies you.
 
-1. Activate a device group first (the device ID belongs to one group and is generated automatically).
+1. Activate a device group first. Nothing is registered until DishyWarden has reached the dish over gRPC: the device ID is derived from the dish's own ID, so the same dish always reports under the same ID. Until then the status shows *Waiting for dish connection*.
 2. Turn on **Enable heartbeat reporting** and enter the **Heartbeat server URL** (must start with `https://`).
 3. Under **Notify through**, the server uses the first recipient of your first enabled email channel (preferring a *Sent by cloud* email channel) and your first enabled **https** webhook. Edit your push channels to change them.
 4. The switch next to the card title turns offline notifications on or off. It is **off** by default; when off, the server only records that the device is alive.

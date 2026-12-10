@@ -20,6 +20,7 @@ import {
   getActiveDevice,
   heartbeatIntervalS,
 } from '../heartbeat/payload.js';
+import { dishIdOf, onDishIdChange } from '../heartbeat/dish-identity.js';
 
 /**
  * Encrypted heartbeat reporting to the heartbeat server
@@ -29,8 +30,11 @@ import {
  *   POST /api/v1/heartbeat         — 200 { ack, server_time }
  * Both bodies are sealed into an EncryptedPayload (heartbeat/crypto.ts).
  *
- * Every active device group is registered as soon as the service starts, with
- * or without alert push configured. Without push channels the register carries
+ * An active device group is registered only once its dish has answered over
+ * gRPC (first successful get_status this boot), and its device_code is derived
+ * from the dish's own device ID (heartbeat/dish-identity.ts). Until then the
+ * group is neither registered nor reported. This is with or without alert
+ * push configured. Without push channels the register carries
  * no contacts and both notify flags false, so the server only tracks liveness.
  * Once push is configured, the register carries the push contacts and the
  * "heartbeat lost" choice (set on the alert push card), and the cloud server
@@ -52,6 +56,7 @@ const REGISTER_PATH = '/api/v1/devices/register';
 const HEARTBEAT_PATH = '/api/v1/heartbeat';
 
 let timer: NodeJS.Timeout | null = null;
+let stopDishListener: (() => void) | null = null;
 let lastRunTs = 0;
 let running = false;
 /** Per device group: fingerprint of the last register the server accepted this
@@ -83,6 +88,29 @@ export interface HeartbeatStatus {
   } | null;
 }
 const status: HeartbeatStatus = { registered: false, lastOkTs: null, report: null, reach: null };
+
+const NOT_CONNECTED = 'waiting for a successful gRPC connection to the dish';
+
+/** Active device groups whose dish has answered over gRPC this boot: only
+ *  these are registered and report heartbeats. */
+function connectedGroupIds(): string[] {
+  return getActiveDeviceGroupIds().filter((id) => dishIdOf(id) != null);
+}
+
+/** Some active device group can register now (its dish answered over gRPC). */
+export function canRegister(): boolean {
+  return connectedGroupIds().length > 0;
+}
+
+function notConnectedReport(): void {
+  status.report = {
+    ts: Date.now(),
+    ok: false,
+    kind: 'register',
+    status: null,
+    error: NOT_CONNECTED,
+  };
+}
 
 export function getHeartbeatStatus(): HeartbeatStatus {
   return status;
@@ -282,6 +310,12 @@ async function ensureRegistered(base: string): Promise<boolean> {
     };
     return false;
   }
+  // No register before the dish has answered over gRPC: the device ID is
+  // derived from the dish's own ID.
+  if (!device.code) {
+    notConnectedReport();
+    return false;
+  }
   const reg = await buildRegister();
   if (reg.fingerprint === registeredFp.get(device.groupId)) return true;
   const r = await post(endpoint(base, REGISTER_PATH), reg.body, base);
@@ -323,7 +357,7 @@ async function runCycle(base: string): Promise<PostResult | null> {
 async function runAllCycles(base: string): Promise<PostResult | null> {
   let last: PostResult | null = null;
   let failed: typeof status.report = null;
-  for (const id of getActiveDeviceGroupIds()) {
+  for (const id of connectedGroupIds()) {
     last = await runWithDevice(id, () => runCycle(base));
     if (!last?.ok && !failed) failed = status.report;
   }
@@ -342,9 +376,15 @@ export async function registerNow(): Promise<{
   error: string | null;
 }> {
   forgetRegistration();
-  let ok = getActiveDeviceGroupIds().length > 0;
+  // Groups whose dish has not answered yet register by themselves once it does.
+  const ids = connectedGroupIds();
+  if (!ids.length) {
+    notConnectedReport();
+    return { ok: false, status: null, error: NOT_CONNECTED };
+  }
+  let ok = true;
   let failed: typeof status.report = null;
-  for (const id of getActiveDeviceGroupIds()) {
+  for (const id of ids) {
     if (!(await runWithDevice(id, () => ensureRegistered(heartbeatUrl())))) {
       ok = false;
       failed ??= status.report;
@@ -428,6 +468,12 @@ function tick(): void {
   if (!isAllowedHeartbeatUrl(base)) return;
   // Always on: no device group, no device to report.
   if (!getActiveDeviceGroupIds().length) return;
+  // Nothing to register until a dish has answered over gRPC; check again on
+  // the next tick rather than waiting a whole interval.
+  if (!connectedGroupIds().length) {
+    notConnectedReport();
+    return;
+  }
   const now = Date.now();
   if (now - lastRunTs < effectiveIntervalS() * 1000) return;
   lastRunTs = now;
@@ -454,8 +500,13 @@ export function startHeartbeatMonitor(): void {
   } catch {
     /* never block boot on this */
   }
+  // A dish answered over gRPC for the first time (or another dish is now behind
+  // a group): register on the next tick instead of after a whole interval.
+  stopDishListener = onDishIdChange(() => {
+    lastRunTs = 0;
+  });
   timer = setInterval(tick, TICK_MS);
-  // Register right after boot.
+  // Register right after boot, once the dish has answered.
   setTimeout(tick, 1_000);
 }
 
@@ -464,4 +515,6 @@ export function stopHeartbeatMonitor(): void {
     clearInterval(timer);
     timer = null;
   }
+  stopDishListener?.();
+  stopDishListener = null;
 }

@@ -20,6 +20,7 @@ import {
   sendTestHeartbeat,
   checkHeartbeatHealth,
   registerNow,
+  canRegister,
   ensureServerKey,
   serverKeyCheck,
 } from '../collector/heartbeat.js';
@@ -994,7 +995,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     return {
       data: {
         url: heartbeatUrl(),
-        // The ID of the active device group (null without one); read-only.
+        // The device ID of the active device group, derived from its dish's
+        // gRPC device ID: null without a group or before the dish answered.
         deviceId: getActiveDevice()?.code ?? null,
         deviceGroup: getActiveDevice()?.name ?? null,
         interval: heartbeatIntervalS(),
@@ -1035,7 +1037,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     // Registration is always on: re-register now so the notify choices and
     // the push contacts reach the cloud server at once. The settings are saved
     // either way; the result is reported.
-    return { data: { ok: true, register: getActiveDevice() ? await registerNow() : null } };
+    return { data: { ok: true, register: canRegister() ? await registerNow() : null } };
   });
 
   // The language picked in the browser, reported by the page on load and on every
@@ -1048,7 +1050,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     if (getConfig('ui_lang') !== lang) {
       setConfig('ui_lang', lang);
       setPushUiLang(lang);
-      if (getActiveDevice()) void registerNow().catch(() => null);
+      if (canRegister()) void registerNow().catch(() => null);
     }
     return { data: { ok: true } };
   });
