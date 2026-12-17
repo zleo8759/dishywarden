@@ -4,6 +4,13 @@
 
 ## Recently completed
 
+### Display name "SL Monitor" → "DishyWarden"; stale offline-page command fixed
+
+- Finished the rename for user-facing text the earlier npm/CLI rename had left behind. The real bug: `web/offline.html` (the "service stopped" page) told users to run `sl-monitor start` (English and Chinese) — a command that no longer exists after a fresh `dishywarden` install; it now says `dishywarden start`. (The i18n copy of that string had already been renamed; offline.html kept its own hardcoded duplicates.)
+- The old product display name "SL Monitor" was replaced with "DishyWarden" everywhere it is shown or commented: the email subject prefix (`alerts/push.ts`, now `[DishyWarden]`), the startup log line (`index.ts`), the three autostart handlers and their messages (`platform/{win32,linux,darwin}.mjs`; the Linux systemd `Description` is now `DishyWarden background service`), the `restart.*` / `install-deps.*` helper-script banners, `server/.env.example`, the version-mismatch errors (`db/native.ts`, `platform.mjs`), `THIRD-PARTY-NOTICES.md`, the example webhook placeholder in `index.html`, and the frontend file-header comments / stylesheet banner.
+- Functional identifiers were deliberately left unchanged: the config dir `~/.config/sl-monitor/`, `sl_monitor.db`, the service IDs `sl-monitor.service` and `com.sl-monitor.autostart`, the `sl-monitor-platform-*` packages, and the `SL-Monitor.{sh,command,exe}` / `sl-monitor-<version>-…` file names.
+- Verification: `npm run check` (lint, format, typecheck, 286/286 tests, license) in a `node:22-bookworm-slim` container, plus `audit-markup` and `audit-frontend`, all pass. String-only changes across 21 files.
+
 ### Published to npm as `dishywarden`; `sl-monitor` deprecated
 
 - `dishywarden@0.10.1` is published on npm (`npm install -g dishywarden`), built from the `dist-pack/` stage with the renamed `package.json` (`name`/`bin` = `dishywarden`). Its `optionalDependencies` still point at the existing `sl-monitor-platform-<os>-<arch>@0.10.1` packages, which were not re-published under the new name.
