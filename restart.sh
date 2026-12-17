@@ -2,14 +2,14 @@
 # Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com>
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-# SL Monitor — restart the backend service (macOS / Linux)
+# DishyWarden — restart the backend service (macOS / Linux)
 # Usage: ./restart.sh  or  bash restart.sh
 cd "$(dirname "$0")"
 
 PORT=8731
 
 echo "============================================"
-echo "  SL Monitor — restart the backend ($(uname -s))"
+echo "  DishyWarden — restart the backend ($(uname -s))"
 echo "============================================"
 echo ""
 

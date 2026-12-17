@@ -72,14 +72,14 @@ export const autostart = {
   enable(ctx) {
     const { logDir, agentFile, plist } = setup(ctx);
     if (!existsSync(ctx.execPath) || !existsSync(ctx.launcher))
-      throw new Error('Node.js or SL Monitor launcher not found.');
+      throw new Error('Node.js or DishyWarden launcher not found.');
     mkdirSync(logDir, { recursive: true });
     mkdirSync(path.dirname(agentFile), { recursive: true });
     // Written, not loaded: launchd picks it up at the next login, so enabling
     // does not start a second instance now.
     writeFileSync(agentFile, plist, 'utf8');
     console.log(
-      'Autostart enabled: SL Monitor starts in the background when this macOS user logs in.',
+      'Autostart enabled: DishyWarden starts in the background when this macOS user logs in.',
     );
     return true;
   },

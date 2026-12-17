@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 /**
- * SL Monitor theme — dark/light toggle persisted in localStorage.
+ * DishyWarden theme — dark/light toggle persisted in localStorage.
  * Exposed as an Alpine.js store: this.$store.theme.mode, .toggle()
  */
 document.addEventListener('alpine:init', () => {

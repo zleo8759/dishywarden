@@ -1,7 +1,7 @@
 ﻿# Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com>
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-# SL Monitor dependency install (Windows PowerShell)
+# DishyWarden dependency install (Windows PowerShell)
 #
 # Installs with --ignore-scripts on purpose. better-sqlite3 ships a prebuilt
 # binary for every supported platform inside its npm package
@@ -13,7 +13,7 @@
 Set-Location -Path $PSScriptRoot
 
 Write-Host "================================================" -ForegroundColor Cyan
-Write-Host "SL Monitor dependency install" -ForegroundColor Cyan
+Write-Host "DishyWarden dependency install" -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 Write-Host ""
 

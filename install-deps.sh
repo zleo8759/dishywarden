@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com>
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-# SL Monitor quick dependency install (macOS / Linux)
+# DishyWarden quick dependency install (macOS / Linux)
 # Usage: ./install-deps.sh  or  bash install-deps.sh
 set -u
 
@@ -26,7 +26,7 @@ fi
 
 echo ""
 echo "================================================"
-echo "  SL Monitor quick dependency install ($OS${PKG:+ / $PKG})"
+echo "  DishyWarden quick dependency install ($OS${PKG:+ / $PKG})"
 echo "================================================"
 echo ""
 

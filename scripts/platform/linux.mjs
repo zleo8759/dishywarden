@@ -46,7 +46,7 @@ export function systemdUnit(execPath, launcher, logDir) {
   const script = quote(launcher);
   return [
     '[Unit]',
-    'Description=DishyWarden (SL Monitor) background service',
+    'Description=DishyWarden background service',
     'After=network-online.target',
     '',
     '[Service]',
@@ -89,7 +89,7 @@ export const autostart = {
   enable(ctx) {
     const { logDir, systemctl, unitFile, unit } = setup(ctx);
     if (!existsSync(ctx.execPath) || !existsSync(ctx.launcher))
-      throw new Error('Node.js or SL Monitor launcher not found.');
+      throw new Error('Node.js or DishyWarden launcher not found.');
     mkdirSync(logDir, { recursive: true });
     mkdirSync(path.dirname(unitFile), { recursive: true });
     writeFileSync(unitFile, unit, 'utf8');
@@ -101,7 +101,7 @@ export const autostart = {
           '(is a systemd user session running?).',
       );
     console.log(
-      'Autostart enabled: SL Monitor starts in the background when this Linux user logs in.',
+      'Autostart enabled: DishyWarden starts in the background when this Linux user logs in.',
     );
     console.log(
       'To start it at boot without logging in, run once: sudo loginctl enable-linger $USER',

@@ -5,7 +5,7 @@
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
-:: SL Monitor dependency install (Windows cmd)
+:: DishyWarden dependency install (Windows cmd)
 ::
 :: This file is plain ASCII on purpose. cmd.exe mis-reads batch files that
 :: contain multi-byte (UTF-8) text: inside a parenthesised block it can split
@@ -21,7 +21,7 @@ cd /d "%~dp0"
 
 echo.
 echo ================================================
-echo SL Monitor - install dependencies
+echo DishyWarden - install dependencies
 echo ================================================
 echo.
 

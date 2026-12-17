@@ -38,7 +38,7 @@ const here = path.dirname(fileURLToPath(import.meta.url)); // <main>/scripts
 function check(mod, name, os) {
   if (mod.api !== PLATFORM_API)
     throw new Error(
-      `${name} implements platform interface v${mod.api}, but this SL Monitor needs v${PLATFORM_API}. ` +
+      `${name} implements platform interface v${mod.api}, but this DishyWarden needs v${PLATFORM_API}. ` +
         'Update the platform package and the main package to matching versions.',
     );
   if (mod.os !== os) throw new Error(`${name} is for ${mod.os}, not ${os}.`);

@@ -2,10 +2,10 @@
 @rem SPDX-License-Identifier: LGPL-3.0-or-later
 
 @echo off
-title SL Monitor Restart
+title DishyWarden Restart
 setlocal
 echo ============================================
-echo   SL Monitor - Restart Backend
+echo   DishyWarden - Restart Backend
 echo ============================================
 echo.
 

@@ -70,13 +70,13 @@ export function autostartScript(execPath, launcher) {
     "$env:SL_MONITOR_DEBUG = 'false'",
     `$node = ${literal(execPath)}`,
     `$launcher = ${literal(launcher)}`,
-    'if (!(Test-Path -LiteralPath $node) -or !(Test-Path -LiteralPath $launcher)) { throw "SL Monitor installation missing; reinstall and run dishywarden autostart enable." }',
+    'if (!(Test-Path -LiteralPath $node) -or !(Test-Path -LiteralPath $launcher)) { throw "DishyWarden installation missing; reinstall and run dishywarden autostart enable." }',
     '$outLog = Join-Path $PSScriptRoot "autostart.log"',
     '$errLog = Join-Path $PSScriptRoot "autostart-error.log"',
     // The registered PowerShell process already has -WindowStyle Hidden.
     // Invoke the short-lived CLI directly; it detaches the actual server.
     '& $node $launcher start 1> $outLog 2> $errLog',
-    'if ($LASTEXITCODE -ne 0) { throw "SL Monitor autostart failed. See $errLog" }',
+    'if ($LASTEXITCODE -ne 0) { throw "DishyWarden autostart failed. See $errLog" }',
     '',
   ].join('\r\n');
 }
@@ -96,13 +96,13 @@ export const autostart = {
     if (command.length > 260)
       throw new Error('Startup command exceeds the Windows Run-key 260-character limit.');
     if (!existsSync(ctx.execPath) || !existsSync(ctx.launcher))
-      throw new Error('Node.js or SL Monitor launcher not found.');
+      throw new Error('Node.js or DishyWarden launcher not found.');
     mkdirSync(path.dirname(scriptFile), { recursive: true });
     // UTF-8 BOM is required for non-ASCII paths under Windows PowerShell 5.1.
     writeFileSync(scriptFile, '﻿' + autostartScript(ctx.execPath, ctx.launcher), 'utf8');
     registry.register(command);
     console.log(
-      'Autostart enabled: SL Monitor starts in the background when this Windows user signs in.',
+      'Autostart enabled: DishyWarden starts in the background when this Windows user signs in.',
     );
     return true;
   },

@@ -1,10 +1,10 @@
 ﻿# Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com>
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-# SL Monitor — restart the backend service (Windows)
+# DishyWarden — restart the backend service (Windows)
 $ErrorActionPreference = "Stop"
 Write-Host "============================================" -ForegroundColor Cyan
-Write-Host "  SL Monitor — restart the backend" -ForegroundColor Cyan
+Write-Host "  DishyWarden — restart the backend" -ForegroundColor Cyan
 Write-Host "============================================" -ForegroundColor Cyan
 Write-Host ""
 
