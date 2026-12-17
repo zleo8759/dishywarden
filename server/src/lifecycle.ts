@@ -3,7 +3,7 @@
 
 /**
  * Stopping the server from inside (POST /api/service/stop), next to the signal
- * path (`sl-monitor stop` sends SIGTERM). index.ts registers its shutdown
+ * path (`dishywarden stop` sends SIGTERM). index.ts registers its shutdown
  * routine here so the API layer does not have to import the entry module.
  */
 import { readFileSync, unlinkSync } from 'node:fs';
@@ -65,7 +65,7 @@ export function isOwnServiceRecord(text: string, instance: string | null | undef
 }
 
 /**
- * Remove the launcher's record of this process, so `sl-monitor status` and the
+ * Remove the launcher's record of this process, so `dishywarden status` and the
  * next start see a clean slate. Only when the record names this instance: a
  * server started some other way (npm run dev, a container) must not delete the
  * record of a background service that is still running. Returns whether the

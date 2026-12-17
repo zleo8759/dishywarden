@@ -50,7 +50,7 @@ const serverPkg = JSON.parse(readFileSync(new URL('../server/package.json', impo
 for (const [name, version] of Object.entries(serverPkg.dependencies)) {
   assert.equal(pkg.dependencies?.[name], version, `Missing runtime dependency: ${name}`);
 }
-assert.equal(pkg.bin?.['sl-monitor'], 'scripts/start.mjs');
+assert.equal(pkg.bin?.['dishywarden'], 'scripts/start.mjs');
 assert.match(
   readFileSync(path.join(target, 'scripts/start.mjs'), 'utf8'),
   /^#!\/usr\/bin\/env node\r?\n/,

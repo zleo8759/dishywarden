@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com>
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-// `sl-monitor autostart enable|disable|status`: start at user login.
+// `dishywarden autostart enable|disable|status`: start at user login.
 // The work is done by the platform package (see platform.mjs); this file is the
 // same on every platform.
 import { homedir } from 'node:os';
@@ -10,7 +10,7 @@ import { loadPlatform, platformPackageName } from './platform.mjs';
 
 export async function manageAutostart(action = 'status', options = {}) {
   if (!['enable', 'disable', 'status'].includes(action))
-    throw new Error('Usage: sl-monitor autostart [enable|disable|status]');
+    throw new Error('Usage: dishywarden autostart [enable|disable|status]');
   const os = options.platform ?? process.platform;
   const arch = options.arch ?? process.arch;
   const platform = await loadPlatform(os, arch);

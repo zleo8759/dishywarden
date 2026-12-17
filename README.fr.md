@@ -43,21 +43,21 @@ macOS : le programme n'est pas signé par Apple ; lisez le `README.txt` du paque
 **npm** (Node.js 22 ou plus récent) :
 
 ```bash
-npm install -g sl-monitor --ignore-scripts
-sl-monitor
+npm install -g dishywarden --ignore-scripts
+dishywarden
 ```
 
 Ouvrez ensuite <http://localhost:8731>. Si l'ordinateur est sur le réseau Starlink, les données apparaissent en quelques secondes : l'antenne est trouvée à son adresse standard `192.168.100.1`.
 
 ## Commandes courantes
 
-Avec le paquet portable, utilisez son lanceur à la place de `sl-monitor`.
+Avec le paquet portable, utilisez son lanceur à la place de `dishywarden`.
 
-| Commande                                           | Rôle                                                             |
-| -------------------------------------------------- | ---------------------------------------------------------------- |
-| `sl-monitor start` / `stop` / `restart` / `status` | Piloter le service en arrière-plan                               |
-| `sl-monitor autostart enable`                      | Démarrer à l'ouverture de session (Windows, macOS, Linux)        |
-| `sl-monitor uninstall [--purge]`                   | Désinstaller le programme (`--purge` supprime aussi vos données) |
+| Commande                                            | Rôle                                                             |
+| --------------------------------------------------- | ---------------------------------------------------------------- |
+| `dishywarden start` / `stop` / `restart` / `status` | Piloter le service en arrière-plan                               |
+| `dishywarden autostart enable`                      | Démarrer à l'ouverture de session (Windows, macOS, Linux)        |
+| `dishywarden uninstall [--purge]`                   | Désinstaller le programme (`--purge` supprime aussi vos données) |
 
 Les copies installées se mettent à jour d'elles-mêmes ; cela peut être désactivé dans les réglages.
 

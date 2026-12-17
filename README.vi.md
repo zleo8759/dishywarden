@@ -43,21 +43,21 @@ macOS: chương trình chưa được Apple ký; hãy đọc `README.txt` trong 
 **npm** (Node.js 22 trở lên):
 
 ```bash
-npm install -g sl-monitor --ignore-scripts
-sl-monitor
+npm install -g dishywarden --ignore-scripts
+dishywarden
 ```
 
 Sau đó mở <http://localhost:8731>. Nếu máy tính đang ở trong mạng Starlink, dữ liệu sẽ xuất hiện sau vài giây: chảo được tìm thấy ở địa chỉ chuẩn `192.168.100.1`.
 
 ## Lệnh thường dùng
 
-Với gói di động, dùng trình khởi động thay cho `sl-monitor`.
+Với gói di động, dùng trình khởi động thay cho `dishywarden`.
 
-| Lệnh                                               | Chức năng                                          |
-| -------------------------------------------------- | -------------------------------------------------- |
-| `sl-monitor start` / `stop` / `restart` / `status` | Điều khiển dịch vụ chạy nền                        |
-| `sl-monitor autostart enable`                      | Tự khởi động khi đăng nhập (Windows, macOS, Linux) |
-| `sl-monitor uninstall [--purge]`                   | Gỡ chương trình (`--purge` xóa cả dữ liệu của bạn) |
+| Lệnh                                                | Chức năng                                          |
+| --------------------------------------------------- | -------------------------------------------------- |
+| `dishywarden start` / `stop` / `restart` / `status` | Điều khiển dịch vụ chạy nền                        |
+| `dishywarden autostart enable`                      | Tự khởi động khi đăng nhập (Windows, macOS, Linux) |
+| `dishywarden uninstall [--purge]`                   | Gỡ chương trình (`--purge` xóa cả dữ liệu của bạn) |
 
 Bản đã cài sẽ tự cập nhật; có thể tắt tính năng này trong phần cài đặt.
 

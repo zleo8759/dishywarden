@@ -70,7 +70,7 @@ export function autostartScript(execPath, launcher) {
     "$env:SL_MONITOR_DEBUG = 'false'",
     `$node = ${literal(execPath)}`,
     `$launcher = ${literal(launcher)}`,
-    'if (!(Test-Path -LiteralPath $node) -or !(Test-Path -LiteralPath $launcher)) { throw "SL Monitor installation missing; reinstall and run sl-monitor autostart enable." }',
+    'if (!(Test-Path -LiteralPath $node) -or !(Test-Path -LiteralPath $launcher)) { throw "SL Monitor installation missing; reinstall and run dishywarden autostart enable." }',
     '$outLog = Join-Path $PSScriptRoot "autostart.log"',
     '$errLog = Join-Path $PSScriptRoot "autostart-error.log"',
     // The registered PowerShell process already has -WindowStyle Hidden.

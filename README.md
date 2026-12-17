@@ -43,21 +43,21 @@ macOS: the program is not signed by Apple; see `README.txt` in the package befor
 **npm** (Node.js 22 or newer):
 
 ```bash
-npm install -g sl-monitor --ignore-scripts
-sl-monitor
+npm install -g dishywarden --ignore-scripts
+dishywarden
 ```
 
 Then open <http://localhost:8731>. If the computer is on the Starlink network, data appears within seconds: the dish is found at its standard address `192.168.100.1`.
 
 ## Everyday commands
 
-With the portable package, use its launcher in place of `sl-monitor`.
+With the portable package, use its launcher in place of `dishywarden`.
 
-| Command                                            | What it does                                          |
-| -------------------------------------------------- | ----------------------------------------------------- |
-| `sl-monitor start` / `stop` / `restart` / `status` | Control the background service                        |
-| `sl-monitor autostart enable`                      | Start at login (Windows, macOS, Linux)                |
-| `sl-monitor uninstall [--purge]`                   | Remove the program (`--purge` also deletes your data) |
+| Command                                             | What it does                                          |
+| --------------------------------------------------- | ----------------------------------------------------- |
+| `dishywarden start` / `stop` / `restart` / `status` | Control the background service                        |
+| `dishywarden autostart enable`                      | Start at login (Windows, macOS, Linux)                |
+| `dishywarden uninstall [--purge]`                   | Remove the program (`--purge` also deletes your data) |
 
 Installed copies update themselves; this can be turned off in the settings.
 

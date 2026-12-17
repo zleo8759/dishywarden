@@ -43,21 +43,21 @@ macOS：程序没有经过 Apple 签名，首次运行前请先看包里的 `REA
 **npm**（需要 Node.js 22 或更高版本）：
 
 ```bash
-npm install -g sl-monitor --ignore-scripts
-sl-monitor
+npm install -g dishywarden --ignore-scripts
+dishywarden
 ```
 
 然后打开 <http://localhost:8731>。如果电脑接入了 Starlink 网络，几秒钟内就会出现数据：程序会在标准地址 `192.168.100.1` 找到天线。
 
 ## 常用命令
 
-便携版请用启动程序代替 `sl-monitor`。
+便携版请用启动程序代替 `dishywarden`。
 
-| 命令                                               | 作用                                    |
-| -------------------------------------------------- | --------------------------------------- |
-| `sl-monitor start` / `stop` / `restart` / `status` | 控制后台服务                            |
-| `sl-monitor autostart enable`                      | 登录时自动启动（Windows、macOS、Linux） |
-| `sl-monitor uninstall [--purge]`                   | 卸载程序（加 `--purge` 同时删除数据）   |
+| 命令                                                | 作用                                    |
+| --------------------------------------------------- | --------------------------------------- |
+| `dishywarden start` / `stop` / `restart` / `status` | 控制后台服务                            |
+| `dishywarden autostart enable`                      | 登录时自动启动（Windows、macOS、Linux） |
+| `dishywarden uninstall [--purge]`                   | 卸载程序（加 `--purge` 同时删除数据）   |
 
 已安装的程序会自动更新，可以在设置中关闭。
 

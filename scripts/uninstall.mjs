@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com>
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-// `sl-monitor uninstall [--purge]`: take this installation off the computer.
+// `dishywarden uninstall [--purge]`: take this installation off the computer.
 //
 //   1. turn off start at login (it would otherwise point at deleted files);
 //   2. stop the background service;
@@ -148,7 +148,7 @@ export async function uninstall(options = {}) {
         : `Removed the program files in ${folder}.`,
     );
   } else if (path.basename(path.dirname(root)) === 'node_modules') {
-    log('To remove the program, run: npm uninstall -g sl-monitor');
+    log('To remove the program, run: npm uninstall -g dishywarden');
   } else {
     log(`The program files in ${root} were left in place; delete that folder to remove them.`);
   }
