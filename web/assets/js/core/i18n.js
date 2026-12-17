@@ -193,6 +193,8 @@ const I18N = {
     sky_antenna: '天线朝向',
     sky_nodata: '未测量（不计入统计）',
     sky_geo: '地球同步轨道弧',
+    sky_dish_frame:
+      '天线未上报朝向，遮挡图按天线自身坐标显示（中心为天线指向），因此不显示方位、同步轨道弧和天线朝向。',
     sky_geo_tip:
       'Starlink 不会指向地球同步轨道弧附近的天区，以免干扰同步卫星，所以这一带天空没有测量数据，也不计入遮挡统计。弧线按设置中的站点纬度推算。',
     sky_desired: '目标波束',
@@ -508,7 +510,7 @@ const I18N = {
     svc_stop_failed: '停止失败',
     svc_stopped_title: '服务已停止',
     svc_stopped_hint:
-      '需要时在这台电脑上重新启动：双击启动器，或在终端运行 sl-monitor start。服务恢复后本页面会自动刷新。',
+      '需要时在这台电脑上重新启动：双击启动器，或在终端运行 dishywarden start。服务恢复后本页面会自动刷新。',
     svc_reconnect: '重新连接',
     'service.stopUnavailable': '当前运行方式不支持从页面停止',
     upd_current: '当前版本',
@@ -1162,6 +1164,8 @@ const I18N = {
     sky_antenna: 'Antenna facing',
     sky_nodata: 'Not measured (not counted)',
     sky_geo: 'Geostationary arc',
+    sky_dish_frame:
+      "The dish did not report its orientation, so the map is shown in the dish's own frame (centre = where it points): directions, the geostationary arc and the antenna markers are hidden.",
     sky_geo_tip:
       'Starlink never points near the geostationary arc, to avoid interfering with geostationary satellites, so the dish has no data for that band of sky and it is left out of the obstruction figures. The arc is computed from the site latitude in Settings.',
     sky_desired: 'Desired beam',
@@ -1481,7 +1485,7 @@ const I18N = {
     svc_stop_failed: 'Could not stop',
     svc_stopped_title: 'Service stopped',
     svc_stopped_hint:
-      'To start it again on this computer, double-click the launcher or run sl-monitor start in a terminal. This page reloads by itself once the service is back.',
+      'To start it again on this computer, double-click the launcher or run dishywarden start in a terminal. This page reloads by itself once the service is back.',
     svc_reconnect: 'Reconnect',
     'service.stopUnavailable': 'This way of running cannot be stopped from the page',
     upd_current: 'Current version',
@@ -2337,7 +2341,7 @@ const I18N = {
     svc_stop_failed: '停止できませんでした',
     svc_stopped_title: 'サービスは停止しました',
     svc_stopped_hint:
-      '再開するには、このコンピューターでランチャーをダブルクリックするか、ターミナルで sl-monitor start を実行してください。サービスが戻るとこのページは自動的に再読み込みされます。',
+      '再開するには、このコンピューターでランチャーをダブルクリックするか、ターミナルで dishywarden start を実行してください。サービスが戻るとこのページは自動的に再読み込みされます。',
     svc_reconnect: '再接続',
     'service.stopUnavailable': 'この実行方法ではページから停止できません',
     hb_title: 'ハートビートエンドポイント',
@@ -2463,6 +2467,8 @@ const I18N = {
     sky_antenna: 'アンテナの向き',
     sky_nodata: '未測定（集計外）',
     sky_geo: '静止軌道弧',
+    sky_dish_frame:
+      'アンテナが向きを報告していないため、障害物マップはアンテナ自身の座標（中心 = 指向方向）で表示しています。方位・静止軌道の弧・アンテナの向きは表示しません。',
     sky_geo_tip:
       'Starlink は静止衛星への干渉を避けるため静止軌道弧の付近を向かないので、その帯の空には測定データがなく、遮蔽の集計にも含めません。弧は設定のサイト緯度から計算しています。',
     sky_desired: '目標ビーム',
@@ -3312,7 +3318,7 @@ const I18N = {
     svc_stop_failed: '중지하지 못했습니다',
     svc_stopped_title: '서비스가 중지되었습니다',
     svc_stopped_hint:
-      '다시 시작하려면 이 컴퓨터에서 런처를 두 번 클릭하거나 터미널에서 sl-monitor start 를 실행하세요. 서비스가 돌아오면 이 페이지는 자동으로 새로 고쳐집니다.',
+      '다시 시작하려면 이 컴퓨터에서 런처를 두 번 클릭하거나 터미널에서 dishywarden start 를 실행하세요. 서비스가 돌아오면 이 페이지는 자동으로 새로 고쳐집니다.',
     svc_reconnect: '다시 연결',
     'service.stopUnavailable': '이 실행 방식에서는 페이지에서 중지할 수 없습니다',
     hb_title: '하트비트 엔드포인트',
@@ -3440,6 +3446,8 @@ const I18N = {
     sky_antenna: '안테나 방향',
     sky_nodata: '측정 안 됨 (집계 제외)',
     sky_geo: '정지궤도 호',
+    sky_dish_frame:
+      '안테나가 방향을 보고하지 않아 장애물 지도를 안테나 자체 좌표(중심 = 지향 방향)로 표시합니다. 방위, 정지궤도 호, 안테나 방향은 표시하지 않습니다.',
     sky_geo_tip:
       'Starlink는 정지궤도 위성과의 간섭을 피하려고 정지궤도 호 근처를 향하지 않으므로, 그 띠 모양의 하늘은 측정 데이터가 없고 장애물 통계에서도 제외됩니다. 호는 설정의 사이트 위도로 계산합니다.',
     sky_desired: '목표 빔',
@@ -4324,7 +4332,7 @@ const I18N = {
     svc_stop_failed: 'Không dừng được',
     svc_stopped_title: 'Dịch vụ đã dừng',
     svc_stopped_hint:
-      'Để khởi động lại trên máy tính này, nhấp đúp trình khởi chạy hoặc chạy sl-monitor start trong terminal. Trang này sẽ tự tải lại khi dịch vụ hoạt động trở lại.',
+      'Để khởi động lại trên máy tính này, nhấp đúp trình khởi chạy hoặc chạy dishywarden start trong terminal. Trang này sẽ tự tải lại khi dịch vụ hoạt động trở lại.',
     svc_reconnect: 'Kết nối lại',
     'service.stopUnavailable': 'Cách chạy hiện tại không hỗ trợ dừng từ trang',
     hb_title: 'Điểm cuối Heartbeat',
@@ -4452,6 +4460,8 @@ const I18N = {
     sky_antenna: 'Hướng ăng-ten',
     sky_nodata: 'Chưa đo (không tính)',
     sky_geo: 'Cung địa tĩnh',
+    sky_dish_frame:
+      'Chảo chưa báo hướng nên bản đồ hiển thị theo hệ tọa độ của chảo (tâm = hướng chảo): không hiển thị phương vị, cung địa tĩnh và hướng ăng-ten.',
     sky_geo_tip:
       'Starlink không hướng gần cung địa tĩnh để tránh gây nhiễu vệ tinh địa tĩnh, nên vùng trời đó không có dữ liệu đo và không được tính vào số liệu vật cản. Cung được tính từ vĩ độ trạm trong Cài đặt.',
     sky_desired: 'Chùm tia mong muốn',
@@ -5351,7 +5361,7 @@ const I18N = {
     svc_stop_failed: 'Arrêt impossible',
     svc_stopped_title: 'Service arrêté',
     svc_stopped_hint:
-      'Pour le relancer sur cet ordinateur, double-cliquez sur le lanceur ou exécutez sl-monitor start dans un terminal. Cette page se recharge d’elle-même dès que le service répond.',
+      'Pour le relancer sur cet ordinateur, double-cliquez sur le lanceur ou exécutez dishywarden start dans un terminal. Cette page se recharge d’elle-même dès que le service répond.',
     svc_reconnect: 'Se reconnecter',
     'service.stopUnavailable': 'Ce mode d’exécution ne peut pas être arrêté depuis la page',
     hb_title: 'Point de terminaison Heartbeat',
@@ -5481,6 +5491,8 @@ const I18N = {
     sky_antenna: "Orientation de l'antenne",
     sky_nodata: 'Non mesuré (non compté)',
     sky_geo: 'Arc géostationnaire',
+    sky_dish_frame:
+      "L'antenne n'a pas indiqué son orientation : la carte est affichée dans son propre repère (centre = direction visée). Les directions, l'arc géostationnaire et les repères d'antenne sont masqués.",
     sky_geo_tip:
       'Starlink ne vise jamais près de l’arc géostationnaire, pour ne pas brouiller les satellites géostationnaires : cette bande de ciel n’a donc pas de mesures et n’entre pas dans les chiffres d’obstruction. L’arc est calculé à partir de la latitude du site dans les Réglages.',
     sky_desired: 'Faisceau souhaité',
@@ -6415,7 +6427,7 @@ const I18N = {
     svc_stop_failed: 'Stoppen fehlgeschlagen',
     svc_stopped_title: 'Dienst gestoppt',
     svc_stopped_hint:
-      'Zum erneuten Start auf diesem Computer den Launcher doppelklicken oder im Terminal sl-monitor start ausführen. Diese Seite lädt sich neu, sobald der Dienst wieder antwortet.',
+      'Zum erneuten Start auf diesem Computer den Launcher doppelklicken oder im Terminal dishywarden start ausführen. Diese Seite lädt sich neu, sobald der Dienst wieder antwortet.',
     svc_reconnect: 'Neu verbinden',
     'service.stopUnavailable': 'Diese Betriebsart lässt sich nicht von der Seite aus stoppen',
     hb_title: 'Heartbeat-Endpunkt',
@@ -6548,6 +6560,8 @@ const I18N = {
     sky_antenna: 'Antennenausrichtung',
     sky_nodata: 'Nicht gemessen (nicht gezählt)',
     sky_geo: 'Geostationärer Bogen',
+    sky_dish_frame:
+      'Die Antenne hat ihre Ausrichtung nicht gemeldet, daher wird die Karte im eigenen Bezugssystem der Antenne gezeigt (Mitte = Blickrichtung). Himmelsrichtungen, geostationärer Bogen und Antennenmarken sind ausgeblendet.',
     sky_geo_tip:
       'Starlink richtet sich nie in die Nähe des geostationären Bogens, um geostationäre Satelliten nicht zu stören. Für dieses Himmelsband gibt es daher keine Messwerte, und es zählt nicht zu den Abschattungswerten. Der Bogen wird aus dem Breitengrad des Standorts in den Einstellungen berechnet.',
     sky_desired: 'Soll-Strahl',

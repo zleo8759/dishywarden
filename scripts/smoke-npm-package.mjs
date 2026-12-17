@@ -68,7 +68,7 @@ const env = {
 };
 const command = path.join(
   prefix,
-  process.platform === 'win32' ? 'sl-monitor.cmd' : 'bin/sl-monitor',
+  process.platform === 'win32' ? 'dishywarden.cmd' : 'bin/dishywarden',
 );
 const child = spawn(command, ['--foreground'], {
   cwd: dir,
@@ -103,7 +103,7 @@ try {
   const dashboard = await fetch('http://127.0.0.1:18731/api/dashboard');
   assert.equal(dashboard.status, 200, await dashboard.text());
   console.log(
-    'Global sl-monitor command starts from another cwd; health, frontend and database API OK',
+    'Global dishywarden command starts from another cwd; health, frontend and database API OK',
   );
 } finally {
   if (process.platform === 'win32')

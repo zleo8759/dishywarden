@@ -43,21 +43,21 @@ macOS: Apple 서명이 없으므로 처음 실행하기 전에 패키지 안의 
 **npm**(Node.js 22 이상):
 
 ```bash
-npm install -g sl-monitor --ignore-scripts
-sl-monitor
+npm install -g dishywarden --ignore-scripts
+dishywarden
 ```
 
 그런 다음 <http://localhost:8731>을 엽니다. 컴퓨터가 Starlink 네트워크에 연결되어 있으면 표준 주소 `192.168.100.1`에서 안테나를 찾아 몇 초 안에 데이터가 표시됩니다.
 
 ## 자주 쓰는 명령
 
-포터블 패키지에서는 `sl-monitor` 대신 실행 프로그램을 사용합니다.
+포터블 패키지에서는 `dishywarden` 대신 실행 프로그램을 사용합니다.
 
-| 명령                                               | 설명                                            |
-| -------------------------------------------------- | ----------------------------------------------- |
-| `sl-monitor start` / `stop` / `restart` / `status` | 백그라운드 서비스 제어                          |
-| `sl-monitor autostart enable`                      | 로그인 시 자동 시작(Windows, macOS, Linux)      |
-| `sl-monitor uninstall [--purge]`                   | 프로그램 제거(`--purge`를 붙이면 데이터도 삭제) |
+| 명령                                                | 설명                                            |
+| --------------------------------------------------- | ----------------------------------------------- |
+| `dishywarden start` / `stop` / `restart` / `status` | 백그라운드 서비스 제어                          |
+| `dishywarden autostart enable`                      | 로그인 시 자동 시작(Windows, macOS, Linux)      |
+| `dishywarden uninstall [--purge]`                   | 프로그램 제거(`--purge`를 붙이면 데이터도 삭제) |
 
 설치된 프로그램은 자동으로 업데이트되며, 설정에서 끌 수 있습니다.
 

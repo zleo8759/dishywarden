@@ -23,42 +23,42 @@ test('classifyInstall tells the three kinds of install apart', () => {
   assert.equal(
     classifyInstall(
       portable,
-      'sl-monitor',
+      'dishywarden',
       null,
       has([path.join('/opt', 'dw', 'runtime', 'node')]),
     ),
     'portable',
   );
   // A folder that merely is called app is not a portable install.
-  assert.equal(classifyInstall(portable, 'sl-monitor', null, has([])), 'manual');
+  assert.equal(classifyInstall(portable, 'dishywarden', null, has([])), 'manual');
   const globalRoot = path.join('/usr', 'lib', 'node_modules');
   assert.equal(
-    classifyInstall(path.join(globalRoot, 'sl-monitor'), 'sl-monitor', globalRoot, has([])),
+    classifyInstall(path.join(globalRoot, 'dishywarden'), 'dishywarden', globalRoot, has([])),
     'npm',
   );
   // A local install in some project, a source checkout, no npm at all.
   assert.equal(
     classifyInstall(
-      path.join('/srv', 'x', 'node_modules', 'sl-monitor'),
-      'sl-monitor',
+      path.join('/srv', 'x', 'node_modules', 'dishywarden'),
+      'dishywarden',
       globalRoot,
       has([]),
     ),
     'manual',
   );
-  assert.equal(classifyInstall('/opt/sl-monitor', 'sl-monitor', globalRoot, has([])), 'manual');
+  assert.equal(classifyInstall('/opt/dishywarden', 'dishywarden', globalRoot, has([])), 'manual');
   // npm could not be asked: a package in a node_modules folder without a
   // project beside it is the global one; with a project's package.json, local.
   assert.equal(
-    classifyInstall(path.join(globalRoot, 'sl-monitor'), 'sl-monitor', null, has([])),
+    classifyInstall(path.join(globalRoot, 'dishywarden'), 'dishywarden', null, has([])),
     'npm',
   );
-  const local = path.join('/srv', 'x', 'node_modules', 'sl-monitor');
+  const local = path.join('/srv', 'x', 'node_modules', 'dishywarden');
   assert.equal(
-    classifyInstall(local, 'sl-monitor', null, has([path.join('/srv', 'x', 'package.json')])),
+    classifyInstall(local, 'dishywarden', null, has([path.join('/srv', 'x', 'package.json')])),
     'manual',
   );
-  assert.equal(classifyInstall('/opt/sl-monitor', 'sl-monitor', null, has([])), 'manual');
+  assert.equal(classifyInstall('/opt/dishywarden', 'dishywarden', null, has([])), 'manual');
 });
 
 test('npmEnv puts the folder of the running node first on PATH', () => {

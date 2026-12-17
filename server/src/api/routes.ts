@@ -447,7 +447,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // Stop this server from the settings page. Loopback only: a browser on another
   // machine could not start it again. The reply goes out first, then the same
   // teardown as SIGTERM runs; the launcher's service record is cleared so
-  // `sl-monitor status` reports it stopped. Login autostart is left as it is.
+  // `dishywarden status` reports it stopped. Login autostart is left as it is.
   app.post('/api/service/stop', { preHandler: requireLoopback }, async () => {
     if (!requestShutdown()) return { data: null, error: 'service.stopUnavailable' };
     clearServiceState(process.env.SL_MONITOR_INSTANCE);

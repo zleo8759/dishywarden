@@ -22,12 +22,12 @@ try {
   const command = args.find((arg) => !arg.startsWith('--')) || 'start';
   if (command === 'autostart') {
     if (args[0] !== 'autostart' || args.length > 2)
-      throw new Error('Usage: sl-monitor autostart [enable|disable|status]');
+      throw new Error('Usage: dishywarden autostart [enable|disable|status]');
     const { manageAutostart } = await import('./autostart.mjs');
     await manageAutostart(args[1]);
   } else if (command === 'uninstall') {
     if (args[0] !== 'uninstall' || args.slice(1).some((arg) => arg !== '--purge'))
-      throw new Error('Usage: sl-monitor uninstall [--purge]');
+      throw new Error('Usage: dishywarden uninstall [--purge]');
     const { uninstall } = await import('./uninstall.mjs');
     await uninstall({ purge: args.includes('--purge') });
   } else {
@@ -39,7 +39,7 @@ try {
       )
     ) {
       throw new Error(
-        'Usage: sl-monitor [start|stop|restart|status|autostart|uninstall] [--foreground] [--debug]',
+        'Usage: dishywarden [start|stop|restart|status|autostart|uninstall] [--foreground] [--debug]',
       );
     }
     if (
