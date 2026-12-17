@@ -1,8 +1,15 @@
 # Project status
 
-> Last updated: 2026-12-02. For the feature list and to-do items, see [README.md](./README.md).
+> Last updated: 2026-12-17. For the feature list and to-do items, see [README.md](./README.md).
 
 ## Recently completed
+
+### Cloud registration prefers IPv6
+
+- When the device registers with and heartbeats the cloud server (`heartbeat_url`), the outbound connection now prefers IPv6. `collector/ipv6.ts`'s `ipv6FirstLookup` resolves the server name and returns its IPv6 addresses before its IPv4 ones, and a dedicated undici `Agent` (`cloudDispatcher`, `autoSelectFamily` on) applies that order to all four cloud calls — register, heartbeat, public-key fetch and `/healthz`. IPv4 is still used as a fallback when IPv6 cannot connect or the host has no AAAA record, so IPv4-only networks keep working.
+- Scoped to the cloud calls only: those switched from the global `fetch` to undici's `fetch` (whose `RequestInit` carries `dispatcher`), so DNS order for the rest of the process (probes, update check, TLE fetch) is unchanged. undici needs no new dependency — it is already present via Fastify.
+- The register payload already carried both `ipv4` and `ipv6` as separate fields, so nothing there changed; this is purely about which address family the transport uses.
+- Verification: new `collector/ipv6.test.ts` (IPv6-first ordering, stable within a family, no input mutation, localhost IPv6-first); the full unit suite is 286/286 in a `node:22-bookworm-slim` container; lint, format, typecheck and build all pass.
 
 ### Release 0.10.1 (2026-12-10)
 
