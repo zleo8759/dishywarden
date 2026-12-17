@@ -4,6 +4,13 @@
 
 ## Recently completed
 
+### Published to npm as `dishywarden`; `sl-monitor` deprecated
+
+- `dishywarden@0.10.1` is published on npm (`npm install -g dishywarden`), built from the `dist-pack/` stage with the renamed `package.json` (`name`/`bin` = `dishywarden`). Its `optionalDependencies` still point at the existing `sl-monitor-platform-<os>-<arch>@0.10.1` packages, which were not re-published under the new name.
+- `sl-monitor` was deprecated across all versions with `npm deprecate`, message: "sl-monitor has been renamed to 'dishywarden'. Please install 'dishywarden' instead (npm install -g dishywarden). This package will no longer be updated." Existing `sl-monitor` installs keep working but no longer receive updates.
+- This account's publishes are processed asynchronously (`202 Accepted`): the registry showed a transient 2-file `0.0.0-stage` placeholder for ~8 minutes before `0.10.1` went live as `latest`. That placeholder version could not be unpublished — the granular token bypasses 2FA, and npm forbids `unpublish` (and other 2FA-gated actions) with such a token — so it was **deprecated** instead ("Internal publish placeholder — not a real release"). To remove it entirely needs an interactive OTP: `npm unpublish dishywarden@0.0.0-stage --otp=<code>` within 72 h of publish.
+- The GitHub releases (v0.10.1 and the older v0.10.0 / v0.9.1 / v0.9.0) gained an "Install from npm" section pointing at the `dishywarden` package and noting the `sl-monitor` deprecation. The downloadable archives keep their `sl-monitor-<version>-…` filenames (the pack artifact names were not renamed).
+
 ### Cloud registration prefers IPv6
 
 - When the device registers with and heartbeats the cloud server (`heartbeat_url`), the outbound connection now prefers IPv6. `collector/ipv6.ts`'s `ipv6FirstLookup` resolves the server name and returns its IPv6 addresses before its IPv4 ones, and a dedicated undici `Agent` (`cloudDispatcher`, `autoSelectFamily` on) applies that order to all four cloud calls — register, heartbeat, public-key fetch and `/healthz`. IPv4 is still used as a fallback when IPv6 cannot connect or the host has no AAAA record, so IPv4-only networks keep working.
