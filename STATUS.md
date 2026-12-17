@@ -11,6 +11,13 @@
 - The register payload already carried both `ipv4` and `ipv6` as separate fields, so nothing there changed; this is purely about which address family the transport uses.
 - Verification: new `collector/ipv6.test.ts` (IPv6-first ordering, stable within a family, no input mutation, localhost IPv6-first); the full unit suite is 286/286 in a `node:22-bookworm-slim` container; lint, format, typecheck and build all pass.
 
+### npm package and CLI command renamed to `dishywarden`
+
+- The published npm package name and the CLI/bin command were changed from `sl-monitor` to `dishywarden`, completing the DishyWarden rebrand on those two surfaces (the on-screen product name was already "DishyWarden"). Deliberately left unchanged so existing installs keep working: the per-user data directory `~/.config/sl-monitor/`, the autostart service identifiers (`sl-monitor.service`, `com.sl-monitor.autostart`), the downloadable archive names (`sl-monitor-<version>-…`), the platform package names (`sl-monitor-platform-<os>-<arch>`) and the internal `sl-monitor-server` workspace name.
+- Changed: root `package.json` / `package-lock.json` `name` and `bin`; the generated-manifest `name`/`bin` in `scripts/pack.mjs` and its README text; the `dishywarden` command strings in the launcher/usage messages (`start.mjs`, `autostart.mjs`, `uninstall.mjs`, `platform/win32.mjs`), code comments (`lifecycle.ts`, `routes.ts`), the "service stopped" i18n string in all 7 languages, the bin-name assertions in `test-npm-package.mjs` / `smoke-npm-package.mjs`, the package-name arguments in `update/update.test.ts`, and the command references in all 7 READMEs, the user manual and CLAUDE.md. The online-update mechanism reads `MANIFEST.name` from the root `package.json`, so it now checks the `dishywarden` package.
+- Not done here (would need a separate publish): actually publishing `dishywarden` to npm. Existing `sl-monitor` installs keep checking `sl-monitor` for updates until reinstalled under the new name.
+- Verification: `npm run check` passes license headers, lint, format, typecheck and build; the unit suite is 281/282, the one failure being the pre-existing `GLIBC_2.29 not found` on this build host (glibc 2.28 cannot load `better-sqlite3`'s prebuilt binary — unrelated to this change; a container run clears it, as noted for earlier releases). The update classifier test (`update/update.test.ts`) and the markup/frontend audits pass.
+
 ### Release 0.10.1 (2026-12-10)
 
 Contents: every entry above this one, since 0.10.0. Headline: obstruction figures fixed (normalized 0..1 SNR grid, dish-frame maps resampled north-up), real outage parsing, WGS84 observer, switches on the :12/:27/:42/:57 cycle with the serving pick limited to the dish's view.

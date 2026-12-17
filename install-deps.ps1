@@ -54,7 +54,7 @@ if (Test-Path "node_modules") {
 
     if (Test-Path "node_modules") {
         Write-Host "  [X] node_modules cannot be deleted: a process is using files in it." -ForegroundColor Red
-        Write-Host "      Stop the running service first (sl-monitor stop, or close the npm run dev terminal)," -ForegroundColor Yellow
+        Write-Host "      Stop the running service first (dishywarden stop, or close the npm run dev terminal)," -ForegroundColor Yellow
         Write-Host "      close editors that have the folder open, then run this script again." -ForegroundColor Yellow
         Read-Host "Press Enter to exit"
         exit 1

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com>
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-// `sl-monitor uninstall` on throwaway folders: the service and autostart are
+// `dishywarden uninstall` on throwaway folders: the service and autostart are
 // replaced by stand-ins, so nothing real is stopped, unregistered or deleted.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

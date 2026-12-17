@@ -43,21 +43,21 @@ macOS: Das Programm ist nicht von Apple signiert; lesen Sie vor dem ersten Start
 **npm** (Node.js 22 oder neuer):
 
 ```bash
-npm install -g sl-monitor --ignore-scripts
-sl-monitor
+npm install -g dishywarden --ignore-scripts
+dishywarden
 ```
 
 Öffnen Sie dann <http://localhost:8731>. Ist der Computer im Starlink-Netz, erscheinen die Daten nach wenigen Sekunden: Die Antenne wird unter ihrer Standardadresse `192.168.100.1` gefunden.
 
 ## Häufige Befehle
 
-Beim portablen Paket verwenden Sie dessen Starter anstelle von `sl-monitor`.
+Beim portablen Paket verwenden Sie dessen Starter anstelle von `dishywarden`.
 
-| Befehl                                             | Zweck                                                     |
-| -------------------------------------------------- | --------------------------------------------------------- |
-| `sl-monitor start` / `stop` / `restart` / `status` | Den Hintergrunddienst steuern                             |
-| `sl-monitor autostart enable`                      | Bei der Anmeldung starten (Windows, macOS, Linux)         |
-| `sl-monitor uninstall [--purge]`                   | Das Programm entfernen (`--purge` löscht auch Ihre Daten) |
+| Befehl                                              | Zweck                                                     |
+| --------------------------------------------------- | --------------------------------------------------------- |
+| `dishywarden start` / `stop` / `restart` / `status` | Den Hintergrunddienst steuern                             |
+| `dishywarden autostart enable`                      | Bei der Anmeldung starten (Windows, macOS, Linux)         |
+| `dishywarden uninstall [--purge]`                   | Das Programm entfernen (`--purge` löscht auch Ihre Daten) |
 
 Installierte Kopien aktualisieren sich selbst; das lässt sich in den Einstellungen abschalten.
 
