@@ -10,8 +10,12 @@
 /* ---- Sky View Canvas ---- */
 let _skyCtx = null,
   _skyCanvas = null;
-let _skyYaw = 0.4,
-  _skyPitch = 0.5; // orbit params
+// Default view: north at the top of the screen, south at the bottom, east on the
+// right (yaw 0), tilted so the dome reads in 3D. Double-click returns here.
+const SKY_YAW0 = 0,
+  SKY_PITCH0 = 0.5;
+let _skyYaw = SKY_YAW0,
+  _skyPitch = SKY_PITCH0; // orbit params
 let _skyDragging = false,
   _skyLastX = 0,
   _skyLastY = 0;
@@ -83,6 +87,18 @@ function geoArc(latDeg) {
     pts.push({ az: ((Math.atan2(e, n) * 180) / Math.PI + 360) % 360, el });
   }
   return pts;
+}
+
+/**
+ * True when a /api/obstruction payload is still in the dish's own frame
+ * (FRAME_UT): the server could not read the dish's azimuth and tilt, so it
+ * could not turn the map north-up. The centre is then the boresight, not the
+ * zenith, and the top is the boresight azimuth, not north, so compass labels,
+ * the geostationary arc, the boresight markers and per-direction figures would
+ * all be drawn against the wrong axes; callers leave them out.
+ */
+function obsInDishFrame(d) {
+  return !!d && d.referenceFrame === 'FRAME_UT';
 }
 
 /** Stroke style shared by the dome and the dashboard preview. */
@@ -274,8 +290,8 @@ function initSkyView() {
   canvas.addEventListener(
     'dblclick',
     () => {
-      _skyYaw = 0.4;
-      _skyPitch = 0.5;
+      _skyYaw = SKY_YAW0;
+      _skyPitch = SKY_PITCH0;
       if (SL.obsData.matrix) renderSkyView();
     },
     sig,
@@ -357,7 +373,12 @@ function renderSkyView() {
 
   // Merge the antenna dish-face panel into the same depth-sorted list so it
   // occludes correctly against the shell as the dome orbits.
-  for (const pp of buildAntennaPanel(SL.obsData.boresight, cx, cy, R)) particles.push(pp);
+  // Earth-referenced overlays (antenna panel, geostationary arc, compass
+  // labels, boresight markers) only make sense on a north-up map.
+  const earth = !SL.obsData.dishFrame;
+  if (earth) {
+    for (const pp of buildAntennaPanel(SL.obsData.boresight, cx, cy, R)) particles.push(pp);
+  }
 
   // Paint back-to-front (smaller z = farther = first).
   particles.sort((a, b) => a.z - b.z);
@@ -396,7 +417,7 @@ function renderSkyView() {
 
   // The geostationary arc, dashed: the empty band around it is sky Starlink
   // never points into, not missing data.
-  const arc = geoArc(SL.obsLat);
+  const arc = earth ? geoArc(SL.obsLat) : [];
   if (arc.length > 1) {
     ctx.save();
     ctx.strokeStyle = GEO_ARC_COLOR;
@@ -417,12 +438,14 @@ function renderSkyView() {
   ctx.font = 'bold ' + 11 * devicePixelRatio + 'px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const d of [
-    { az: 0, label: 'N' },
-    { az: 90, label: 'E' },
-    { az: 180, label: 'S' },
-    { az: 270, label: 'W' },
-  ]) {
+  for (const d of earth
+    ? [
+        { az: 0, label: 'N' },
+        { az: 90, label: 'E' },
+        { az: 180, label: 'S' },
+        { az: 270, label: 'W' },
+      ]
+    : []) {
     const p = projectSky(d.az, 0, cx, cy, R * 1.07);
     ctx.fillText(d.label, p.sx, p.sy);
   }
@@ -437,7 +460,7 @@ function renderSkyView() {
   // Boresight markers: physical facing (cyan) + desired beam target (magenta).
   // These sit on the dome surface at the dish's actual/desired (az, el), tying
   // the antenna panel to a point on the sky it is aimed at.
-  const bs = SL.obsData.boresight;
+  const bs = earth ? SL.obsData.boresight : null;
   if (bs && bs.az != null && bs.el != null) {
     const p = projectSky(bs.az, bs.el, cx, cy, R);
     ctx.strokeStyle = 'rgba(34,211,238,.55)';
@@ -486,9 +509,10 @@ function colorForObs(v) {
  * north; the filled one marks the direction the dish faces (`boresightAz`,
  * degrees clockwise from north; omitted when unknown). Sky the dish has not
  * mapped yet gets no dot. With the site latitude (`latDeg`) the geostationary
- * arc is drawn dashed, which explains the empty band around it.
+ * arc is drawn dashed, which explains the empty band around it. With
+ * `dishFrame` (map not north-up, see obsInDishFrame) only the dots are drawn.
  */
-function renderObsMini(m, boresightAz, latDeg) {
+function renderObsMini(m, boresightAz, latDeg, dishFrame) {
   const canvas = document.getElementById('canvas-obs-mini');
   if (!canvas || !m || !m.length) return;
   const css = canvas.clientWidth || 132;
@@ -532,7 +556,7 @@ function renderObsMini(m, boresightAz, latDeg) {
   }
 
   // The geostationary arc, dashed, as on the obstruction page's dome.
-  const arc = geoArc(latDeg);
+  const arc = dishFrame ? [] : geoArc(latDeg);
   if (arc.length > 1) {
     ctx.save();
     ctx.strokeStyle = GEO_ARC_COLOR;
@@ -579,6 +603,7 @@ function renderObsMini(m, boresightAz, latDeg) {
     }
     ctx.restore();
   };
+  if (dishFrame) return;
   triangle(0, false, false); // north
   if (typeof boresightAz === 'number' && Number.isFinite(boresightAz)) {
     triangle(boresightAz, true, true); // where the dish faces
@@ -614,16 +639,20 @@ function showSkyTip(e) {
   tip.style.display = 'block';
   tip.style.left = e.clientX + 14 + 'px';
   tip.style.top = e.clientY + 14 + 'px';
+  // Direction and elevation are meaningless on a map that is not north-up.
+  const where = SL.obsData.dishFrame
+    ? ''
+    : '<b>' +
+      dir +
+      '</b> · az ' +
+      Math.round(best.az) +
+      '° · ' +
+      t('sky_el') +
+      ' ' +
+      Math.round(best.el) +
+      '°<br>';
   tip.innerHTML =
-    '<b>' +
-    dir +
-    '</b> · az ' +
-    Math.round(best.az) +
-    '° · ' +
-    t('sky_el') +
-    ' ' +
-    Math.round(best.el) +
-    '°<br>' +
+    where +
     t('obstruction_rate') +
     ': <b>' +
     (best.v < 0 ? '—' : (best.v * 100).toFixed(1) + '%') +
