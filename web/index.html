@@ -555,17 +555,22 @@
                       ></span>
                     </div>
                     <div class="sky-legend-row">
-                      <span x-show="obsLat != null && obsLat !== ''" :title="t('sky_geo_tip')"
+                      <span
+                        x-show="obsLat != null && obsLat !== '' && !obsData.dishFrame"
+                        :title="t('sky_geo_tip')"
                         ><span class="dash-swatch"></span><span x-text="t('sky_geo')"></span
                       ></span>
-                      <span
+                      <span x-show="!obsData.dishFrame"
                         ><span class="dot" style="background: #22d3ee"></span
                         ><span x-text="t('sky_antenna')"></span
                       ></span>
-                      <span
+                      <span x-show="!obsData.dishFrame"
                         ><span class="dot" style="background: #d946ef"></span
                         ><span x-text="t('sky_desired')"></span
                       ></span>
+                    </div>
+                    <div class="sky-legend-row text-xs text-muted" x-show="obsData.dishFrame">
+                      <span x-text="t('sky_dish_frame')"></span>
                     </div>
                   </div>
                 </div>
@@ -3005,6 +3010,7 @@
             matrix: null,
             dirs: {},
             boresight: null,
+            dishFrame: false, // map still in the dish's frame: no directions (obsInDishFrame)
           },
           obsSev: [], // [{key:'obs_sev_clear', pct:88, color:'#4ade80'}, ...]
           obsEvents: [], // [{ts, durationMs, color}, ...] obstruction outages, newest first
@@ -3547,12 +3553,13 @@
             try {
               const d = await API.get('/api/obstruction');
               if (d && d.matrix) {
-                this.dash.obsDir = this._calcObsStats(d.matrix).mainDir;
+                const dishFrame = obsInDishFrame(d);
+                this.dash.obsDir = this._calcObsStats(d.matrix, dishFrame).mainDir;
                 this.dash.obsMap = true;
                 // After Alpine has shown the canvas (a hidden one has no size).
                 this.$nextTick(() => {
                   if (typeof renderObsMini === 'function') {
-                    renderObsMini(d.matrix, this.dash.boresightAz, this.obsLat);
+                    renderObsMini(d.matrix, this.dash.boresightAz, this.obsLat, dishFrame);
                   }
                 });
               }
@@ -3610,7 +3617,8 @@
                   : null;
               if (d && d.matrix) {
                 this.obsData.matrix = d.matrix;
-                const st = this._calcObsStats(d.matrix);
+                this.obsData.dishFrame = obsInDishFrame(d);
+                const st = this._calcObsStats(d.matrix, this.obsData.dishFrame);
                 this.obsData.overall = st.overall;
                 this.obsData.clearPct = st.clearPct;
                 this.obsData.mainDir = st.mainDir;
@@ -3640,7 +3648,7 @@
            * projection, so a cell's azimuth comes from its angle about the centre, not
            * from its column index.
            */
-          _calcObsStats(m) {
+          _calcObsStats(m, dishFrame = false) {
             const empty = { overall: null, clearPct: null, mainDir: null, worstEl: null, dirs: {} };
             if (!m || !m.length) return empty;
             const rows = m.length,
@@ -3713,6 +3721,18 @@
               }
             }
 
+            // A map still in the dish's frame has no compass directions or true
+            // elevations (its centre is the boresight): keep only the shares.
+            if (dishFrame) {
+              for (const k of NAMES) dirs[k] = null;
+              return {
+                overall: sum / count,
+                clearPct: clear / count,
+                mainDir: null,
+                worstEl: null,
+                dirs,
+              };
+            }
             return { overall: sum / count, clearPct: clear / count, mainDir, worstEl, dirs };
           },
 

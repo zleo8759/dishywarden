@@ -18,6 +18,21 @@
 - Not done here (would need a separate publish): actually publishing `dishywarden` to npm. Existing `sl-monitor` installs keep checking `sl-monitor` for updates until reinstalled under the new name.
 - Verification: `npm run check` passes license headers, lint, format, typecheck and build; the unit suite is 281/282, the one failure being the pre-existing `GLIBC_2.29 not found` on this build host (glibc 2.28 cannot load `better-sqlite3`'s prebuilt binary — unrelated to this change; a container run clears it, as noted for earlier releases). The update classifier test (`update/update.test.ts`) and the markup/frontend audits pass.
 
+### Obstruction views: no compass overlays on a dish-frame map
+
+- When the server cannot read the dish's azimuth and tilt, `earthFrame()` serves the map unchanged in `FRAME_UT` (centre = boresight, top = boresight azimuth). The frontend drew compass labels, the geostationary arc, the boresight markers and per-direction figures on it as if it were north-up.
+- New `obsInDishFrame(d)` (`obstruction.js`) checks `referenceFrame === 'FRAME_UT'`; `obsData.dishFrame` carries it. Then:
+  - the dome leaves out the antenna panel, the geostationary arc, the N/E/S/W labels and the boresight/desired markers, and the hover tooltip shows only the value;
+  - `_calcObsStats(m, dishFrame)` returns null for every direction, the main direction and the worst elevation (shares are kept), so the direction bars show "—" and the dashboard's main direction "--";
+  - the dashboard preview draws only the dots (no arc, no north / dish triangles);
+  - the legend hides the arc and antenna entries and shows `sky_dish_frame` (new key, 7 languages) explaining why.
+- Verification: `_calcObsStats` evaluated on the saved raw (dish-frame) real map: without the flag it reports a main direction (W) and worst elevation (85°) that are really relative to the boresight; with it, nulls and the same mean 0.357. Lint, format, markup and frontend audits pass; not checked in a browser (the dish-frame case only occurs when the dish reports no attitude).
+
+### Obstruction dome opens north-up
+
+- The 3D dome's default view (and the double-click reset) used yaw 0.4 rad, so north sat about 23° off the top. It is now yaw 0 (`SKY_YAW0`): north at the top of the screen, south at the bottom, east right, west left; the tilt (pitch 0.5) is unchanged, so it still reads as a dome. Dragging still rotates freely.
+- Verification: projected cardinal points at the default view land at N top-centre, S bottom-centre, E right, W left. Lint, format and frontend audit pass; not checked in a browser.
+
 ### Release 0.10.1 (2026-12-10)
 
 Contents: every entry above this one, since 0.10.0. Headline: obstruction figures fixed (normalized 0..1 SNR grid, dish-frame maps resampled north-up), real outage parsing, WGS84 observer, switches on the :12/:27/:42/:57 cycle with the serving pick limited to the dish's view.
