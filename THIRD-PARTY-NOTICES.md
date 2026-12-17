@@ -1,6 +1,6 @@
 # Third-party notices
 
-SL Monitor is Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com> and licensed under the GNU Lesser General Public License, version 3
+DishyWarden is Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com> and licensed under the GNU Lesser General Public License, version 3
 or (at your option) any later version; see `COPYING.LESSER` and `COPYING`.
 
 Parts of it are adapted from other projects, under the licenses below. The

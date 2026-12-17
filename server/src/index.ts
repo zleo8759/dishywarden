@@ -178,7 +178,7 @@ async function main(): Promise<void> {
     }
   }, 10 * 60_000);
 
-  console.log(`SL Monitor server on http://${appConfig.host}:${appConfig.port}`);
+  console.log(`DishyWarden server on http://${appConfig.host}:${appConfig.port}`);
 }
 
 main().catch((e) => {

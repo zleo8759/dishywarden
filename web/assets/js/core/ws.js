@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 /**
- * SL Monitor WebSocket — single persistent connection to /ws with exponential
+ * DishyWarden WebSocket — single persistent connection to /ws with exponential
  * backoff reconnection. Frames are {type, data} JSON; subscribers register
  * per-type handlers via on(type, fn) which returns an unsubscribe function.
  */

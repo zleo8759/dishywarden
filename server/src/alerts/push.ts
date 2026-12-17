@@ -370,7 +370,7 @@ function summaryLine(event: AlertEventRow): string {
 
 /** One-line headline used as the email subject. */
 function headline(event: AlertEventRow): string {
-  return `[SL Monitor]${summaryLine(event)}`;
+  return `[DishyWarden]${summaryLine(event)}`;
 }
 
 /** Plain-text alert summary, used as the email text part. */

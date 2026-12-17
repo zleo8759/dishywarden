@@ -31,7 +31,7 @@ export function chooseSqliteBinding(
   if (platformSqlite)
     throw new Error(
       `The platform package carries the SQLite module for better-sqlite3 ${platformSqlite.version}, ` +
-        `but this SL Monitor uses better-sqlite3 ${installedVersion}. Update the platform package.`,
+        `but this DishyWarden uses better-sqlite3 ${installedVersion}. Update the platform package.`,
     );
   // No platform package and no prebuild: let better-sqlite3 report it.
   return undefined;

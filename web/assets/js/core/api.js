@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 /**
- * SL Monitor HTTP client.
+ * DishyWarden HTTP client.
  *
  * Every API endpoint returns { data: ... } — this module unwraps that envelope
  * so callers always receive the inner payload. Errors are thrown as objects
