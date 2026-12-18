@@ -4,6 +4,12 @@
 
 ## Recently completed
 
+### Live dashboard no longer says "All systems OK" while gRPC / SSH polls fail
+
+- Bug: when the collector's gRPC or SSH+grpcurl polls kept failing, `poll()` only logged a link failure; the in-memory `latestStatus` (last successful poll) stayed, `/api/dashboard` kept returning it, and the frontend set `online = uptimeS > 0` — so the overview "Network status" read "运行正常 / All systems OK" indefinitely (only the separate stale banner noticed).
+- Fix: `/api/dashboard` now also returns `stale = assessStaleness(status.ts, now, interval)` (same tolerance as the timeline's stale banner: ≥ 3 × max(30 s, poll interval)). The frontend sets `dataStale` from it and treats stale data as not online; the overview shows the new `ov_no_data` text ("无法获取设备数据", all 7 languages). A fresh WebSocket metric clears it.
+- Verification: typecheck, lint, format, `audit-markup`, `audit-frontend` pass; `npm test` 286/286 in `node:22-bookworm-slim`.
+
 ### Display name "SL Monitor" → "DishyWarden"; stale offline-page command fixed
 
 - Finished the rename for user-facing text the earlier npm/CLI rename had left behind. The real bug: `web/offline.html` (the "service stopped" page) told users to run `sl-monitor start` (English and Chinese) — a command that no longer exists after a fresh `dishywarden` install; it now says `dishywarden start`. (The i18n copy of that string had already been renamed; offline.html kept its own hardcoded duplicates.)

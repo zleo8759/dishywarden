@@ -2966,6 +2966,8 @@
           controlsOpen: false,
           obsTab: 'obs', // tab within the obstruction page: obs | align (calibration now lives here)
           online: true,
+          // The server answers but its newest dish sample is too old (polls failing).
+          dataStale: false,
           lang: initialLang(), // the menu pick, else the browser's language
           rangeH: 1,
           refreshS: parseInt(localStorage.getItem('sl-refresh') || '15'),
@@ -3492,7 +3494,11 @@
             const d = await this._fetchDash();
             if (!d) return;
             const s = d.status || {};
-            this.online = s.uptimeS != null && s.uptimeS > 0;
+            // d.status is the last successful poll; while gRPC / SSH polls fail it is
+            // kept as is, so uptime alone would keep saying "online". Data older than
+            // the collector's gap tolerance means the link to the dish is down.
+            this.dataStale = !!(d.stale && d.stale.isStale);
+            this.online = s.uptimeS != null && s.uptimeS > 0 && !this.dataStale;
             this.dash.uptime = s.uptimeS || 0;
             this.dash.state = s.state || null;
             this.dash.alignUnc =
@@ -3571,6 +3577,7 @@
           _onMetric(d) {
             if (!d) return;
             this.online = true;
+            this.dataStale = false;
             if (d.popPingLatencyMs != null) this.dash.latency = d.popPingLatencyMs;
             if (d.popPingDropRate != null) this.dash.loss = d.popPingDropRate;
             if (d.downlinkBps != null) this.dash.downlink = d.downlinkBps;

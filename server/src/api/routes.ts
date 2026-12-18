@@ -1231,7 +1231,11 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       // minus the ones marked as false positives — the same number the alert
       // page's "active" tile shows, independent of any time window.
       const activeCount = activeAlertCount();
-      return { data: { status, stats, faultCounts, activeCount } };
+      // `status` is the last SUCCESSFUL poll, kept in memory while gRPC / SSH
+      // polls keep failing — on its own it reads "ONLINE, uptime > 0" forever.
+      // Say how old it is so the overview can stop calling a dead link healthy.
+      const stale = assessStaleness(status?.ts ?? null, Date.now(), resolveIntervalMs());
+      return { data: { status, stats, faultCounts, activeCount, stale } };
     } catch (e) {
       return { data: null, error: (e as Error).message };
     }

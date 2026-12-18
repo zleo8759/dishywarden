@@ -314,6 +314,7 @@ function dashboardTools() {
     dashStatusText() {
       const st = this.dashStatus();
       if (st === 'ok') return t('ov_ok');
+      if (this.dataStale) return t('ov_no_data');
       if (!this.online) return t('ov_down');
       return t('dstate_' + this.dash.state);
     },
