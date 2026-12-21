@@ -1372,3 +1372,194 @@ export function getRuleConfig(): RuleConfig {
 export function setRuleConfig(cfg: RuleConfig): void {
   setConfig('alert_rules', JSON.stringify(cfg));
 }
+
+// --- remote access: administrator account, sessions, audit log (migration 018) ---
+
+export interface AuthUserRow {
+  id: number;
+  username: string;
+  pw_hash: string;
+  totp_secret_enc: string | null;
+  totp_last_step: number | null;
+  failed_count: number;
+  locked_until: number | null;
+  lock_count: number;
+  created_at: number;
+  updated_at: number;
+}
+
+/** The administrator, or null before one is set up. */
+export function getAuthUser(): AuthUserRow | null {
+  return (getDb().prepare('SELECT * FROM auth_user WHERE id = 1').get() as AuthUserRow) ?? null;
+}
+
+/** Create the administrator, or change the username and password. */
+export function upsertAuthUser(username: string, pwHash: string, now = Date.now()): void {
+  getDb()
+    .prepare(
+      `INSERT INTO auth_user (id, username, pw_hash, created_at, updated_at) VALUES (1, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET username = excluded.username, pw_hash = excluded.pw_hash,
+         updated_at = excluded.updated_at`,
+    )
+    .run(username, pwHash, now, now);
+}
+
+/** Bind an authenticator (sealed secret) and replace the recovery codes, in one transaction. */
+export function setAuthTotp(secretEnc: string, codeHashes: string[], now = Date.now()): void {
+  const db = getDb();
+  db.transaction(() => {
+    db.prepare(
+      'UPDATE auth_user SET totp_secret_enc = ?, totp_last_step = NULL, updated_at = ? WHERE id = 1',
+    ).run(secretEnc, now);
+    db.prepare('DELETE FROM auth_recovery_code').run();
+    const ins = db.prepare('INSERT INTO auth_recovery_code (code_hash) VALUES (?)');
+    for (const h of codeHashes) ins.run(h);
+  })();
+}
+
+/** Remove the account, its recovery codes and every session. */
+export function deleteAuthUser(): void {
+  const db = getDb();
+  db.transaction(() => {
+    db.prepare('DELETE FROM auth_user').run();
+    db.prepare('DELETE FROM auth_recovery_code').run();
+    db.prepare('DELETE FROM auth_session').run();
+  })();
+}
+
+/** Record an accepted TOTP step, refusing one at or before the last (replay). */
+export function advanceTotpStep(step: number): boolean {
+  const r = getDb()
+    .prepare(
+      'UPDATE auth_user SET totp_last_step = ? WHERE id = 1 AND (totp_last_step IS NULL OR totp_last_step < ?)',
+    )
+    .run(step, step);
+  return r.changes === 1;
+}
+
+export function setAuthFailures(
+  failedCount: number,
+  lockedUntil: number | null,
+  lockCount: number,
+): void {
+  getDb()
+    .prepare('UPDATE auth_user SET failed_count = ?, locked_until = ?, lock_count = ? WHERE id = 1')
+    .run(failedCount, lockedUntil, lockCount);
+}
+
+export interface RecoveryCodeRow {
+  id: number;
+  code_hash: string;
+  used_at: number | null;
+}
+
+export function listUnusedRecoveryCodes(): RecoveryCodeRow[] {
+  return getDb()
+    .prepare('SELECT id, code_hash, used_at FROM auth_recovery_code WHERE used_at IS NULL')
+    .all() as RecoveryCodeRow[];
+}
+
+/** Mark a recovery code used. False when it already was (a concurrent login). */
+export function useRecoveryCode(id: number, now = Date.now()): boolean {
+  return (
+    getDb()
+      .prepare('UPDATE auth_recovery_code SET used_at = ? WHERE id = ? AND used_at IS NULL')
+      .run(now, id).changes === 1
+  );
+}
+
+export interface AuthSessionRow {
+  id_hash: string;
+  created_at: number;
+  last_seen_at: number;
+  expires_at: number;
+  step_up_at: number | null;
+  ip: string | null;
+  user_agent: string | null;
+  remember: number;
+}
+
+export function insertAuthSession(row: AuthSessionRow): void {
+  getDb()
+    .prepare(
+      `INSERT INTO auth_session (id_hash, created_at, last_seen_at, expires_at, step_up_at, ip, user_agent, remember)
+       VALUES (@id_hash, @created_at, @last_seen_at, @expires_at, @step_up_at, @ip, @user_agent, @remember)`,
+    )
+    .run(row);
+}
+
+export function getAuthSession(idHash: string): AuthSessionRow | null {
+  return (
+    (getDb().prepare('SELECT * FROM auth_session WHERE id_hash = ?').get(idHash) as
+      AuthSessionRow | undefined) ?? null
+  );
+}
+
+export function listAuthSessions(): AuthSessionRow[] {
+  return getDb()
+    .prepare('SELECT * FROM auth_session ORDER BY last_seen_at DESC')
+    .all() as AuthSessionRow[];
+}
+
+export function touchAuthSession(idHash: string, now: number, ip: string | null): void {
+  getDb()
+    .prepare('UPDATE auth_session SET last_seen_at = ?, ip = COALESCE(?, ip) WHERE id_hash = ?')
+    .run(now, ip, idHash);
+}
+
+export function stepUpAuthSession(idHash: string, now: number): void {
+  getDb().prepare('UPDATE auth_session SET step_up_at = ? WHERE id_hash = ?').run(now, idHash);
+}
+
+export function deleteAuthSession(idHash: string): boolean {
+  return getDb().prepare('DELETE FROM auth_session WHERE id_hash = ?').run(idHash).changes > 0;
+}
+
+/** Delete the sessions whose hash starts with `prefix` (the id shown in the session list). */
+export function deleteAuthSessionByPrefix(prefix: string): number {
+  if (!/^[0-9a-f]{8,64}$/.test(prefix)) return 0;
+  return getDb()
+    .prepare('DELETE FROM auth_session WHERE substr(id_hash, 1, ?) = ?')
+    .run(prefix.length, prefix).changes;
+}
+
+export function deleteAllAuthSessions(): number {
+  return getDb().prepare('DELETE FROM auth_session').run().changes;
+}
+
+/** Revoke every API key's step-up, so admin writes ask for a code again. */
+export function clearApiKeyStepUps(): void {
+  getDb().prepare('UPDATE auth_api_key SET step_up_at = NULL').run();
+}
+
+export interface AuthLogRow {
+  id?: number;
+  ts: number;
+  event: string;
+  zone: string | null;
+  ip: string | null;
+  user_agent: string | null;
+  subject: string | null;
+  detail: string | null;
+}
+
+export function insertAuthLog(row: AuthLogRow): void {
+  getDb()
+    .prepare(
+      'INSERT INTO auth_log (ts, event, zone, ip, user_agent, subject, detail) VALUES (@ts, @event, @zone, @ip, @user_agent, @subject, @detail)',
+    )
+    .run(row);
+}
+
+export function listAuthLog(limit = 200): AuthLogRow[] {
+  return getDb()
+    .prepare('SELECT * FROM auth_log ORDER BY ts DESC, id DESC LIMIT ?')
+    .all(Math.max(1, Math.min(1000, limit))) as AuthLogRow[];
+}
+
+/** Drop audit entries older than the cutoff and sessions past their limit. */
+export function pruneAuthData(logCutoffMs: number, now = Date.now()): void {
+  const db = getDb();
+  db.prepare('DELETE FROM auth_log WHERE ts < ?').run(logCutoffMs);
+  db.prepare('DELETE FROM auth_session WHERE expires_at < ?').run(now);
+}

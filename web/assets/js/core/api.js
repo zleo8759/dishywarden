@@ -10,6 +10,43 @@
  */
 const API = (() => {
   const BASE = '';
+
+  // Login (remote-access design §11). A request from a browser that has to log
+  // in and has not answers 401 auth.loginRequired: go to the login page, once,
+  // and come back here afterwards. An admin change from outside more than 10
+  // minutes after the last code answers auth.stepUpRequired: the app asks for
+  // a code (setStepUpHandler) and the request is sent again.
+  let stepUpHandler = null;
+  let stepUpPending = null;
+  let leaving = false;
+
+  function goLogin() {
+    if (leaving) return;
+    if (/\/login\.html$/.test(location.pathname)) return;
+    leaving = true;
+    const back = location.pathname + location.search + location.hash;
+    location.href = 'login.html?next=' + encodeURIComponent(back);
+  }
+
+  /** Ask for a code once for every request waiting on it; true when given. */
+  function askStepUp() {
+    if (!stepUpHandler) return Promise.resolve(false);
+    if (!stepUpPending) {
+      stepUpPending = Promise.resolve(stepUpHandler())
+        .catch(() => false)
+        .finally(() => {
+          stepUpPending = null;
+        });
+    }
+    return stepUpPending;
+  }
+
+  /** What to do about an auth error code: 'retry' after a step-up, else nothing. */
+  async function onAuthError(code) {
+    if (code === 'auth.loginRequired') goLogin();
+    else if (code === 'auth.stepUpRequired' && (await askStepUp())) return 'retry';
+    return null;
+  }
   // The device group this browser is looking at (several can be active). Sent
   // with every request as X-Device-Id so the server answers for that device;
   // empty means the server's default device.
@@ -23,7 +60,7 @@ const API = (() => {
    * Thin fetch wrapper that unwraps { data } and normalises errors.
    * Never sends Content-Type on bodyless requests (Fastify 400 otherwise).
    */
-  async function request(method, path, body) {
+  async function request(method, path, body, retried) {
     const opts = { method, headers: withDevice({}) };
     if (body !== undefined && body !== null) {
       opts.headers['Content-Type'] = 'application/json';
@@ -48,6 +85,9 @@ const API = (() => {
     }
 
     if (!res.ok) {
+      if (res.status === 401 && !retried && (await onAuthError(payload?.error)) === 'retry') {
+        return request(method, path, body, true);
+      }
       throw {
         code: payload?.error || 'HTTP_' + res.status,
         message: payload?.error || res.statusText,
@@ -88,6 +128,10 @@ const API = (() => {
     del(path) {
       return request('DELETE', path);
     },
+    /** fn() asks the user for an authenticator code and resolves true once accepted. */
+    setStepUpHandler(fn) {
+      stepUpHandler = fn;
+    },
 
     /**
      * Envelope-preserving variant for endpoints that report VALIDATION failures
@@ -98,7 +142,7 @@ const API = (() => {
      *
      * Returns { data, error, status }; never throws.
      */
-    async raw(method, path, body) {
+    async raw(method, path, body, retried) {
       const opts = { method, headers: withDevice({}) };
       if (body !== undefined && body !== null) {
         opts.headers['Content-Type'] = 'application/json';
@@ -115,6 +159,9 @@ const API = (() => {
         payload = await res.json();
       } catch (e) {
         payload = null;
+      }
+      if (res.status === 401 && !retried && (await onAuthError(payload?.error)) === 'retry') {
+        return this.raw(method, path, body, true);
       }
       const data = payload && payload.data !== undefined ? payload.data : payload;
       let error = (payload && payload.error) || null;

@@ -24,6 +24,8 @@
     <script defer src="assets/js/pages/alignment.js"></script>
     <script defer src="assets/js/pages/diagnostics.js"></script>
     <script defer src="assets/js/pages/alert-tools.js"></script>
+    <script defer src="assets/js/pages/remote-auth.js"></script>
+    <script defer src="assets/vendor/qrcode.js"></script>
     <!-- alpinejs MUST stay LAST, after every dependency above.
      The vendored CDN build ends with `queueMicrotask(() => Alpine.start())`, so
      it walks the DOM — and evaluates every x-text/x-show/x-data — in the
@@ -161,6 +163,17 @@
                 <option value="de">Deutsch</option>
               </select>
             </div>
+            <!-- Signed in with a login session (remote access): sign out. -->
+            <button
+              class="icon-btn"
+              x-show="authSignedIn()"
+              x-cloak
+              @click="signOut()"
+              :title="t('ra_sign_out') + (auth?.username ? ' (' + auth.username + ')' : '')"
+              :aria-label="t('ra_sign_out')"
+            >
+              <i class="fa-solid fa-right-from-bracket"></i>
+            </button>
             <button
               class="icon-btn mobile-controls-toggle"
               @click="controlsOpen=!controlsOpen"
@@ -1596,6 +1609,287 @@
                 </div>
               </div>
 
+              <!-- Remote access: the administrator account + Google Authenticator,
+                   sessions and the login log (assets/js/pages/remote-auth.js). The
+                   account and authenticator can only be changed on this computer. -->
+              <div class="settings-section" id="remote-access">
+                <div class="section-title">
+                  <i class="fa-solid fa-user-shield"></i><span x-text="t('ra_title')"></span>
+                </div>
+                <div class="section-desc" x-text="t('ra_desc')"></div>
+
+                <div class="card mb-16">
+                  <div class="card-header flex-between flex-wrap" style="gap: 8px">
+                    <div>
+                      <span class="card-title" x-text="t('ra_account')"></span>
+                      <div class="card-sub" x-text="t('ra_account_sub')"></div>
+                    </div>
+                    <span
+                      class="badge"
+                      :class="authAccount?.enrolled ? 'badge-green' : 'badge-gray'"
+                      x-show="authIsLocal()"
+                      x-text="authAccount?.enrolled ? t('ra_ready') : authAccount?.exists ? t('ra_no_totp') : t('ra_not_set')"
+                    ></span>
+                  </div>
+                  <div
+                    class="form-hint"
+                    x-show="auth && !authIsLocal()"
+                    x-text="t('ra_local_only')"
+                  ></div>
+                  <template x-if="authIsLocal()">
+                    <div>
+                      <form @submit.prevent="saveAuthAccount()">
+                        <div class="grid-2">
+                          <div>
+                            <label
+                              class="form-label"
+                              for="ra-user"
+                              x-text="t('ra_username')"
+                            ></label>
+                            <input
+                              id="ra-user"
+                              type="text"
+                              autocomplete="username"
+                              maxlength="64"
+                              x-model="authForm.username"
+                            />
+                          </div>
+                          <div></div>
+                          <div>
+                            <label class="form-label" for="ra-pw" x-text="t('ra_password')"></label>
+                            <input
+                              id="ra-pw"
+                              type="password"
+                              autocomplete="new-password"
+                              x-model="authForm.password"
+                            />
+                          </div>
+                          <div>
+                            <label
+                              class="form-label"
+                              for="ra-pw2"
+                              x-text="t('ra_password2')"
+                            ></label>
+                            <input
+                              id="ra-pw2"
+                              type="password"
+                              autocomplete="new-password"
+                              x-model="authForm.password2"
+                            />
+                          </div>
+                        </div>
+                        <div class="text-xs text-muted mt-4" x-text="t('ra_password_hint')"></div>
+                        <div class="flex-row flex-wrap gap-8 mt-12">
+                          <button
+                            type="submit"
+                            class="btn btn-sm btn-primary"
+                            :disabled="authBusy || !authForm.username || !authForm.password"
+                            x-text="authAccount?.exists ? t('ra_change') : t('ra_create')"
+                          ></button>
+                          <button
+                            type="button"
+                            class="btn btn-sm btn-danger"
+                            x-show="authAccount?.exists"
+                            @click="deleteAuthAccount()"
+                            x-text="t('ra_delete')"
+                          ></button>
+                        </div>
+                      </form>
+
+                      <!-- Google Authenticator -->
+                      <div class="mt-16" x-show="authAccount?.exists">
+                        <div class="setting-row">
+                          <div class="setting-info">
+                            <div class="setting-label" x-text="t('ra_totp')"></div>
+                            <div
+                              class="setting-desc"
+                              x-text="authAccount?.enrolled ? tf('ra_totp_bound', { n: authAccount.recoveryCodesLeft }) : t('ra_totp_none')"
+                            ></div>
+                          </div>
+                          <div class="setting-control">
+                            <button
+                              class="btn btn-sm btn-secondary"
+                              x-show="!authEnroll"
+                              @click="startAuthEnroll()"
+                              x-text="authAccount?.enrolled ? t('ra_rebind') : t('ra_bind')"
+                            ></button>
+                          </div>
+                        </div>
+                        <template x-if="authEnroll">
+                          <div class="ra-enroll mt-8">
+                            <div class="ra-qr" x-html="authEnroll.qr"></div>
+                            <div>
+                              <div class="text-sm mb-8" x-text="t('ra_scan')"></div>
+                              <div class="text-xs text-muted" x-text="t('ra_manual_key')"></div>
+                              <code
+                                class="text-mono text-sm ra-secret"
+                                x-text="authSecretGrouped()"
+                              ></code>
+                              <form class="mt-12" @submit.prevent="confirmAuthEnroll()">
+                                <label
+                                  class="form-label"
+                                  for="ra-enroll-code"
+                                  x-text="t('ra_enter_code')"
+                                ></label>
+                                <div class="flex-row gap-8">
+                                  <input
+                                    id="ra-enroll-code"
+                                    type="text"
+                                    inputmode="numeric"
+                                    autocomplete="one-time-code"
+                                    maxlength="6"
+                                    style="width: 120px"
+                                    class="text-mono"
+                                    x-model="authEnrollCode"
+                                    placeholder="123456"
+                                  />
+                                  <button
+                                    type="submit"
+                                    class="btn btn-sm btn-primary"
+                                    :disabled="authBusy || authEnrollCode.length !== 6"
+                                    x-text="t('ra_verify')"
+                                  ></button>
+                                  <button
+                                    type="button"
+                                    class="btn btn-sm btn-secondary"
+                                    @click="cancelAuthEnroll()"
+                                    x-text="t('cancel')"
+                                  ></button>
+                                </div>
+                              </form>
+                            </div>
+                          </div>
+                        </template>
+                        <template x-if="authRecovery">
+                          <div class="ra-recovery mt-12">
+                            <div
+                              class="text-sm text-accent mb-8"
+                              x-text="t('ra_recovery_title')"
+                            ></div>
+                            <div
+                              class="text-xs text-muted mb-8"
+                              x-text="t('ra_recovery_hint')"
+                            ></div>
+                            <div class="ra-codes">
+                              <template x-for="c in authRecovery" :key="c">
+                                <code class="text-mono" x-text="c"></code>
+                              </template>
+                            </div>
+                            <div class="flex-row flex-wrap gap-8 mt-12">
+                              <button
+                                class="btn btn-sm btn-secondary"
+                                @click="downloadRecoveryCodes()"
+                                x-text="t('ra_recovery_download')"
+                              ></button>
+                              <button
+                                class="btn btn-sm btn-primary"
+                                @click="authRecovery = null"
+                                x-text="t('ra_recovery_saved')"
+                              ></button>
+                            </div>
+                          </div>
+                        </template>
+                      </div>
+                      <div
+                        class="text-xs text-danger mt-8"
+                        x-show="authErr"
+                        x-text="errText(authErr)"
+                      ></div>
+                      <div class="form-hint mt-12" x-text="t('ra_lan_hint')"></div>
+                    </div>
+                  </template>
+                </div>
+
+                <!-- Sessions and the login log: shown on this computer, and from
+                     elsewhere after a step-up (they are admin-level reads). -->
+                <div class="card mb-16" x-show="authIsLocal() || auth?.stepUpUntil">
+                  <div class="card-header flex-between flex-wrap" style="gap: 8px">
+                    <span class="card-title" x-text="t('ra_sessions')"></span>
+                    <button
+                      class="btn btn-xs btn-secondary"
+                      x-show="authSessions.length"
+                      @click="revokeAllAuthSessions()"
+                      x-text="t('ra_signout_all')"
+                    ></button>
+                  </div>
+                  <div
+                    class="text-xs text-muted"
+                    x-show="!authSessions.length"
+                    x-text="t('ra_no_sessions')"
+                  ></div>
+                  <div class="table-scroll" x-show="authSessions.length">
+                    <table class="data-table">
+                      <thead>
+                        <tr>
+                          <th x-text="t('ra_col_device')"></th>
+                          <th x-text="t('ra_col_ip')"></th>
+                          <th x-text="t('ra_col_signed_in')"></th>
+                          <th x-text="t('ra_col_last_seen')"></th>
+                          <th></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <template x-for="s in authSessions" :key="s.id">
+                          <tr>
+                            <td>
+                              <span x-text="shortAgent(s.userAgent)"></span>
+                              <span
+                                class="badge badge-blue"
+                                x-show="s.current"
+                                x-text="t('ra_this_session')"
+                              ></span>
+                            </td>
+                            <td class="text-mono text-xs" x-text="s.ip || ''"></td>
+                            <td class="text-xs" x-text="fmtTime(s.createdAt)"></td>
+                            <td class="text-xs" x-text="fmtTime(s.lastSeenAt)"></td>
+                            <td>
+                              <button
+                                class="btn btn-xs btn-secondary"
+                                @click="revokeAuthSession(s)"
+                                x-text="t('ra_revoke')"
+                              ></button>
+                            </td>
+                          </tr>
+                        </template>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div class="card mb-16" x-show="authIsLocal() || auth?.stepUpUntil">
+                  <div class="card-header">
+                    <span class="card-title" x-text="t('ra_log')"></span>
+                  </div>
+                  <div
+                    class="text-xs text-muted"
+                    x-show="!authLog.length"
+                    x-text="t('ra_log_empty')"
+                  ></div>
+                  <div class="table-scroll" x-show="authLog.length">
+                    <table class="data-table">
+                      <thead>
+                        <tr>
+                          <th x-text="t('ra_col_time')"></th>
+                          <th x-text="t('ra_col_event')"></th>
+                          <th x-text="t('ra_col_zone')"></th>
+                          <th x-text="t('ra_col_ip')"></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <template x-for="(e, i) in authLog" :key="i">
+                          <tr>
+                            <td class="text-xs" x-text="fmtTime(e.ts)"></td>
+                            <td x-text="authEventText(e)"></td>
+                            <td class="text-xs" x-text="authZoneText(e.zone)"></td>
+                            <td class="text-mono text-xs" x-text="e.ip || ''"></td>
+                          </tr>
+                        </template>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
               <!-- Global Config -->
               <div class="settings-section">
                 <div class="section-title">
@@ -2937,6 +3231,57 @@
       </div>
     </div>
 
+    <!-- ========== STEP-UP (remote access) ==========
+         An admin change from outside asks for a current authenticator code once
+         every 10 minutes; core/api.js sends the change again once it is accepted. -->
+    <div
+      class="modal-overlay"
+      x-show="stepUpOpen"
+      x-transition.opacity
+      @keydown.escape.window="stepUpOpen && cancelStepUp()"
+      x-cloak
+      role="dialog"
+      aria-modal="true"
+    >
+      <div class="modal-box" style="max-width: 380px">
+        <div class="modal-title" x-text="t('ra_stepup_title')"></div>
+        <p class="text-sm text-muted mb-12" x-text="t('ra_stepup_hint')"></p>
+        <form @submit.prevent="submitStepUp()">
+          <input
+            id="step-up-code"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="6"
+            pattern="[0-9]{6}"
+            x-model="stepUpCode"
+            class="text-mono"
+            :aria-label="t('ra_code')"
+            placeholder="123456"
+          />
+          <div
+            class="text-xs text-danger mt-8"
+            x-show="stepUpErr"
+            x-text="errText(stepUpErr)"
+          ></div>
+          <div class="flex-between mt-16">
+            <button
+              type="button"
+              class="btn btn-sm btn-secondary"
+              @click="cancelStepUp()"
+              x-text="t('cancel')"
+            ></button>
+            <button
+              type="submit"
+              class="btn btn-sm btn-primary"
+              :disabled="stepUpBusy || stepUpCode.length !== 6"
+              x-text="t('ra_verify')"
+            ></button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <!-- ========== SERVICE STOPPED ========== -->
     <div class="modal-overlay" x-show="svcState==='stopped'" x-cloak role="alertdialog">
       <div class="modal-box svc-stopped">
@@ -2958,6 +3303,8 @@
         return {
           /* snooze / false-positive / rules / probes / queue (assets/js/pages/alert-tools.js) */
           ...alertTools(),
+          /* login, step-up, remote access settings (assets/js/pages/remote-auth.js) */
+          ...remoteAuth(),
           /* overview band / metric cards / status strip (assets/js/pages/dashboard.js) */
           ...dashboardTools(),
           /* ---- state ---- */
@@ -3227,6 +3574,8 @@
 
           /* ---- lifecycle ---- */
           init() {
+            // Who is looking, and the step-up dialog for admin changes from outside.
+            this._initAuth();
             API.get('/api/version')
               .then((info) => {
                 this.appVersion = info?.version || null;
@@ -4302,6 +4651,7 @@
             this._snapOps();
             await this._loadDeviceGroups();
             await this._loadAgentAccess();
+            await this._loadRemoteAuth();
           },
 
           _applyHeartbeat(hb) {

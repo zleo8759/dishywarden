@@ -47,18 +47,48 @@ test('every /api route declares an access level', async () => {
   assert.ok(api.length >= 80, `expected the full route table, saw ${api.length}`);
 
   // The routes that must never be reachable from anywhere but this computer.
-  for (const key of [
+  const local = api.filter(([, lvl]) => lvl === 'local').map(([k]) => k);
+  assert.deepEqual(local.sort(), [
+    'DELETE /api/auth/account',
+    'GET /api/agent/access',
+    'GET /api/auth/account',
+    'POST /api/auth/totp/confirm',
+    'POST /api/auth/totp/enroll',
     'POST /api/service/stop',
     'POST /api/update/apply',
-    'GET /api/agent/access',
     'PUT /api/agent/access',
+    'PUT /api/auth/account',
+    'PUT /api/config/update',
+  ]);
+  // Settings changes need 'admin' (a step-up from outside).
+  for (const key of [
     'PUT /api/config/alert-rules',
     'PUT /api/config/heartbeat',
+    'PUT /api/notifications',
+    'POST /api/devices',
+    'DELETE /api/probes/:id',
+    'GET /api/auth/log',
   ]) {
-    assert.equal(levels.get(key), 'local', key);
+    assert.equal(levels.get(key), 'admin', key);
   }
-  // Only these answer without any check.
+  // A write declared 'read' would skip the step-up: only these two may be.
+  const readWrites = api
+    .filter(([k, lvl]) => lvl === 'read' && !k.startsWith('GET '))
+    .map(([k]) => k);
+  assert.deepEqual(readWrites.sort(), [
+    'POST /api/auth/unlock',
+    'POST /api/notifications/template/preview',
+  ]);
+  // Only these answer without any check (the login endpoints limit themselves).
   const open = api.filter(([, lvl]) => lvl === 'public').map(([k]) => k);
-  assert.deepEqual(open.sort(), ['GET /api/tier', 'GET /api/version']);
+  assert.deepEqual(open.sort(), [
+    'GET /api/auth/state',
+    'GET /api/tier',
+    'GET /api/version',
+    'POST /api/auth/login',
+    'POST /api/auth/login/totp',
+    'POST /api/auth/logout',
+    'POST /api/auth/step-up',
+  ]);
   await app.close();
 });

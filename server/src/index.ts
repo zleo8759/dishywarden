@@ -11,7 +11,13 @@ import { ensureUserDirs } from './paths.js';
 import Fastify from 'fastify';
 import { appConfig } from './config/index.js';
 import { openDb, closeDb } from './db/connection.js';
-import { adoptUnscopedRows, maybePruneOldData, migrateTracerouteSetting } from './db/dao.js';
+import {
+  adoptUnscopedRows,
+  maybePruneOldData,
+  migrateTracerouteSetting,
+  pruneAuthData,
+} from './db/dao.js';
+import { AUTH_LOG_KEEP_MS } from './auth/remote-auth.js';
 import { initWs } from './realtime/ws.js';
 import { registerRoutes } from './api/routes.js';
 import { startCollector, stopCollector } from './collector/index.js';
@@ -180,10 +186,16 @@ async function main(): Promise<void> {
   // existing deployment never silently loses data). Runs once on boot then every
   // 10 min; each per-table DELETE is indexed on ts so it stays cheap even at
   // full month scale (~86K metric_raw rows). Errors are logged, never crash.
-  maybePruneOldData();
+  // The login audit log is kept 90 days and ended sessions are dropped, whatever
+  // retention_days says (auth/remote-auth.ts).
+  const pruneAll = () => {
+    maybePruneOldData();
+    pruneAuthData(Date.now() - AUTH_LOG_KEEP_MS);
+  };
+  pruneAll();
   retentionTimer = setInterval(() => {
     try {
-      maybePruneOldData();
+      pruneAll();
     } catch (e) {
       console.error('[retention] prune failed', e);
     }

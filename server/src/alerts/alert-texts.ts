@@ -123,6 +123,16 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'DNS 探针连不上被测的 DNS 服务器（连接被拒绝或无路由），无法判断解析是否正常',
       '检查该 DNS 服务器地址是否正确、是否在线，或修改探针配置',
     ],
+    remote_login: [
+      '外网登录',
+      '有人从外网用管理员账户登录了本机',
+      '如果不是你本人操作，请立即在本机修改密码并重新绑定身份验证器，这会让所有已登录的设备退出',
+    ],
+    remote_login_failed_burst: [
+      '外网登录多次失败',
+      '外网连续多次登录失败，远程登录已被暂时锁定',
+      '如果不是你本人操作，说明有人在尝试猜密码。在设置 → 远程访问中查看登录记录；必要时修改为更强的密码。本机和局域网登录不受锁定影响',
+    ],
     roaming: ['漫游中', '设备正在漫游模式', '正常状态，无需处理'],
     router_flapping: [
       '路由器反复掉线',
@@ -325,6 +335,16 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'DNS server unreachable',
       'A DNS probe cannot reach the DNS server it tests (connection refused or no route), so it cannot tell whether names resolve',
       'Check that the DNS server address is correct and the server is up, or change the probe',
+    ],
+    remote_login: [
+      'Sign-in from the internet',
+      'Someone signed in to the administrator account from outside the local network',
+      'If it was not you, change the password and bind the authenticator again on this computer at once; that signs out every device',
+    ],
+    remote_login_failed_burst: [
+      'Repeated failed sign-ins from the internet',
+      'Sign-ins from outside the local network failed many times in a row, so remote sign-in is locked for a while',
+      'If it was not you, someone is guessing the password. Check the sign-in log in Settings → Remote access and pick a stronger password if needed. Sign-in on this computer and the LAN is not locked',
     ],
     roaming: ['Roaming', 'Device is roaming', 'Normal state, no action needed'],
     router_flapping: [
@@ -565,6 +585,16 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'DNS プローブが対象の DNS サーバーに到達できないため（接続拒否または経路なし）、名前解決の状態を判断できません',
       'DNS サーバーのアドレスが正しく稼働中か確認するか、プローブの設定を変更してください',
     ],
+    remote_login: [
+      'インターネットからのログイン',
+      'ローカルネットワーク外から管理者アカウントにログインがありました',
+      '心当たりがない場合は、すぐにこのコンピューターでパスワードを変更し、認証アプリを再登録してください。すべての端末がログアウトされます',
+    ],
+    remote_login_failed_burst: [
+      'インターネットからのログイン失敗が続いています',
+      '外部からのログインが連続して失敗したため、外部からのログインを一時的にロックしました',
+      '心当たりがない場合、誰かがパスワードを推測しています。設定 → リモートアクセスでログイン履歴を確認し、必要ならより強いパスワードに変更してください。このコンピューターと LAN からのログインはロックされません',
+    ],
     roaming: ['ローミング', 'デバイスがローミング中です', '正常な状態です。対応は不要です'],
     router_flapping: [
       'ルーターの断続的な切断',
@@ -799,6 +829,16 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'DNS 서버에 연결할 수 없음',
       'DNS 프로브가 대상 DNS 서버에 연결할 수 없어(연결 거부 또는 경로 없음) 이름 확인 상태를 판단할 수 없습니다',
       'DNS 서버 주소가 올바르고 동작 중인지 확인하거나 프로브 설정을 변경해 주세요',
+    ],
+    remote_login: [
+      '인터넷에서 로그인',
+      '로컬 네트워크 외부에서 관리자 계정으로 로그인했습니다',
+      '본인이 아니라면 즉시 이 컴퓨터에서 비밀번호를 바꾸고 인증 앱을 다시 등록하세요. 모든 기기가 로그아웃됩니다',
+    ],
+    remote_login_failed_burst: [
+      '인터넷에서 로그인 실패 반복',
+      '외부 로그인이 연속으로 실패하여 원격 로그인이 일시적으로 잠겼습니다',
+      '본인이 아니라면 누군가 비밀번호를 추측하고 있습니다. 설정 → 원격 접근에서 로그인 기록을 확인하고 필요하면 더 강한 비밀번호로 바꾸세요. 이 컴퓨터와 LAN 로그인은 잠기지 않습니다',
     ],
     roaming: ['로밍', '장치가 로밍 중입니다', '정상 상태이며 조치가 필요 없습니다'],
     router_flapping: [
@@ -1043,6 +1083,16 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'Đầu dò DNS không kết nối được tới máy chủ DNS cần kiểm tra (bị từ chối hoặc không có tuyến), nên không thể biết việc phân giải có bình thường không',
       'Kiểm tra địa chỉ máy chủ DNS có đúng và đang hoạt động không, hoặc sửa cấu hình đầu dò',
     ],
+    remote_login: [
+      'Đăng nhập từ Internet',
+      'Có người đăng nhập tài khoản quản trị từ bên ngoài mạng cục bộ',
+      'Nếu không phải bạn, hãy đổi mật khẩu và liên kết lại ứng dụng xác thực trên máy này ngay; việc đó sẽ đăng xuất mọi thiết bị',
+    ],
+    remote_login_failed_burst: [
+      'Đăng nhập từ Internet thất bại nhiều lần',
+      'Đăng nhập từ bên ngoài thất bại liên tiếp nhiều lần nên tạm thời bị khóa',
+      'Nếu không phải bạn, có người đang đoán mật khẩu. Xem nhật ký đăng nhập trong Cài đặt → Truy cập từ xa và đổi mật khẩu mạnh hơn nếu cần. Đăng nhập trên máy này và trong LAN không bị khóa',
+    ],
     roaming: [
       'Chuyển vùng',
       'Thiết bị đang chuyển vùng',
@@ -1286,6 +1336,16 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       "Une sonde DNS ne peut pas joindre le serveur DNS qu'elle teste (connexion refusée ou aucune route) et ne peut donc pas dire si la résolution fonctionne",
       "Vérifiez que l'adresse du serveur DNS est correcte et que le serveur est en service, ou modifiez la sonde",
     ],
+    remote_login: [
+      'Connexion depuis Internet',
+      'Quelqu’un s’est connecté au compte administrateur depuis l’extérieur du réseau local',
+      'Si ce n’était pas vous, changez tout de suite le mot de passe et associez de nouveau l’authentificateur sur cet ordinateur ; cela déconnecte tous les appareils',
+    ],
+    remote_login_failed_burst: [
+      'Échecs répétés de connexion depuis Internet',
+      'Les connexions depuis l’extérieur ont échoué de nombreuses fois d’affilée : la connexion à distance est bloquée un moment',
+      'Si ce n’était pas vous, quelqu’un essaie de deviner le mot de passe. Consultez le journal des connexions dans Réglages → Accès à distance et choisissez un mot de passe plus fort si besoin. La connexion sur cet ordinateur et le réseau local n’est pas bloquée',
+    ],
     roaming: ['Itinérance', "L'appareil est en itinérance", 'État normal, aucune action requise'],
     router_flapping: [
       'Routeur instable',
@@ -1528,6 +1588,16 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'DNS-Server nicht erreichbar',
       'Eine DNS-Sonde erreicht den geprüften DNS-Server nicht (Verbindung abgelehnt oder keine Route) und kann daher nicht beurteilen, ob Namen aufgelöst werden',
       'Prüfen, ob die Adresse des DNS-Servers stimmt und der Server läuft, oder die Sonde ändern',
+    ],
+    remote_login: [
+      'Anmeldung aus dem Internet',
+      'Jemand hat sich von außerhalb des lokalen Netzwerks am Administratorkonto angemeldet',
+      'Falls Sie es nicht waren, ändern Sie sofort an diesem Rechner das Passwort und koppeln Sie den Authenticator neu; das meldet alle Geräte ab',
+    ],
+    remote_login_failed_burst: [
+      'Wiederholt fehlgeschlagene Anmeldungen aus dem Internet',
+      'Anmeldungen von außerhalb sind mehrmals hintereinander fehlgeschlagen, daher ist die Fernanmeldung eine Zeit lang gesperrt',
+      'Falls Sie es nicht waren, versucht jemand das Passwort zu erraten. Prüfen Sie das Anmeldeprotokoll unter Einstellungen → Fernzugriff und wählen Sie bei Bedarf ein stärkeres Passwort. Die Anmeldung an diesem Rechner und im LAN ist nicht gesperrt',
     ],
     roaming: ['Roaming', 'Gerät ist im Roaming', 'Normaler Zustand, keine Aktion nötig'],
     router_flapping: [

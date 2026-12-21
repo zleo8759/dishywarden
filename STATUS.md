@@ -1,8 +1,25 @@
 # Project status
 
-> Last updated: 2026-12-17. For the feature list and to-do items, see [README.md](./README.md).
+> Last updated: 2026-12-21. For the feature list and to-do items, see [README.md](./README.md).
 
 ## Recently completed
+
+### Remote access phase 2: administrator login with Google Authenticator
+
+Phase 2 of `docs/superpowers/plans/2026-12-18-remote-access.md` (implementation notes and deviations are in the plan).
+
+- **Account** (`auth/remote-auth.ts`, migration `018_remote_access.sql`): one administrator, set up on this computer only (`PUT/DELETE /api/auth/account`). Password: scrypt (N=2^15, r=8, p=1), at least 10 characters.
+- **Authenticator** (`auth/totp.ts`): RFC 6238 TOTP (SHA-1, 6 digits, 30 s, ±1 step), replay guard on the last accepted step. The secret is AES-256-GCM sealed with `secret.key` (`auth/seal.ts`). Binding (`POST /api/auth/totp/enroll|confirm`) shows a QR code drawn in the browser (vendored `qrcode-generator`, MIT) and 10 one-time recovery codes (scrypt hashes).
+- **Login** (`api/auth-routes.ts`): password → challenge → code or recovery code → `dw_session` cookie (HttpOnly, SameSite=Strict, Secure over HTTPS). Sessions: idle 30 min / 12 h, or 2 days / 7 days when remembered; only the SHA-256 is stored. From outside, login needs HTTPS. Limits: 5 failures a minute / 20 an hour per address; 10 failures from outside lock remote login (15 min, doubling, ≤24 h) and raise `remote_login_failed_burst`; a remote login raises `remote_login`.
+- **Access levels** (`auth/access.ts`): `agent` split into `read` and `admin`; 16 former `local` settings routes are `admin`. Outside callers need a session (or the agent token while agent mode is on); `admin` from outside needs a step-up within 10 minutes (`auth.stepUpRequired` → `POST /api/auth/step-up`). The LAN with agent mode off needs nothing; with agent mode on, the token or a session.
+- **WebSocket**: accepts the session cookie; connections are re-checked every 60 s and closed (4401) once their credentials end.
+- **Frontend**: `web/login.html` + `assets/js/login.js`; `core/api.js` redirects on `auth.loginRequired` and asks for a code and retries on `auth.stepUpRequired`; `pages/remote-auth.js` adds the step-up dialog, the sign-out button and _Settings › General › Remote access_ (account, binding, recovery codes, signed-in devices, sign-in log). All strings in 7 languages.
+- `auth/secret-key.ts`: creates its folder if missing; a path through a file counts as "no key file".
+- Docs: user manual §15.1, §16 security note, §18 remote access alerts.
+- **Verification**:
+  - `npm run check` in `node:22-bookworm-slim`: 337/337 tests (new: RFC 6238 vectors, scrypt, the access matrix with sessions and step-up, and 12 Fastify tests of the whole flow through a trusted proxy — setup, login, replay, HTTPS-only, recovery code, per-address limit, lockout, sign-out on password change, session limits, revocation). `audit-markup` and `audit-frontend` pass.
+  - Built server in Docker, 26 checks: LAN admin without login; remote 401 → login over HTTPS → read and admin → local-only 403; WS with/without session; sign out everywhere closes the WS within 60 s (4401); audit log and `remote_login` alert; recovery code login; `secret.key` is 0600.
+  - Playwright: account creation and binding through the settings page (QR, 10 recovery codes), LAN login page with agent mode on (wrong code message, then success), sign-out button, step-up dialog, sessions and sign-in log listed.
 
 ### Remote access phase 1: access control by where a request comes from
 

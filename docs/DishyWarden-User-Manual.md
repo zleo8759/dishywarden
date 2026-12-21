@@ -570,6 +570,22 @@ The remote group must use the Local gRPC method; otherwise the connection is ref
 
 If the console cannot reach a remote instance but can reach a machine on that network with SSH, use the **SSH Tunnel** method instead (with `grpcurl` installed on that machine).
 
+### 15.1 Signing in from outside the local network
+
+A browser outside the local network (for example through a reverse proxy with HTTPS) signs in with the administrator's password and a code from **Google Authenticator**. Set this up on the computer DishyWarden runs on; it cannot be done from anywhere else:
+
+1. _Settings › General › Remote access_: enter a username and a password of at least 10 characters, then **Create account**.
+2. Click **Bind**, scan the QR code with Google Authenticator (or type the key shown under it), and enter the 6-digit code the app shows.
+3. Download or write down the 10 **recovery codes** shown next. Each one signs you in once in place of an app code, if you lose your phone. They are shown only this once.
+
+Signing in then takes two steps: the password, then the code. Tick _Keep me signed in on this device_ to stay signed in for up to 7 days (2 days without use); otherwise a sign-in lasts at most 12 hours and ends after 30 minutes without use.
+
+- **Changing settings from outside** asks for a fresh code once every 10 minutes. Stopping the service, updating, the account and the agent token can only be changed on this computer.
+- **Limits**: five wrong attempts in a minute from one address, or 20 in an hour, block that address for a while. Ten failed sign-ins in a row from outside lock remote sign-in for 15 minutes, doubling each time up to 24 hours, and raise a **Repeated failed sign-ins** alert. Signing in on this computer or the LAN is never locked, and setting a new password lifts the lock.
+- **Signing in from outside needs HTTPS.** Over plain HTTP the sign-in is refused, so the password is never sent unencrypted.
+- **On the local network** no sign-in is needed while agent mode is off. With agent mode on, a browser on the LAN signs in the same way (another DishyWarden server keeps using the agent token).
+- **Signed-in devices** and the **sign-in log** are listed under _Remote access_; you can sign out one device or all of them. Changing the password or binding the authenticator again signs out every device.
+
 ---
 
 ## 16. Configuration File Reference
@@ -588,12 +604,12 @@ All settings are optional. To customise, copy `server/.env.example` (included in
 | `SSH_CONNECT_TIMEOUT_MS`                 | `10000`                                   | SSH connect timeout                                                                                                        |
 | `SSH_COMMAND_TIMEOUT_MS`                 | `8000`                                    | SSH command timeout                                                                                                        |
 | `POSITION_ENABLED`                       | `false`                                   | Experimental position estimation; leave off                                                                                |
-| `TRUSTED_NETWORKS`                       | —                                         | Extra address ranges (comma separated, CIDR) treated as your private network; see the security note below                 |
+| `TRUSTED_NETWORKS`                       | —                                         | Extra address ranges (comma separated, CIDR) treated as your private network; see the security note below                  |
 | `TRUSTED_PROXIES`                        | —                                         | Reverse proxies (comma separated, CIDR) whose `X-Forwarded-For` header names the real client                               |
 
-> **Security:** if you set `HOST=0.0.0.0`, anyone on your network can open the interface. Enable agent mode and keep the token private.
+> **Security:** if you set `HOST=0.0.0.0`, anyone on your network can open the interface and change its settings. Enable agent mode to require the token or a sign-in there too.
 >
-> What a request may do depends on where it comes from. This computer may do everything. A private network (10.x, 172.16–31.x, 192.168.x, 100.64–127.x, link-local, and IPv6 `fc00::/7`) may use the interface without credentials, or with the agent token while agent mode is on; stopping the service, updating, the agent token and most other settings stay limited to this computer (device groups and notification channels can also be changed from the private network). Any other address is refused unless agent mode is on and it sends the agent token. Behind a reverse proxy, list the proxy in `TRUSTED_PROXIES`; a request from it without `X-Forwarded-For` is treated as coming from the internet. If the proxy runs on this computer and you list `127.0.0.1`, your own browser at `http://127.0.0.1:8731` counts as the proxy too: open the interface as `http://127.0.0.2:8731` (or `http://[::1]:8731`) for full local access.
+> What a request may do depends on where it comes from. This computer may do everything. A private network (10.x, 172.16–31.x, 192.168.x, 100.64–127.x, link-local, and IPv6 `fc00::/7`) may view and change settings without credentials while agent mode is off, and with the agent token or a sign-in (§15.1) while it is on. Stopping the service, updating, the administrator account and the agent token stay limited to this computer. Any other address needs a sign-in (and a fresh code before changing settings), or the agent token while agent mode is on. Behind a reverse proxy, list the proxy in `TRUSTED_PROXIES`; a request from it without `X-Forwarded-For` is treated as coming from the internet. If the proxy runs on this computer and you list `127.0.0.1`, your own browser at `http://127.0.0.1:8731` counts as the proxy too: open the interface as `http://127.0.0.2:8731` (or `http://[::1]:8731`) for full local access.
 
 ---
 
@@ -654,6 +670,13 @@ All settings are optional. To customise, copy `server/.env.example` (included in
 | DNS resolution failing | A DNS probe could not resolve its name several times in a row                  |
 | DNS server unreachable | A DNS probe cannot reach the DNS server it tests                               |
 | Alerts while offline   | Several notifications were queued during an outage and are sent as one summary |
+
+#### Remote access alerts
+
+| Alert                                      | Severity | Raised when                                                                                 |
+| ------------------------------------------ | -------- | ------------------------------------------------------------------------------------------- |
+| Sign-in from the internet                  | Info     | Someone signed in to the administrator account from outside the local network               |
+| Repeated failed sign-ins from the internet | Warning  | Ten sign-ins from outside failed in a row and remote sign-in was locked for a while (§15.1) |
 
 ### 18.3 Alerts from dish status flags (always on)
 

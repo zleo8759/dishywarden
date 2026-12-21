@@ -1,0 +1,293 @@
+// Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com>
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
+/**
+ * Remote access, the page side (remote-access design §11):
+ *   - who is looking (GET /api/auth/state) and the header's sign-out button,
+ *   - the step-up dialog: an admin change from outside more than 10 minutes
+ *     after the last code is refused with auth.stepUpRequired; API (core/api.js)
+ *     calls askStepUpCode(), and sends the request again once a code is accepted,
+ *   - the settings section: the administrator account, binding Google
+ *     Authenticator (QR code drawn here by the vendored qrcode.js, so the
+ *     secret never leaves this page), recovery codes, sessions, the audit log.
+ *
+ * Account and authenticator changes are this-computer-only on the server; the
+ * section shows them read-only elsewhere.
+ */
+
+/** Recent audit entries shown in settings. */
+const AUTH_LOG_LIMIT = 50;
+
+function remoteAuth() {
+  return {
+    /* ---- state ---- */
+    auth: null, // GET /api/auth/state
+    authAccount: null, // GET /api/auth/account (this computer only)
+    authForm: { username: '', password: '', password2: '' },
+    authBusy: false,
+    authErr: null,
+    authEnroll: null, // { secret, uri, qr } while binding
+    authEnrollCode: '',
+    authRecovery: null, // recovery codes, shown once
+    authSessions: [],
+    authLog: [],
+
+    stepUpOpen: false,
+    stepUpCode: '',
+    stepUpErr: null,
+    stepUpBusy: false,
+    _stepUpResolve: null,
+
+    /* ---- who is looking ---- */
+
+    async _initAuth() {
+      API.setStepUpHandler(() => this.askStepUpCode());
+      await this._loadAuthState();
+    },
+
+    async _loadAuthState() {
+      const r = await API.raw('GET', '/api/auth/state');
+      if (!r.error) this.auth = r.data;
+      return this.auth;
+    },
+
+    /** Signed in with a session (only then is there anything to sign out of). */
+    authSignedIn() {
+      return !!this.auth?.authenticated;
+    },
+
+    async signOut() {
+      await API.raw('POST', '/api/auth/logout');
+      location.href = 'login.html';
+    },
+
+    /* ---- step-up ---- */
+
+    askStepUpCode() {
+      this.stepUpCode = '';
+      this.stepUpErr = null;
+      this.stepUpOpen = true;
+      this.$nextTick?.(() => document.getElementById('step-up-code')?.focus());
+      return new Promise((resolve) => {
+        this._stepUpResolve = resolve;
+      });
+    },
+
+    async submitStepUp() {
+      if (this.stepUpBusy) return;
+      this.stepUpBusy = true;
+      this.stepUpErr = null;
+      const r = await API.raw('POST', '/api/auth/step-up', { code: this.stepUpCode }, true);
+      this.stepUpBusy = false;
+      if (r.error) {
+        this.stepUpErr = r.error;
+        this.stepUpCode = '';
+        return;
+      }
+      this.stepUpOpen = false;
+      this._loadAuthState();
+      this._stepUpResolve?.(true);
+      this._stepUpResolve = null;
+    },
+
+    cancelStepUp() {
+      this.stepUpOpen = false;
+      this._stepUpResolve?.(false);
+      this._stepUpResolve = null;
+    },
+
+    /* ---- settings: account ---- */
+
+    authIsLocal() {
+      return this.auth?.zone === 'local';
+    },
+
+    async _loadRemoteAuth() {
+      await this._loadAuthState();
+      if (this.authIsLocal()) {
+        const a = await API.raw('GET', '/api/auth/account');
+        this.authAccount = a.error ? null : a.data;
+        if (this.authAccount?.username && !this.authForm.username) {
+          this.authForm.username = this.authAccount.username;
+        }
+      }
+      await this._loadAuthActivity();
+    },
+
+    /** Sessions and the audit log: admin level, so from outside only after a step-up. */
+    async _loadAuthActivity() {
+      if (!this.authIsLocal() && !this.auth?.stepUpUntil) return;
+      const [s, l] = await Promise.all([
+        API.raw('GET', '/api/auth/sessions', null, true),
+        API.raw('GET', '/api/auth/log?limit=' + AUTH_LOG_LIMIT, null, true),
+      ]);
+      this.authSessions = s.error ? [] : s.data || [];
+      this.authLog = l.error ? [] : l.data || [];
+    },
+
+    async saveAuthAccount() {
+      this.authErr = null;
+      if (this.authForm.password !== this.authForm.password2) {
+        this.authErr = 'auth.passwordMismatch';
+        return;
+      }
+      const changing = !!this.authAccount?.exists;
+      if (changing && !confirm(t('ra_change_confirm'))) return;
+      this.authBusy = true;
+      const r = await API.raw('PUT', '/api/auth/account', {
+        username: this.authForm.username.trim(),
+        password: this.authForm.password,
+      });
+      this.authBusy = false;
+      if (r.error) {
+        this.authErr = r.error;
+        return;
+      }
+      this.authAccount = r.data;
+      this.authForm.password = '';
+      this.authForm.password2 = '';
+      raToast('success', t('saved'));
+      this._loadAuthActivity();
+    },
+
+    async deleteAuthAccount() {
+      if (!confirm(t('ra_delete_confirm'))) return;
+      const r = await API.raw('DELETE', '/api/auth/account');
+      if (r.error) {
+        raToast('error', errText(r.error));
+        return;
+      }
+      this.authAccount = r.data;
+      this.authEnroll = null;
+      this.authRecovery = null;
+      this.authForm = { username: '', password: '', password2: '' };
+      raToast('success', t('ra_deleted'));
+      this._loadAuthActivity();
+    },
+
+    /* ---- settings: authenticator ---- */
+
+    async startAuthEnroll() {
+      if (this.authAccount?.enrolled && !confirm(t('ra_rebind_confirm'))) return;
+      this.authErr = null;
+      this.authRecovery = null;
+      const r = await API.raw('POST', '/api/auth/totp/enroll');
+      if (r.error) {
+        this.authErr = r.error;
+        return;
+      }
+      this.authEnroll = { ...r.data, qr: qrSvg(r.data.uri) };
+      this.authEnrollCode = '';
+    },
+
+    cancelAuthEnroll() {
+      this.authEnroll = null;
+      this.authEnrollCode = '';
+    },
+
+    /** The secret in groups of four, for typing into the app by hand. */
+    authSecretGrouped() {
+      return (this.authEnroll?.secret || '').replace(/(.{4})/g, '$1 ').trim();
+    },
+
+    async confirmAuthEnroll() {
+      this.authErr = null;
+      this.authBusy = true;
+      const r = await API.raw('POST', '/api/auth/totp/confirm', { code: this.authEnrollCode });
+      this.authBusy = false;
+      if (r.error) {
+        this.authErr = r.error;
+        this.authEnrollCode = '';
+        return;
+      }
+      this.authEnroll = null;
+      this.authAccount = r.data.account;
+      this.authRecovery = r.data.recoveryCodes;
+      this._loadAuthActivity();
+    },
+
+    downloadRecoveryCodes() {
+      const text =
+        t('ra_recovery_file_head') + '\n\n' + (this.authRecovery || []).join('\n') + '\n';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+      a.download = 'dishywarden-recovery-codes.txt';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    },
+
+    /* ---- settings: sessions and log ---- */
+
+    async revokeAuthSession(s) {
+      const r = await API.raw('DELETE', '/api/auth/sessions/' + encodeURIComponent(s.id));
+      if (r.error) {
+        raToast('error', errText(r.error));
+        return;
+      }
+      if (s.current) location.href = 'login.html';
+      else this._loadAuthActivity();
+    },
+
+    async revokeAllAuthSessions() {
+      if (!confirm(t('ra_signout_all_confirm'))) return;
+      const r = await API.raw('DELETE', '/api/auth/sessions');
+      if (r.error) {
+        raToast('error', errText(r.error));
+        return;
+      }
+      raToast('success', t('ra_signed_out_all'));
+      if (this.authSignedIn()) location.href = 'login.html';
+      else this._loadAuthActivity();
+    },
+
+    authEventText(e) {
+      const key = 'ra_ev_' + e.event;
+      const s = t(key);
+      return s === key ? e.event : s;
+    },
+
+    authZoneText(z) {
+      return z ? t('ra_zone_' + z) : '';
+    },
+
+    /** A short "Browser on OS" from a User-Agent. */
+    shortAgent(ua) {
+      if (!ua) return '';
+      const b = /Edg\//.test(ua)
+        ? 'Edge'
+        : /Chrome\//.test(ua)
+          ? 'Chrome'
+          : /Firefox\//.test(ua)
+            ? 'Firefox'
+            : /Safari\//.test(ua)
+              ? 'Safari'
+              : '';
+      const os = /Windows/.test(ua)
+        ? 'Windows'
+        : /Android/.test(ua)
+          ? 'Android'
+          : /iPhone|iPad/.test(ua)
+            ? 'iOS'
+            : /Mac OS X/.test(ua)
+              ? 'macOS'
+              : /Linux/.test(ua)
+                ? 'Linux'
+                : '';
+      return [b, os].filter(Boolean).join(' · ') || ua.slice(0, 40);
+    },
+  };
+}
+
+/** An SVG QR code for a string, drawn locally (assets/vendor/qrcode.js). */
+function qrSvg(text) {
+  if (typeof qrcode !== 'function') return '';
+  const qr = qrcode(0, 'M');
+  qr.addData(text);
+  qr.make();
+  return qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+}
+
+/** The app's toast (defined in index.html), when it is there. */
+function raToast(type, msg) {
+  if (typeof window.toast === 'function') window.toast(type, msg);
+}

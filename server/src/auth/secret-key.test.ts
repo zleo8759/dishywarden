@@ -66,16 +66,30 @@ test('a leftover database copy is dropped once the file exists', () => {
 });
 
 test('an unwritable location keeps using the database key, untouched', () => {
-  const file = join(dir, 'no-such-dir', 'x.key');
+  // A path under a plain file: no folder can be made there, even as root.
+  writeFileSync(join(dir, 'a-file'), '');
+  const file = join(dir, 'a-file', 'x.key');
   const { s, state } = store(file, LEGACY);
   assert.equal(loadSecretKey(s).toString('hex'), LEGACY);
   assert.equal(state.legacy, LEGACY, 'kept for the next start to move');
 });
 
 test('an unwritable location with nothing to fall back on is an error', () => {
-  const file = join(dir, 'no-such-dir-either', 'x.key');
+  writeFileSync(join(dir, 'another-file'), '');
+  const file = join(dir, 'another-file', 'x.key');
   const { s } = store(file, null);
   assert.throws(() => loadSecretKey(s));
+});
+
+test('a missing config folder is created, owner only', () => {
+  const file = join(dir, 'fresh', 'conf', 'x.key');
+  const { s } = store(file, null);
+  const key = loadSecretKey(s);
+  assert.equal(key.length, 32);
+  assert.equal(readFileSync(file, 'utf8').trim(), key.toString('hex'));
+  if (process.platform !== 'win32') {
+    assert.equal(statSync(join(dir, 'fresh', 'conf')).mode & 0o777, 0o700);
+  }
 });
 
 test('a damaged key file is an error, not silently replaced', () => {

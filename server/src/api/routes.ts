@@ -151,6 +151,7 @@ import { getObserverPos } from '../satellites/monitor.js';
 import { getPositionEstimate, requestPositionRefresh } from '../position/index.js';
 import { computeCalibrationPlan } from '../dish/calibration.js';
 import type { DeviceGroup } from '../db/schema.js';
+import { registerAuthRoutes } from './auth-routes.js';
 
 const obstructionProvider = createObstructionMapProvider();
 // historyProvider + routerStatusProvider are the shared TTL-cached singletons
@@ -438,6 +439,9 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     else done();
   });
 
+  // Login, step-up and the administrator account (api/auth-routes.ts).
+  registerAuthRoutes(app);
+
   app.get('/api/version', { config: { access: 'public' } }, async () => ({
     data: { version: appVersion },
   }));
@@ -459,11 +463,11 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     return { data: { stopping: true } };
   });
 
-  app.get('/api/status', { config: { access: 'agent' } }, async () => ({
+  app.get('/api/status', { config: { access: 'read' } }, async () => ({
     data: getLatestStatus() ?? null,
   }));
 
-  app.get('/api/history', { config: { access: 'agent' } }, async (req) => {
+  app.get('/api/history', { config: { access: 'read' } }, async (req) => {
     const q = req.query as { from?: string; to?: string; limit?: string; buckets?: string };
     const to = Number(q.to ?? Date.now());
     const from = Number(q.from ?? to - 3_600_000);
@@ -484,7 +488,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // Only the very first load (nothing cached yet) awaits, capped at 20s so a
   // slow large-payload fetch over the contended SSH link never hangs the
   // request. Matrix values are 0..1 (0 = clear, 1 = obstructed).
-  app.get('/api/obstruction', { config: { access: 'agent' } }, async () => {
+  app.get('/api/obstruction', { config: { access: 'read' } }, async () => {
     const spec = deviceRegistry.getActiveSpec();
     if (!spec) return { data: null, error: 'errmock.obstruction' };
     if (lastObstruction()) {
@@ -504,7 +508,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // Obstruction aggregate history (matrix-derived overall + clearPct over time).
   // Mirrors /api/history: ?from=&to=&limit= on the obstruction_stats table. The
   // values match the live dome overlay by construction (same in-circle logic).
-  app.get('/api/obstruction/history', { config: { access: 'agent' } }, async (req) => {
+  app.get('/api/obstruction/history', { config: { access: 'read' } }, async (req) => {
     const q = req.query as { from?: string; to?: string; limit?: string };
     const to = Number(q.to ?? Date.now());
     const from = Number(q.from ?? to - 3_600_000); // default last 1h
@@ -514,7 +518,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
 
   // Recent obstruction outages (the dish's outages[] with an OBSTRUCT* cause),
   // newest first: {ts, durationMs}. Feeds "Recent obstruction events".
-  app.get('/api/obstruction/outages', { config: { access: 'agent' } }, async (req) => {
+  app.get('/api/obstruction/outages', { config: { access: 'read' } }, async (req) => {
     const q = req.query as { limit?: string };
     const n = Number(q.limit ?? 10);
     const limit = Number.isFinite(n) ? Math.min(Math.max(1, Math.floor(n)), 100) : 10;
@@ -527,9 +531,9 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // instead of serving the stale one for the rest of the 120s TTL. The dish
   // re-accumulates obstruction data over the following hours. Agent path
   // proxies to the remote agent's same endpoint, which runs the gRPC command
-  // against its own dish. Same access level as the obstruction read ('agent'):
-  // a non-loopback caller that can read the map can also clear it.
-  app.post('/api/obstruction/clear', { config: { access: 'agent' } }, async () => {
+  // against its own dish. It changes the dish's state, so it is 'admin'
+  // (auth/access.ts), like every other write.
+  app.post('/api/obstruction/clear', { config: { access: 'admin' } }, async () => {
     const spec = deviceRegistry.getActiveSpec();
     if (spec) {
       try {
@@ -562,7 +566,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // background; only the first load awaits (capped 15s). Not stored (would
   // explode metric_raw). The parser unrolls the ring into chronological
   // (oldest->newest) order, so the arrays plot directly.
-  app.get('/api/dish/history', { config: { access: 'agent' } }, async () => {
+  app.get('/api/dish/history', { config: { access: 'read' } }, async () => {
     const spec = deviceRegistry.getActiveSpec();
     if (!spec) return { data: null, error: 'errmock.history' };
     if (lastDishHistory()) {
@@ -585,7 +589,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // raw return would explode the payload). The live /api/dish/history ring stays
   // the source for the dashboard power/loss curves (complete + current); this
   // endpoint serves historical ranges beyond the ring's window.
-  app.get('/api/dish/history/range', { config: { access: 'agent' } }, async (req) => {
+  app.get('/api/dish/history/range', { config: { access: 'read' } }, async (req) => {
     const q = req.query as { from?: string; to?: string; limit?: string; buckets?: string };
     const to = Number(q.to ?? Date.now());
     const from = Number(q.from ?? to - 3_600_000);
@@ -597,12 +601,12 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
 
   // Antenna azimuth calibration — manual-aim plan for a fixed-mount dish (no
   // actuators). Reads the collector's latest in-memory status (same source as
-  // /api/status, so the same 'agent' access level applies) and computes the
+  // /api/status, so the same 'read' access level applies) and computes the
   // rotation from the current mount direction (boresightAzimuthDeg) to the
   // constant install-target aim (desiredBoresightAzimuthDeg). Gated on
   // hasActuators === 'HAS_ACTUATORS_NO': a motorized dish self-aims, so the plan
   // is N/A. No fetch, no DB — pure computation over alignmentStats.
-  app.get('/api/dish/calibration', { config: { access: 'agent' } }, async () => {
+  app.get('/api/dish/calibration', { config: { access: 'read' } }, async () => {
     const s = getLatestStatus();
     const align = (s?.extra as Record<string, unknown> | undefined)?.alignmentStats as
       Record<string, unknown> | undefined;
@@ -614,7 +618,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
 
   // Starlink TLE set (proxied + cached; celestrak sends no CORS headers).
   // Frontend propagates with satellite.js SGP4 for the 3D constellation view.
-  app.get('/api/tle', { config: { access: 'agent' } }, async () => {
+  app.get('/api/tle', { config: { access: 'read' } }, async () => {
     try {
       return { data: await fetchStarlinkTle() };
     } catch (e) {
@@ -624,7 +628,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
 
   // Visible satellites from TLE + SGP4 at an observer position.
   // Accepts ?lat=XX&lon=YY&limit=100. Cached 30 s in-memory.
-  app.get('/api/satellites/visible', { config: { access: 'agent' } }, async (req) => {
+  app.get('/api/satellites/visible', { config: { access: 'read' } }, async (req) => {
     const q = req.query as { lat?: string; lon?: string; limit?: string };
     const lat = Number(q.lat);
     const lon = Number(q.lon);
@@ -655,7 +659,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // passes — same ?lat=&lon= source as /api/satellites/visible). No agent token
   // (matches /api/satellites/visible); position is the only sensitive input and
   // it's user-supplied. The per-time best-sat cache makes the 30s poll cheap.
-  app.get('/api/satellites/switches', { config: { access: 'agent' } }, async (req) => {
+  app.get('/api/satellites/switches', { config: { access: 'read' } }, async (req) => {
     const q = req.query as {
       lat?: string;
       lon?: string;
@@ -703,7 +707,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // server-side observer position) and no agent token (operator-only data, same
   // sensitivity as the on-demand endpoint). `from` defaults to the ring span so a
   // bare call returns the chart window.
-  app.get('/api/satellites/switches/history', { config: { access: 'agent' } }, async (req) => {
+  app.get('/api/satellites/switches/history', { config: { access: 'read' } }, async (req) => {
     const q = req.query as { from?: string; to?: string };
     const to = Number(q.to ?? Date.now());
     const from = Number(q.from ?? to - 15 * 60_000);
@@ -734,19 +738,19 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     tier: currentTier(req),
   }));
 
-  app.post('/api/auth/unlock', { config: { access: 'agent' } }, async (req) => {
+  app.post('/api/auth/unlock', { config: { access: 'read' } }, async (req) => {
     const { password } = (req.body ?? {}) as { password?: string };
     return unlockExpert(password ?? '');
   });
 
   // Terminal position estimate (TLE -> SGP4 -> grid-search + LM least squares).
   // TTL-cached; the background timer refreshes; stale values are served + refreshed.
-  app.get('/api/position', { config: { access: 'agent' } }, async () => ({
+  app.get('/api/position', { config: { access: 'read' } }, async () => ({
     data: getPositionEstimate(),
   }));
 
   // On-demand refresh (recalc button); awaits a fresh estimate.
-  app.post('/api/position/refresh', { config: { access: 'agent' } }, async () => {
+  app.post('/api/position/refresh', { config: { access: 'admin' } }, async () => {
     await requestPositionRefresh();
     return { data: getPositionEstimate() };
   });
@@ -759,7 +763,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // tried (wifiGetStatus.ipv6WanAddresses) but it geolocates to the Starlink
   // POP, not the terminal's site, so caller-IP is closer to the real spot. Free
   // endpoint is HTTP-only + no CORS -> proxy stays server-side. Honest on miss.
-  app.get('/api/locate/ip', { config: { access: 'agent' } }, async () => {
+  app.get('/api/locate/ip', { config: { access: 'read' } }, async () => {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 8_000);
     try {
@@ -806,7 +810,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // the shared dish runner) so the call never queues behind the 1s status poll.
   // Bring-up: runs the full RPC (25s) so real grpcurl stderr surfaces for an
   // unreachable router — re-cap with withTimeout once stable.
-  app.get('/api/wifi/config', { config: { access: 'agent' } }, async () => {
+  app.get('/api/wifi/config', { config: { access: 'read' } }, async () => {
     const spec = deviceRegistry.getActiveSpec();
     if (!spec) return { data: null, error: 'errmock.wifiConfig' };
     if (spec.method === 'agent') {
@@ -840,7 +844,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // config change — SSID rename, mesh node added, etc.). Returns {ts,
   // payload_json} rows; query SSID/BSSID via json_extract on payload_json.
   // Mirrors /api/router/status/history: ?from=&to=&limit=.
-  app.get('/api/wifi/config/history', { config: { access: 'agent' } }, async (req) => {
+  app.get('/api/wifi/config/history', { config: { access: 'read' } }, async (req) => {
     const q = req.query as { from?: string; to?: string; limit?: string };
     const to = Number(q.to ?? Date.now());
     const from = Number(q.from ?? to - 3_600_000); // default last 1h
@@ -856,7 +860,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // M6/M7/clients endpoints (the "merge mergeable data into one call" rule),
   // stale-on-error, never fabricated. The dedicated router link + its exec
   // timeout cap the cold first fetch.
-  app.get('/api/router/queue', { config: { access: 'agent' } }, async () => {
+  app.get('/api/router/queue', { config: { access: 'read' } }, async () => {
     const spec = deviceRegistry.getActiveSpec();
     if (!spec) return { data: null, error: 'errmock.queue' };
     if (spec.method === 'agent') {
@@ -904,7 +908,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // collector's persistRouter every collection interval, deduped ~1 row / real fetch).
   // Returns {ts, payload_json} rows; query specific fields via json_extract on
   // payload_json. Mirrors /api/obstruction/history: ?from=&to=&limit=.
-  app.get('/api/router/status/history', { config: { access: 'agent' } }, async (req) => {
+  app.get('/api/router/status/history', { config: { access: 'read' } }, async (req) => {
     const q = req.query as { from?: string; to?: string; limit?: string };
     const to = Number(q.to ?? Date.now());
     const from = Number(q.from ?? to - 3_600_000); // default last 1h
@@ -921,7 +925,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // Each RPC is capped so a blocking call can never hang the view or starve
   // the 1 s collector that shares the SSH link.
   let rawCache: { ts: number; data: unknown } | null = null;
-  app.get('/api/raw', { config: { access: 'agent' } }, async () => {
+  app.get('/api/raw', { config: { access: 'read' } }, async () => {
     const now = Date.now();
     if (rawCache && now - rawCache.ts < 5_000) return { data: rawCache.data };
     const spec = deviceRegistry.getActiveSpec();
@@ -954,7 +958,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // Expert-only example: raw gRPC debug entry
   app.get(
     '/api/debug/raw',
-    { config: { access: 'agent' }, preHandler: requireTier('expert') },
+    { config: { access: 'read' }, preHandler: requireTier('expert') },
     async () => ({
       data: 'raw grpc debug endpoint (expert only)',
     }),
@@ -963,7 +967,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // Traceroute — running and parsing live in collector/traceroute.ts, shared by
   // this manual endpoint and the timer (including the 5-minute cache). This route
   // only gates on "is it enabled" and fills in the default target.
-  app.get('/api/tools/traceroute', { config: { access: 'agent' } }, async (req, reply) => {
+  app.get('/api/tools/traceroute', { config: { access: 'read' } }, async (req, reply) => {
     // Route tracing is a network probe type (settings > alerting > probes). A
     // trace sends probes outward, is slow and may trip carrier policies, so the
     // manual run here is allowed only once such a probe exists and is enabled —
@@ -984,7 +988,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // in collector/traceroute.ts). Read-only cache, no probes sent, so no gate is
   // needed — the diagnostics page fetches it on entry to fill the card without a
   // button click. data is null when there is no result yet.
-  app.get('/api/tools/traceroute/last', { config: { access: 'agent' } }, async () => ({
+  app.get('/api/tools/traceroute/last', { config: { access: 'read' } }, async () => ({
     data: getLastTraceroute(),
   }));
 
@@ -993,11 +997,11 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // the version found (stops the service, which comes back as the new version).
   // Reading is open like the other status routes; changing settings and
   // installing are loopback-only: they replace the program on this machine.
-  app.get('/api/update/check', { config: { access: 'agent' } }, async () => {
+  app.get('/api/update/check', { config: { access: 'read' } }, async () => {
     const c = await checkForUpdate();
     return { data: { ...c, installKind: installKind() } };
   });
-  app.get('/api/update/status', { config: { access: 'agent' } }, async () => ({
+  app.get('/api/update/status', { config: { access: 'read' } }, async () => ({
     data: updateStatus(),
   }));
   app.put('/api/config/update', { config: { access: 'local' } }, async (req) => {
@@ -1018,7 +1022,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // its lat/lon), so GET (which any LAN client may read) exposes only the settings and
   // status; the contacts are addresses, not secrets. `hasKey` tells the UI when
   // no server public key is configured and reporting cannot work.
-  app.get('/api/config/heartbeat', { config: { access: 'agent' } }, async () => {
+  app.get('/api/config/heartbeat', { config: { access: 'read' } }, async () => {
     let hasKey = false;
     try {
       // Registration is always on, so the key is fetched from the server on demand.
@@ -1047,7 +1051,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     };
   });
 
-  app.put('/api/config/heartbeat', { config: { access: 'local' } }, async (req) => {
+  app.put('/api/config/heartbeat', { config: { access: 'admin' } }, async (req) => {
     const body = (req.body ?? {}) as {
       interval?: number;
       notify?: { offline?: boolean };
@@ -1078,7 +1082,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // pick. Local alert pushes (email/webhook, alerts/push.ts pushLang) and the cloud
   // server's notifications (heartbeat/payload.ts cloudLang) are written in it; a
   // change re-registers at once so the next cloud email uses it.
-  app.put('/api/config/ui-lang', { config: { access: 'local' } }, async (req) => {
+  app.put('/api/config/ui-lang', { config: { access: 'admin' } }, async (req) => {
     const lang = ((req.body ?? {}) as { lang?: unknown }).lang;
     if (!isNotifyLang(lang)) return { data: null, error: 'validation.notifyLang' };
     if (getConfig('ui_lang') !== lang) {
@@ -1091,7 +1095,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
 
   // Send one encrypted test message (registering first if needed). The server
   // must accept type "test" without counting it as a liveness heartbeat.
-  app.post('/api/tools/heartbeat/test', { config: { access: 'local' } }, async () => {
+  app.post('/api/tools/heartbeat/test', { config: { access: 'admin' } }, async () => {
     const url = heartbeatUrl();
     if (!isAllowedHeartbeatUrl(url)) return { data: null, error: 'validation.hbUrl' };
     try {
@@ -1105,7 +1109,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
 
   // Health check of the heartbeat server (its GET /healthz). Works without the
   // server key, so it answers "is the address right and reachable" on its own.
-  app.post('/api/tools/heartbeat/health', { config: { access: 'local' } }, async () => {
+  app.post('/api/tools/heartbeat/health', { config: { access: 'admin' } }, async () => {
     const url = heartbeatUrl();
     if (!isAllowedHeartbeatUrl(url)) return { data: null, error: 'validation.hbUrl' };
     return { data: await checkHeartbeatHealth(url) };
@@ -1115,9 +1119,9 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // tls), defined here and run by the scheduler in probes/. Definitions are one
   // JSON list in app_config; every write is validated (a ping target becomes an
   // argument to the system ping binary) and re-applied to the scheduler at once.
-  // Reads are open like the other status routes; writes and on-demand runs are
-  // loopback-only, since a probe makes this server open connections on request.
-  app.get('/api/probes', { config: { access: 'agent' } }, async () => {
+  // Reads are 'read' like the other status routes; writes and on-demand runs are
+  // 'admin', since a probe makes this server open connections on request.
+  app.get('/api/probes', { config: { access: 'read' } }, async () => {
     const states = new Map(getProbeStates().map((s) => [s.probeId, s]));
     return {
       data: getProbes().map((p) => ({
@@ -1132,7 +1136,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     };
   });
 
-  app.post('/api/probes', { config: { access: 'local' } }, async (req) => {
+  app.post('/api/probes', { config: { access: 'admin' } }, async (req) => {
     const probes = getProbes();
     if (probes.length >= MAX_PROBES) return { data: null, error: 'validation.probeLimit' };
     const taken = new Set(probes.map((p) => p.id));
@@ -1148,7 +1152,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
 
   // Add the recommended starter probes that are not there yet (same type and
   // target counts as there). Safe to call again: it adds nothing twice.
-  app.post('/api/probes/recommended', { config: { access: 'local' } }, async () => {
+  app.post('/api/probes/recommended', { config: { access: 'admin' } }, async () => {
     const probes = getProbes();
     const taken = new Set(probes.map((p) => p.id));
     const added: typeof probes = [];
@@ -1169,7 +1173,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     return { data: { added: added.length } };
   });
 
-  app.put('/api/probes/:id', { config: { access: 'local' } }, async (req) => {
+  app.put('/api/probes/:id', { config: { access: 'admin' } }, async (req) => {
     const { id } = req.params as { id: string };
     const probes = getProbes();
     const idx = probes.findIndex((p) => p.id === id);
@@ -1186,7 +1190,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     return { data: v.probe };
   });
 
-  app.delete('/api/probes/:id', { config: { access: 'local' } }, async (req) => {
+  app.delete('/api/probes/:id', { config: { access: 'admin' } }, async (req) => {
     const { id } = req.params as { id: string };
     const probes = getProbes();
     if (!probes.some((p) => p.id === id)) return { data: null, error: 'probe.notFound' };
@@ -1196,14 +1200,14 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // Run one probe now, outside its schedule, and return the result.
-  app.post('/api/probes/:id/run', { config: { access: 'local' } }, async (req) => {
+  app.post('/api/probes/:id/run', { config: { access: 'admin' } }, async (req) => {
     const { id } = req.params as { id: string };
     const result = await runProbeNow(id);
     return result ? { data: result } : { data: null, error: 'probe.notFound' };
   });
 
   // One probe's stored results (default: the last 24 h).
-  app.get('/api/probes/:id/history', { config: { access: 'agent' } }, async (req) => {
+  app.get('/api/probes/:id/history', { config: { access: 'read' } }, async (req) => {
     const { id } = req.params as { id: string };
     const q = req.query as { from?: string; to?: string; limit?: string };
     const to = Number(q.to ?? Date.now());
@@ -1215,7 +1219,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
 
   // Unified dashboard endpoint — returns status + aggregate stats + fault counts
   // in one call so the frontend doesn't need multiple round-trips.
-  app.get('/api/dashboard', { config: { access: 'agent' } }, async () => {
+  app.get('/api/dashboard', { config: { access: 'read' } }, async () => {
     try {
       const status = getLatestStatus();
       const stats = getDashboardStats();
@@ -1262,7 +1266,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // the charts, the status strip and the "data is stale" banner agree: bucketed
   // samples, the stretches without data, the status blocks, the age of the
   // newest sample and a 24 h summary (availability / outages / traffic).
-  app.get('/api/dashboard/timeline', { config: { access: 'agent' } }, async (req) => {
+  app.get('/api/dashboard/timeline', { config: { access: 'read' } }, async (req) => {
     const q = req.query as { from?: string; to?: string; points?: string; slots?: string };
     try {
       const now = Date.now();
@@ -1302,7 +1306,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       return { data: null, error: (e as Error).message };
     }
   });
-  app.get('/api/dashboard/stats', { config: { access: 'agent' } }, async () => {
+  app.get('/api/dashboard/stats', { config: { access: 'read' } }, async () => {
     try {
       return { data: getDashboardStats() };
     } catch (e) {
@@ -1313,7 +1317,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // Recent alerts for the dashboard faults panel, as the same occurrences as
   // /api/alerts/range (see alerts/occurrences.ts) so both tables render from one
   // shape instead of the frontend carrying its own copy of the type -> label lookup.
-  app.get('/api/alerts', { config: { access: 'agent' } }, async (req) => {
+  app.get('/api/alerts', { config: { access: 'read' } }, async (req) => {
     const q = req.query as { limit?: string; since?: string };
     const limit = Math.min(Number(q.limit ?? 50), 200);
     const since = Number(q.since ?? Date.now() - 24 * 3600_000);
@@ -1335,7 +1339,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // carrying module/type/cause/solution i18n keys resolved by the frontend t().
   // Mirrors /api/history's from/to pattern. cause/solution are derived at query
   // time so updating classifyAlert updates historical events too.
-  app.get('/api/alerts/range', { config: { access: 'agent' } }, async (req) => {
+  app.get('/api/alerts/range', { config: { access: 'read' } }, async (req) => {
     const q = req.query as {
       from?: string;
       to?: string;
@@ -1358,24 +1362,24 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
 
   // The nav badge number, on its own: cheap enough to poll from any page, so the
   // badge does not depend on the dashboard having been loaded recently.
-  app.get('/api/alerts/active-count', { config: { access: 'agent' } }, async () => ({
+  app.get('/api/alerts/active-count', { config: { access: 'read' } }, async () => ({
     data: { active: activeAlertCount() },
   }));
 
   // --- snooze + false-positive marking ---
   // Snooze mutes the notifications of one alert type on the active device (the
   // alert is still recorded and shown). Reads are gated like the alert list;
-  // writes are loopback-only, since muting alerts is an operator decision.
+  // writes are 'admin', since muting alerts is an operator decision.
   /** Which scope a type's snooze lives in: the server scope for probe alerts
    *  (they belong to no device), otherwise the active device group. */
   const snoozeScope = (type: string): string | null =>
     PROBE_ALERT_TYPES.has(type) ? SERVER_SCOPE : (deviceRegistry.getActiveSpec()?.groupId ?? null);
 
-  app.get('/api/alerts/snoozes', { config: { access: 'agent' } }, async () => ({
+  app.get('/api/alerts/snoozes', { config: { access: 'read' } }, async () => ({
     data: listAlertSnoozes(),
   }));
 
-  app.post('/api/alerts/snooze', { config: { access: 'local' } }, async (req) => {
+  app.post('/api/alerts/snooze', { config: { access: 'admin' } }, async (req) => {
     const body = (req.body ?? {}) as { type?: unknown; mode?: unknown; durationMs?: unknown };
     const type = typeof body.type === 'string' ? body.type.trim() : '';
     const scope = snoozeScope(type);
@@ -1388,7 +1392,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     return { data: v.row };
   });
 
-  app.delete('/api/alerts/snooze', { config: { access: 'local' } }, async (req) => {
+  app.delete('/api/alerts/snooze', { config: { access: 'admin' } }, async (req) => {
     const type = ((req.query as { type?: string }).type ?? '').trim();
     const removed = deleteAlertSnooze(snoozeKey(snoozeScope(type), type));
     return { data: { removed } };
@@ -1398,7 +1402,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // lifecycle is untouched: the alert stays in the log, flagged, and is left out
   // of the summary counts. Marking an alert that is still firing also snoozes it
   // until it resolves — the operator has said it is not real, so stop pushing it.
-  app.post('/api/alerts/:id/false-positive', { config: { access: 'local' } }, async (req) => {
+  app.post('/api/alerts/:id/false-positive', { config: { access: 'admin' } }, async (req) => {
     const id = Number((req.params as { id: string }).id);
     const value = ((req.body ?? {}) as { value?: unknown }).value !== false;
     const event = Number.isInteger(id) ? getAlertEvent(id) : null;
@@ -1424,7 +1428,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
 
   // Time-bucketed fault-event count (fault event trend), split by module + severity.
   // Mirrors /api/history's buckets param — long ranges aggregate into N buckets.
-  app.get('/api/alerts/agg', { config: { access: 'agent' } }, async (req) => {
+  app.get('/api/alerts/agg', { config: { access: 'read' } }, async (req) => {
     const q = req.query as { from?: string; to?: string; buckets?: string };
     const to = Number(q.to ?? Date.now());
     const from = Number(q.from ?? to - 24 * 3600_000);
@@ -1439,7 +1443,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // Fault-duration / availability (fault rate stats) from dish_history packet-loss.
   // % available + unavailable ms per time bucket; threshold configurable
   // (default 1.0 = a fully-dropped second counts as an outage second).
-  app.get('/api/alerts/availability', { config: { access: 'agent' } }, async (req) => {
+  app.get('/api/alerts/availability', { config: { access: 'read' } }, async (req) => {
     const q = req.query as { from?: string; to?: string; buckets?: string; threshold?: string };
     const to = Number(q.to ?? Date.now());
     const from = Number(q.from ?? to - 24 * 3600_000);
@@ -1455,7 +1459,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // Fault summary counts (fault stats) — per-module × severity grid over a time
   // range. Mirrors the dashboard's faultCounts but with a from/to filter the
   // dashboard lacks (it's always last-24h).
-  app.get('/api/alerts/stats', { config: { access: 'agent' } }, async (req) => {
+  app.get('/api/alerts/stats', { config: { access: 'read' } }, async (req) => {
     const q = req.query as { from?: string; to?: string };
     const to = Number(q.to ?? Date.now());
     const from = Number(q.from ?? to - 24 * 3600_000);
@@ -1492,7 +1496,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // warning | info) and byModule (the same split per fault module). Unlike
   // /api/alerts/stats, which tallies raw rows across both statuses, this counts
   // occurrences — see alerts/occurrences.ts summarizeOccurrences().
-  app.get('/api/alerts/summary', { config: { access: 'agent' } }, async (req) => {
+  app.get('/api/alerts/summary', { config: { access: 'read' } }, async (req) => {
     const q = req.query as { from?: string; to?: string };
     const to = Number(q.to ?? Date.now());
     const from = Number(q.from ?? to - 24 * 3600_000);
@@ -1516,11 +1520,11 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       rules: listRules().map((r) => ({ ...r, enabled: isRuleEnabled(r, cfg) })),
     };
   };
-  app.get('/api/config/alert-rules', { config: { access: 'agent' } }, async () => ({
+  app.get('/api/config/alert-rules', { config: { access: 'read' } }, async () => ({
     data: ruleConfigView(),
   }));
 
-  app.put('/api/config/alert-rules', { config: { access: 'local' } }, async (req) => {
+  app.put('/api/config/alert-rules', { config: { access: 'admin' } }, async (req) => {
     const body = (req.body ?? {}) as { thresholds?: unknown; enabled?: unknown };
     const cur = getRuleConfig();
     const asRecord = (v: unknown): Record<string, unknown> =>
@@ -1535,12 +1539,12 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     return { data: ruleConfigView() };
   });
 
-  app.get('/api/config/refresh', { config: { access: 'agent' } }, async () => {
+  app.get('/api/config/refresh', { config: { access: 'read' } }, async () => {
     const v = getConfig('refresh_interval_ms');
     return { data: { intervalMs: v ? Number(v) : null } };
   });
 
-  app.put('/api/config/refresh', { config: { access: 'local' } }, async (req) => {
+  app.put('/api/config/refresh', { config: { access: 'admin' } }, async (req) => {
     const b = (req.body ?? {}) as { intervalMs?: number };
     const ms = Number(b.intervalMs ?? 30000);
     if (!Number.isFinite(ms) || ms < 1000 || ms > 300_000) {
@@ -1561,7 +1565,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // Mirrors /api/config/refresh's validate→setConfig→no-hot-apply shape (the
   // monitor picks up the new position on its next 30s cycle). Persisted in the
   // app_config KV table, so it survives restarts and is shared across clients.
-  app.get('/api/config/observer', { config: { access: 'agent' } }, async () => {
+  app.get('/api/config/observer', { config: { access: 'read' } }, async () => {
     const lat = getConfig('observer_lat');
     const lon = getConfig('observer_lon');
     return {
@@ -1572,7 +1576,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     };
   });
 
-  app.put('/api/config/observer', { config: { access: 'local' } }, async (req) => {
+  app.put('/api/config/observer', { config: { access: 'admin' } }, async (req) => {
     const b = (req.body ?? {}) as { lat?: number; lon?: number };
     const lat = Number(b.lat);
     const lon = Number(b.lon);
@@ -1595,13 +1599,13 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // alert_event + obstruction_stats + position_estimate). 0 /
   // unset = keep forever (the safe default). PUT applies immediately (prunes
   // old rows now) and a periodic timer in index.ts keeps it trimmed afterward.
-  app.get('/api/config/retention', { config: { access: 'agent' } }, async () => {
+  app.get('/api/config/retention', { config: { access: 'read' } }, async () => {
     const v = getConfig('retention_days');
     const days = v ? Number(v) : 0;
     return { data: { retentionDays: Number.isFinite(days) && days > 0 ? days : 0 } };
   });
 
-  app.put('/api/config/retention', { config: { access: 'local' } }, async (req) => {
+  app.put('/api/config/retention', { config: { access: 'admin' } }, async (req) => {
     const b = (req.body ?? {}) as { retentionDays?: number };
     const days = Number(b.retentionDays ?? 0);
     if (!Number.isFinite(days) || days < 0 || days > 3650) {
@@ -1625,11 +1629,11 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // severity/DND/rate-limit gates) so the operator can verify each channel end
   // to end. Access 'agent' — same level as device groups (this config holds
   // SMTP passwords + webhook secrets).
-  app.get('/api/notifications', { config: { access: 'agent' } }, async () => ({
+  app.get('/api/notifications', { config: { access: 'read' } }, async () => ({
     data: publicNotifyConfig(getNotifyConfig()),
   }));
 
-  app.put('/api/notifications', { config: { access: 'agent' } }, async (req) => {
+  app.put('/api/notifications', { config: { access: 'admin' } }, async (req) => {
     const existing = getNotifyConfig();
     const merged = mergeNotifyConfig(existing, (req.body ?? {}) as Record<string, unknown>);
     // Assign an id to any channel the client sent without one (new channels).
@@ -1661,14 +1665,14 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // Body { channelId } tests one stored channel; no body tests them all.
   // Offline queue status: how many notifications are waiting for the internet
   // to come back, and whether the engine currently believes it is reachable.
-  app.get('/api/notifications/queue', { config: { access: 'agent' } }, async () => ({
+  app.get('/api/notifications/queue', { config: { access: 'read' } }, async () => ({
     data: notifyQueueStatus(),
   }));
 
   // Webhook template helper for the settings form: the variable list (no body),
   // or a render of the given template against sample values so the operator
   // sees the exact body — and any JSON error — before saving.
-  app.get('/api/notifications/template', { config: { access: 'agent' } }, async () => ({
+  app.get('/api/notifications/template', { config: { access: 'read' } }, async () => ({
     data: {
       variables: WEBHOOK_TEMPLATE_VARIABLES,
       maxLength: WEBHOOK_TEMPLATE_MAX_LENGTH,
@@ -1676,7 +1680,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     },
   }));
 
-  app.post('/api/notifications/template/preview', { config: { access: 'agent' } }, async (req) => {
+  app.post('/api/notifications/template/preview', { config: { access: 'read' } }, async (req) => {
     const { template } = (req.body ?? {}) as { template?: unknown };
     if (typeof template !== 'string') return { data: null, error: 'validation.notifyTemplateJson' };
     const { problem, unknownVars, preview } = checkWebhookTemplate(template);
@@ -1691,7 +1695,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     };
   });
 
-  app.post('/api/notifications/test', { config: { access: 'agent' } }, async (req) => {
+  app.post('/api/notifications/test', { config: { access: 'admin' } }, async (req) => {
     const raw = (req.body as { channelId?: unknown } | null)?.channelId;
     const channelId = typeof raw === 'string' && raw ? raw : undefined;
     const ev = {
@@ -1749,7 +1753,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // the config with one real fetch, and on failure reverts to the previous
   // active group so a broken config never takes the dashboard down. Validation
   // errors return Chinese strings.
-  app.get('/api/devices', { config: { access: 'agent' } }, async () => ({
+  app.get('/api/devices', { config: { access: 'read' } }, async () => ({
     // activeIds: every group being collected; activeId: the default device
     // (kept for clients that know one active group only).
     data: {
@@ -1759,7 +1763,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     },
   }));
 
-  app.post('/api/devices', { config: { access: 'agent' } }, async (req) => {
+  app.post('/api/devices', { config: { access: 'admin' } }, async (req) => {
     const groups = getDeviceGroups();
     const v = validateDeviceGroup(
       (req.body ?? {}) as Partial<DeviceGroup>,
@@ -1774,7 +1778,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     return { data: publicGroup(v.group) };
   });
 
-  app.put('/api/devices/:id', { config: { access: 'agent' } }, async (req) => {
+  app.put('/api/devices/:id', { config: { access: 'admin' } }, async (req) => {
     const id = (req.params as { id: string }).id;
     const groups = getDeviceGroups();
     const idx = groups.findIndex((g) => g.id === id);
@@ -1838,7 +1842,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     return { data: publicGroup(v.group) };
   });
 
-  app.delete('/api/devices/:id', { config: { access: 'agent' } }, async (req) => {
+  app.delete('/api/devices/:id', { config: { access: 'admin' } }, async (req) => {
     const id = (req.params as { id: string }).id;
     const groups = getDeviceGroups();
     const next = groups.filter((g) => g.id !== id);
@@ -1865,7 +1869,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // one get_status call (60s timeout to account for first-time gRPC reflection),
   // then tears down without touching the active group. If the test succeeds the
   // user can activate confidently; if it fails the diagnostic details guide fixes.
-  app.post('/api/devices/:id/test', { config: { access: 'agent' } }, async (req) => {
+  app.post('/api/devices/:id/test', { config: { access: 'admin' } }, async (req) => {
     const id = (req.params as { id: string }).id;
     const group = getDeviceGroups().find((g) => g.id === id);
     if (!group) return { data: null, error: 'group.notFound' };
@@ -2027,7 +2031,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
 
   // Activate a group: it joins the groups collected in the background and
   // becomes the default device. Other active groups stay active.
-  app.post('/api/devices/:id/activate', { config: { access: 'agent' } }, async (req) => {
+  app.post('/api/devices/:id/activate', { config: { access: 'admin' } }, async (req) => {
     const id = (req.params as { id: string }).id;
     if (!getDeviceGroups().some((g) => g.id === id)) return { data: null, error: 'group.notFound' };
     // VERIFY with one real fetch, in this group's scope, before committing. A
@@ -2064,18 +2068,18 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     }
     return { data: { activeId: getDefaultDeviceGroupId(), activeIds: getActiveDeviceGroupIds() } };
   };
-  app.post('/api/devices/:id/deactivate', { config: { access: 'agent' } }, async (req) =>
+  app.post('/api/devices/:id/deactivate', { config: { access: 'admin' } }, async (req) =>
     deactivate((req.params as { id: string }).id),
   );
-  app.post('/api/devices/deactivate', { config: { access: 'agent' } }, async () =>
+  app.post('/api/devices/deactivate', { config: { access: 'admin' } }, async () =>
     deactivate(getDefaultDeviceGroupId()),
   );
 
   // Agent access — THIS server acting as a remote agent. The operator enables
   // agent mode in settings; a token is minted and shown (loopback only) for
-  // them to paste into the connecting server's agent group. The data routes
-  // declared access 'agent' (status/obstruction/.../devices/activate) take this
-  // token from non-loopback callers (auth/access.ts). These two routes are 'local':
+  // them to paste into the connecting server's agent group. The 'read' and
+  // 'admin' routes (status/obstruction/.../devices/activate) take this token
+  // from other computers while agent mode is on (auth/access.ts). These two routes are 'local':
   // a remote caller (even with a valid agent token) may not read or rotate the
   // token — the token gates data reads, not admin access to the agent config.
   app.get('/api/agent/access', { config: { access: 'local' } }, async () => ({
