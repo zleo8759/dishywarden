@@ -29,6 +29,9 @@ export const paths = {
   envFile: join(ROOT, 'config.env'),
   dbFile: join(ROOT, 'data', 'sl_monitor.db'),
   tleCache: join(ROOT, 'data', 'tle_cache.txt'),
+  /** 32-byte master key for secrets stored in the database (auth/secret-key.ts).
+   *  Kept out of the database so a copy of the .db alone does not open them. */
+  secretKey: join(ROOT, 'secret.key'),
 } as const;
 
 /**

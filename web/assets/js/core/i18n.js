@@ -843,6 +843,7 @@ const I18N = {
     save_failed: '保存失败',
     'auth.loopbackOnly': '此操作仅允许本机访问',
     'auth.tokenRequired': 'Agent 模式已启用，此操作需要 Agent 令牌',
+    'auth.remoteDenied': '不接受来自外网的访问。请在本机开启 Agent 模式，并使用 Agent 令牌访问',
     NETWORK: '无法连接监控服务',
     notify_preset_applied: '已套用规则预设',
     retention_days: '数据保留天数',
@@ -1854,6 +1855,8 @@ const I18N = {
     save_failed: 'Save failed',
     'auth.loopbackOnly': 'This action is allowed from this machine only',
     'auth.tokenRequired': 'Agent mode is on — this action needs an Agent token',
+    'auth.remoteDenied':
+      'Access from outside the local network is refused. Turn on agent mode on this machine and use the agent token',
     NETWORK: 'Cannot reach the monitor service',
     notify_preset_applied: 'Routing preset applied',
     retention_days: 'Data retention (days)',
@@ -2969,6 +2972,8 @@ const I18N = {
     save_failed: '保存に失敗しました',
     'auth.loopbackOnly': 'この操作はこのマシンからのみ実行できます',
     'auth.tokenRequired': 'Agent モードが有効です。この操作には Agent トークンが必要です',
+    'auth.remoteDenied':
+      'ローカルネットワーク外からのアクセスは拒否されます。このマシンで Agent モードを有効にし、Agent トークンを使ってください',
     NETWORK: '監視サービスに接続できません',
     notify_preset_applied: 'ルーティングプリセットを適用しました',
     retention_days: 'データ保持期間（日）',
@@ -3983,6 +3988,8 @@ const I18N = {
     save_failed: '저장하지 못했습니다',
     'auth.loopbackOnly': '이 작업은 이 컴퓨터에서만 할 수 있습니다',
     'auth.tokenRequired': 'Agent 모드가 켜져 있습니다. 이 작업에는 Agent 토큰이 필요합니다',
+    'auth.remoteDenied':
+      '로컬 네트워크 외부에서의 접근은 거부됩니다. 이 컴퓨터에서 Agent 모드를 켜고 Agent 토큰을 사용하세요',
     NETWORK: '모니터 서비스에 연결할 수 없습니다',
     notify_preset_applied: '라우팅 프리셋을 적용했습니다',
     retention_days: '데이터 보존 기간(일)',
@@ -5008,6 +5015,8 @@ const I18N = {
     save_failed: 'Lưu thất bại',
     'auth.loopbackOnly': 'Thao tác này chỉ được phép từ chính máy này',
     'auth.tokenRequired': 'Chế độ Agent đang bật — thao tác này cần token Agent',
+    'auth.remoteDenied':
+      'Truy cập từ bên ngoài mạng cục bộ bị từ chối. Hãy bật chế độ Agent trên máy này và dùng token Agent',
     NETWORK: 'Không thể kết nối tới dịch vụ giám sát',
     notify_preset_applied: 'Đã áp dụng mẫu định tuyến',
     retention_days: 'Thời gian lưu dữ liệu (ngày)',
@@ -6072,6 +6081,8 @@ const I18N = {
     save_failed: "Échec de l'enregistrement",
     'auth.loopbackOnly': "Cette action n'est autorisée que depuis cette machine",
     'auth.tokenRequired': 'Le mode Agent est activé — cette action nécessite un jeton Agent',
+    'auth.remoteDenied':
+      'L’accès depuis l’extérieur du réseau local est refusé. Activez le mode Agent sur cette machine et utilisez le jeton Agent',
     NETWORK: 'Impossible de joindre le service de surveillance',
     notify_preset_applied: 'Préréglage de routage appliqué',
     retention_days: 'Conservation des données (jours)',
@@ -7132,6 +7143,8 @@ const I18N = {
     save_failed: 'Speichern fehlgeschlagen',
     'auth.loopbackOnly': 'Diese Aktion ist nur von diesem Rechner aus erlaubt',
     'auth.tokenRequired': 'Der Agent-Modus ist aktiv – diese Aktion erfordert ein Agent-Token',
+    'auth.remoteDenied':
+      'Zugriff von außerhalb des lokalen Netzwerks wird abgelehnt. Aktivieren Sie den Agent-Modus auf diesem Rechner und verwenden Sie das Agent-Token',
     NETWORK: 'Überwachungsdienst nicht erreichbar',
     notify_preset_applied: 'Weiterleitungsvorlage angewendet',
     retention_days: 'Datenaufbewahrung (Tage)',

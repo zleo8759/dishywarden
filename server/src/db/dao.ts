@@ -812,6 +812,11 @@ export function setConfig(key: string, value: string): void {
     .run(key, value);
 }
 
+/** Remove a config key. */
+export function deleteConfig(key: string): void {
+  getDb().prepare('DELETE FROM app_config WHERE key = ?').run(key);
+}
+
 // --- notify config (alert-push channels + rules, stored as JSON in app_config) ---
 
 /** The persisted notify config. Stored as JSON under 'notify_config' (mirrors

@@ -2,20 +2,22 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import crypto from 'node:crypto';
-import { getConfig, setConfig } from '../db/dao.js';
+import { getConfig } from '../db/dao.js';
+import { secretKey } from './secret-key.js';
 import { routerStatusProvider } from '../grpc/providers.js';
 
 // Agent access token = an AES-256-GCM sealed blob of the terminal's site
 // (lat/lon) and WAN addresses (IPv4/IPv6), base64url-encoded behind a version
 // prefix. A random per-token nonce makes every token unique even for identical
-// inputs. The key is a random 32-byte secret minted once and kept in app_config;
-// without it the token reveals nothing, and GCM's auth tag makes any tampering
+// inputs. The key is the installation's master key (auth/secret-key.ts, kept in
+// ~/.config/sl-monitor/secret.key — earlier versions kept it in app_config
+// `agent_token_key`, which the first start moves there); without it the token
+// reveals nothing, and GCM's auth tag makes any tampering
 // fail to decrypt. The token is stored once and compared verbatim by
-// requireAgentToken, so a later IP change never invalidates a deployed token —
+// the access check (auth/access.ts), so a later IP change never invalidates a deployed token —
 // only an explicit regenerate re-seals it.
 
 const PREFIX = 'sl1.';
-const KEY_CONFIG = 'agent_token_key';
 
 /** What gets sealed into the token. Unknown values are null, never guessed. */
 export interface AgentTokenInfo {
@@ -32,12 +34,7 @@ export interface AgentTokenPayload extends AgentTokenInfo {
 }
 
 function getKey(): Buffer {
-  let hex = getConfig(KEY_CONFIG);
-  if (!hex || hex.length !== 64) {
-    hex = crypto.randomBytes(32).toString('hex');
-    setConfig(KEY_CONFIG, hex);
-  }
-  return Buffer.from(hex, 'hex');
+  return secretKey();
 }
 
 /** Seal site + address info into a unique, tamper-evident token string. */
