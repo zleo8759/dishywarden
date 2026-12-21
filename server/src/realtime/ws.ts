@@ -5,21 +5,43 @@ import { WebSocketServer, WebSocket } from 'ws';
 import type { IncomingMessage, Server } from 'node:http';
 import { checkRequestOrigin, parseAllowedHosts } from '../auth/request-origin.js';
 import { decideAccess, extraLanNetworks, headerValue, zoneOfConnection } from '../auth/access.js';
+import { SESSION_COOKIE, cookieValue, sessionFor } from '../auth/remote-auth.js';
 import { trustedProxies } from '../auth/proxies.js';
+import type { Zone } from '../auth/zone.js';
 
 let wss: WebSocketServer | null = null;
 const clients = new Set<WebSocket>();
+/** Connections that were let in on credentials, with the check to repeat. */
+const rechecks = new Map<WebSocket, () => boolean>();
+let recheckTimer: NodeJS.Timeout | null = null;
+export const WS_RECHECK_MS = 60_000;
+/** Close code for "your credentials no longer hold" (4000–4999 is free for apps). */
+export const WS_CLOSE_UNAUTHORIZED = 4401;
+
+type Recheckable = IncomingMessage & { dwRecheck?: () => boolean };
+
+/** The access check for a handshake: null when it passes, else why not. */
+function handshakeVerdict(req: IncomingMessage, zone: Zone) {
+  const cookie = cookieValue(req.headers.cookie, SESSION_COOKIE);
+  return decideAccess('read', zone, {
+    token: headerValue(req.headers['x-agent-token']),
+    session: () => sessionFor(cookie, { touch: false }),
+  });
+}
 
 /** Attach a WebSocket server to an existing HTTP server. */
 export function initWs(server: Server): void {
   // The handshake does not pass through the HTTP hooks, and a browser lets any
   // page open a WebSocket to any address — so the same Host / Origin checks
   // are made here, or another site's page could read the live data. The live
-  // data is what the 'agent' access level guards on the HTTP side
-  // (auth/access.ts), so the handshake gets the same check: refused from
-  // outside the LAN without the agent token, and from the LAN too while agent
-  // mode is on. A browser cannot set x-agent-token on a WebSocket, so with agent
-  // mode on only this computer's own pages get live updates.
+  // data is what the 'read' access level guards on the HTTP side
+  // (auth/access.ts), so the handshake gets the same check: from outside, a
+  // login session (the browser sends its cookie with the handshake) or the
+  // agent token; from the LAN the same while agent mode is on.
+  //
+  // A session can end while the socket stays open (logout, expiry, "sign out
+  // everywhere"), so every connection that needed credentials is checked again
+  // each minute and closed once they no longer hold.
   const extraHosts = parseAllowedHosts(process.env.ALLOWED_HOSTS);
   const extraLan = extraLanNetworks();
   const isTrustedProxy = trustedProxies();
@@ -45,16 +67,47 @@ export function initWs(server: Server): void {
         isTrustedProxy,
         extraLan,
       );
-      const verdict = decideAccess('agent', zone, headerValue(req.headers['x-agent-token']));
+      const verdict = handshakeVerdict(req, zone);
       if (!verdict.ok) return cb(false, verdict.status ?? 403, verdict.error);
+      // Let in without credentials (this computer, the LAN with agent mode off)?
+      // Then there is nothing that can expire — unless agent mode is switched
+      // on, which the repeated check also covers.
+      if (zone !== 'local') (req as Recheckable).dwRecheck = () => handshakeVerdict(req, zone).ok;
       cb(true);
     },
   });
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req: Recheckable) => {
     clients.add(ws);
-    ws.on('close', () => clients.delete(ws));
-    ws.on('error', () => clients.delete(ws));
+    if (req.dwRecheck) rechecks.set(ws, req.dwRecheck);
+    const drop = () => {
+      clients.delete(ws);
+      rechecks.delete(ws);
+    };
+    ws.on('close', drop);
+    ws.on('error', drop);
   });
+  recheckTimer = setInterval(recheckConnections, WS_RECHECK_MS);
+  recheckTimer.unref();
+}
+
+/** Close every connection whose credentials no longer hold. */
+export function recheckConnections(): number {
+  let closed = 0;
+  for (const [ws, ok] of rechecks) {
+    let still = false;
+    try {
+      still = ok();
+    } catch {
+      still = false;
+    }
+    if (!still) {
+      rechecks.delete(ws);
+      clients.delete(ws);
+      ws.close(WS_CLOSE_UNAUTHORIZED, 'auth.loginRequired');
+      closed++;
+    }
+  }
+  return closed;
 }
 
 /** Broadcast a frame to all connected clients. */

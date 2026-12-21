@@ -531,6 +531,20 @@ CREATE INDEX IF NOT EXISTS idx_auth_log_ts ON auth_log(ts);
 2. 登录页、二次验证弹窗、设置页"远程访问"中的账户部分。
 3. 审计日志和 `remote_login` 等告警。
 
+第二阶段的实现说明（2026-12-21 完成）：
+
+- **访问级别改为四级**：`public`、`read`、`admin`、`local`，和 §4.2 一致。原来的 `agent` 路由里，读取归 `read`，写操作归 `admin`；只有 `POST /api/auth/unlock` 和 `POST /api/notifications/template/preview` 两个不改数据的 POST 归 `read`。原来 `local` 的告警规则、采集间隔、观测位置、数据保留、探测、心跳配置、静默和误报标记改为 `admin`，所以**局域网（agent 模式关闭时）现在可以不登录修改这些设置**（决策 2）。仍是 `local` 的：停止服务、应用更新和更新设置、agent 令牌、账户和身份验证器。
+- **agent 令牌暂时在公网区域也接受**（agent 模式开启时），权限等同 `read` + `admin`，不要求二次验证。§5.4 写的是"`remote` 区域不接受"，但那是针对隧道流量的；第三阶段加入隧道区域时，隧道流量不接受令牌。
+- **公网区域登录必须走 HTTPS**（新增，`auth.httpsRequired`）：经可信代理时看 `X-Forwarded-Proto`。会话 cookie 只在 HTTPS 时加 `Secure`，否则局域网的 HTTP 页面存不下 cookie。
+- **登录挑战允许输错 3 次动态码**，之后需要重新输入密码。§5.2 写的是只能用一次，那样输错一次就要重输密码。
+- **限速**：按地址的限制对局域网也生效（本机除外）；账户锁定仍只对公网区域生效。在本机重设密码会解除锁定。
+- **会话列表和审计日志是 `admin` 级别**：从公网查看需要先做二次验证。
+- **新增接口**：`GET /api/auth/account`、`DELETE /api/auth/account`（本机删除账户）、`DELETE /api/auth/sessions`（全部退出）。
+- **WebSocket**：握手接受会话 cookie；凭据过期或被吊销后，每 60 秒的检查会以关闭码 4401 断开连接。
+- **二维码**：vendored `qrcode-generator` 1.4.4（MIT，`web/assets/vendor/qrcode.js`），在浏览器本地生成。
+- **迁移 `018_remote_access.sql`** 一次建好全部表，`auth_api_key` 留给第四阶段使用。`auth_user` 比 §9 多一列 `lock_count`，用于锁定时长翻倍。
+- **未做**：§5.2 的服务器时间偏差检测（用心跳响应的 `server_time`）留到后续。
+
 **第三阶段：中继**（两个代码库，可以和第二阶段并行开发，但必须在第二阶段之后上线）
 
 1. 云服务器：

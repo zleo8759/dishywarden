@@ -9,10 +9,10 @@ import { gatherAgentTokenInfo, sealAgentToken } from './agent-token.js';
 // agent group. The remote group is then associated BY NAME (the local agent
 // group's `name` must match a group name on the agent) — see agent-providers.
 //
-// Who must present the token is decided per route by auth/access.ts: routes
-// with access 'agent' take it from every caller except this computer while
-// agent mode is on; with agent mode off the LAN needs none and callers from
-// outside private networks are refused. The agent-access settings routes
+// Who must present the token is decided per route by auth/access.ts: the
+// 'read' and 'admin' routes take it (or a login session) from every caller
+// except this computer while agent mode is on; with agent mode off the LAN
+// needs none and callers from outside need a login session. The agent-access settings routes
 // (read/rotate the token) are 'local', so nobody else — even with a valid
 // token — can view or change the token itself.
 

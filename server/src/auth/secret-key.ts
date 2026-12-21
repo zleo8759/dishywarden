@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import crypto from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { deleteConfig, getConfig } from '../db/dao.js';
 import { paths, restrictToOwner } from '../paths.js';
 
@@ -38,7 +39,9 @@ function readKeyFile(file: string): Buffer | null {
   try {
     text = readFileSync(file, 'utf8').trim().toLowerCase();
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    // Not there (ENOTDIR: a path component is a file, so it cannot be there either).
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT' || code === 'ENOTDIR') return null;
     throw e;
   }
   if (!HEX64.test(text)) throw new Error(`${file} is not a 32-byte hex key`);
@@ -64,6 +67,9 @@ export function loadSecretKey(store: SecretKeyStore = defaultStore): Buffer {
   const legacyHex = (store.legacy() ?? '').trim().toLowerCase();
   const key = HEX64.test(legacyHex) ? Buffer.from(legacyHex, 'hex') : crypto.randomBytes(32);
   try {
+    // The config folder normally exists by now (ensureUserDirs at boot), but
+    // not for a caller that runs before it, such as a test.
+    mkdirSync(dirname(store.file), { recursive: true, mode: 0o700 });
     writeFileSync(store.file, key.toString('hex') + '\n', { mode: 0o600, flag: 'wx' });
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'EEXIST') {

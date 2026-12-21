@@ -6,28 +6,36 @@ import type net from 'node:net';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getAgentMode, getAgentToken } from '../db/dao.js';
 import { trustedProxies } from './proxies.js';
+import { SESSION_COOKIE, cookieValue, sessionFor, stepUpValid } from './remote-auth.js';
+import type { AuthSessionRow } from '../db/dao.js';
 import { clientIpOf, parseNetworks, zoneOf, type Zone } from './zone.js';
 
 /**
  * Who may call a route. Every /api route declares one in its route config
- * (`{ config: { access: 'agent' } }`); one hook enforces it, so a route can no
+ * (`{ config: { access: 'read' } }`); one hook enforces it, so a route can no
  * longer be left open by forgetting a preHandler. A /api route without a
  * declaration is treated as `local` (deny by default) and logged at startup.
  *
- * - `public`: anyone (version, health check, the tier probe).
- * - `agent`: this computer always; the LAN without credentials while agent
- *   mode is off; with agent mode on, the LAN and everything else need the
- *   agent token (x-agent-token). Remote callers (not loopback, not a private
- *   network) are refused without the token even while agent mode is off —
- *   before this, a server listening on a public address (IPv6, HOST=0.0.0.0)
- *   was open to anyone.
- * - `local`: this computer only (what requireLoopback used to do).
+ * - `public`: anyone (version, health check, the login endpoints).
+ * - `read`: looking at data (status, history, alerts, settings as read).
+ * - `admin`: changing what the server does (settings, rules, device groups).
+ * - `local`: this computer only — stopping the service, updates, the
+ *   administrator account, agent tokens.
  *
- * Phase 2 of the remote-access design (docs/superpowers/plans/
- * 2026-12-18-remote-access.md) adds a login and splits `agent` into `read` and
- * `admin`; this file is where that happens.
+ * Who passes `read` and `admin` (remote-access design §4.2):
+ * - this computer: always;
+ * - the LAN (auth/zone.ts): with agent mode off, without logging in; with
+ *   agent mode on, with the agent token or a login session;
+ * - outside (`remote`): with a login session, or the agent token while agent
+ *   mode is on. `admin` from outside with a session also needs the
+ *   authenticator checked in the last 10 minutes (step-up), else the answer is
+ *   `auth.stepUpRequired` and the page asks for a code and retries.
+ *
+ * The agent token keeps what it allowed before the login existed (it is how
+ * another DishyWarden server reads this one). It is a 256-bit secret handed
+ * out on this computer, so it is not asked for a step-up.
  */
-export type Access = 'public' | 'agent' | 'local';
+export type Access = 'public' | 'read' | 'admin' | 'local';
 
 declare module 'fastify' {
   interface FastifyContextConfig {
@@ -36,19 +44,31 @@ declare module 'fastify' {
   interface FastifyRequest {
     /** Where the request comes from (auth/zone.ts), set in onRequest. */
     zone: Zone;
+    /** The login session the request carries, once looked up (requestSession). */
+    authSession: AuthSessionRow | null;
+    authSessionLoaded: boolean;
   }
 }
+
+export type AccessError =
+  'auth.loopbackOnly' | 'auth.tokenRequired' | 'auth.loginRequired' | 'auth.stepUpRequired';
 
 export interface AccessVerdict {
   ok: boolean;
   status?: 401 | 403;
-  error?: 'auth.loopbackOnly' | 'auth.tokenRequired' | 'auth.remoteDenied';
+  error?: AccessError;
 }
 
 /** Agent mode and token as stored; injectable for tests. */
 export interface AgentCredentials {
   mode: () => boolean;
   token: () => string | null;
+}
+
+/** What a request presents. The session is looked up only when needed. */
+export interface Presented {
+  token?: string;
+  session?: () => { step_up_at: number | null } | null;
 }
 
 const storedCredentials: AgentCredentials = { mode: getAgentMode, token: getAgentToken };
@@ -65,19 +85,37 @@ export function tokenMatches(sent: string | undefined, stored: string | null): b
 export function decideAccess(
   level: Access,
   zone: Zone,
-  sentToken: string | undefined,
+  presented: Presented = {},
   creds: AgentCredentials = storedCredentials,
+  now = Date.now(),
 ): AccessVerdict {
   if (level === 'public' || zone === 'local') return { ok: true };
   if (level === 'local') return { ok: false, status: 403, error: 'auth.loopbackOnly' };
-  // level === 'agent', from the LAN or from outside. The DB is read only on
-  // this path, so the 1 Hz local polling never touches it.
-  if (creds.mode()) {
-    return tokenMatches(sentToken, creds.token())
-      ? { ok: true }
-      : { ok: false, status: 401, error: 'auth.tokenRequired' };
+  // read / admin, from the LAN or from outside. The DB is read only past this
+  // point, so the 1 Hz polling from this computer never touches it.
+  const agentMode = creds.mode();
+  if (zone === 'lan' && !agentMode) return { ok: true };
+  if (agentMode && tokenMatches(presented.token, creds.token())) return { ok: true };
+  const session = presented.session?.() ?? null;
+  if (session) {
+    if (level === 'admin' && zone === 'remote' && !stepUpValid(session, now))
+      return { ok: false, status: 401, error: 'auth.stepUpRequired' };
+    return { ok: true };
   }
-  return zone === 'lan' ? { ok: true } : { ok: false, status: 401, error: 'auth.remoteDenied' };
+  return {
+    ok: false,
+    status: 401,
+    error: presented.token ? 'auth.tokenRequired' : 'auth.loginRequired',
+  };
+}
+
+/** The login session a request carries (cookie dw_session), looked up once. */
+export function requestSession(req: FastifyRequest): AuthSessionRow | null {
+  if (!req.authSessionLoaded) {
+    req.authSessionLoaded = true;
+    req.authSession = sessionFor(cookieValue(req.headers.cookie, SESSION_COOKIE), { ip: req.ip });
+  }
+  return req.authSession;
 }
 
 /** The first value of a header that may repeat. */
@@ -123,6 +161,8 @@ export interface InstallOptions {
   creds?: AgentCredentials;
   extraLan?: net.BlockList;
   isTrustedProxy?: (address: string) => boolean;
+  /** Session lookup for a request; defaults to the cookie + database (requestSession). */
+  session?: (req: FastifyRequest) => { step_up_at: number | null } | null;
   /** Called for each /api route registered without an access level. */
   onUndeclared?: (method: string, url: string) => void;
 }
@@ -142,7 +182,11 @@ export function installAccessControl(app: FastifyInstance, opts: InstallOptions 
         `[access] ${method} ${url} declares no access level; allowing this computer only`,
       ));
 
+  const session = opts.session ?? requestSession;
+
   app.decorateRequest('zone', 'remote');
+  app.decorateRequest('authSession', null);
+  app.decorateRequest('authSessionLoaded', false);
   app.addHook('onRequest', (req, _reply, done) => {
     req.zone = zoneOfConnection(
       req.socket.remoteAddress,
@@ -167,7 +211,7 @@ export function installAccessControl(app: FastifyInstance, opts: InstallOptions 
       const verdict = decideAccess(
         level,
         req.zone,
-        headerValue(req.headers['x-agent-token']),
+        { token: headerValue(req.headers['x-agent-token']), session: () => session(req) },
         creds,
       );
       if (!verdict.ok)

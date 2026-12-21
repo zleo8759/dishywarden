@@ -372,6 +372,23 @@ const LOOKUP: Record<string, AlertMeta> = {
     causeKey: 'alm.cause.lan_unreachable',
     solutionKey: 'alm.solution.lan_unreachable',
   },
+  // remote access (auth/remote-auth.ts): events, not states
+  remote_login: {
+    module: 'system',
+    level: 'info',
+    typeKey: 'alm.type.remote_login',
+    causeKey: 'alm.cause.remote_login',
+    solutionKey: 'alm.solution.remote_login',
+    pointInTime: true,
+  },
+  remote_login_failed_burst: {
+    module: 'system',
+    level: 'warning',
+    typeKey: 'alm.type.remote_login_failed_burst',
+    causeKey: 'alm.cause.remote_login_failed_burst',
+    solutionKey: 'alm.solution.remote_login_failed_burst',
+    pointInTime: true,
+  },
   // Summary pushed for alerts that waited in the offline queue
   // (alerts/dispatcher.ts). Sent to channels only — never stored in alert_event.
   notify_backlog: {
