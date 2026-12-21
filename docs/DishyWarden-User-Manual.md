@@ -558,6 +558,8 @@ To watch several sites from one console:
 2. Set `HOST=0.0.0.0` in `config.env` so other machines can reach it, and restart.
 3. Enable agent mode and copy the token from _Settings › General › API Token Management_.
 
+A console that reaches the remote site over a private network (a LAN, or a VPN such as Tailscale, whose `100.64.0.0/10` and `fd7a:115c:a1e0::/48` addresses count as private) needs the token only while agent mode is on. A console that reaches it over a public address (for example its public IPv6 address) is refused unless agent mode is on and the token is sent. If your VPN uses other addresses, add them to `TRUSTED_NETWORKS`.
+
 **On the central console**
 
 1. _Settings › General › Add Group_, method **Remote Agent**.
@@ -586,8 +588,12 @@ All settings are optional. To customise, copy `server/.env.example` (included in
 | `SSH_CONNECT_TIMEOUT_MS`                 | `10000`                                   | SSH connect timeout                                                                                                        |
 | `SSH_COMMAND_TIMEOUT_MS`                 | `8000`                                    | SSH command timeout                                                                                                        |
 | `POSITION_ENABLED`                       | `false`                                   | Experimental position estimation; leave off                                                                                |
+| `TRUSTED_NETWORKS`                       | —                                         | Extra address ranges (comma separated, CIDR) treated as your private network; see the security note below                 |
+| `TRUSTED_PROXIES`                        | —                                         | Reverse proxies (comma separated, CIDR) whose `X-Forwarded-For` header names the real client                               |
 
 > **Security:** if you set `HOST=0.0.0.0`, anyone on your network can open the interface. Enable agent mode and keep the token private.
+>
+> What a request may do depends on where it comes from. This computer may do everything. A private network (10.x, 172.16–31.x, 192.168.x, 100.64–127.x, link-local, and IPv6 `fc00::/7`) may use the interface without credentials, or with the agent token while agent mode is on; stopping the service, updating, the agent token and most other settings stay limited to this computer (device groups and notification channels can also be changed from the private network). Any other address is refused unless agent mode is on and it sends the agent token. Behind a reverse proxy, list the proxy in `TRUSTED_PROXIES`; a request from it without `X-Forwarded-For` is treated as coming from the internet. If the proxy runs on this computer and you list `127.0.0.1`, your own browser at `http://127.0.0.1:8731` counts as the proxy too: open the interface as `http://127.0.0.2:8731` (or `http://[::1]:8731`) for full local access.
 
 ---
 

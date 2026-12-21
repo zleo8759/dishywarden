@@ -23,6 +23,9 @@ import { startSatSwitchMonitor, stopSatSwitchMonitor } from './satellites/monito
 import { startHeartbeatMonitor, stopHeartbeatMonitor } from './collector/heartbeat.js';
 import { registerStatic } from './static.js';
 import { checkRequestOrigin, hostName, parseAllowedHosts } from './auth/request-origin.js';
+import { installAccessControl } from './auth/access.js';
+import { trustedProxies } from './auth/proxies.js';
+import { secretKey } from './auth/secret-key.js';
 import { startProbes, stopProbes } from './probes/index.js';
 import { startUpdateChecker, stopUpdateChecker } from './update/index.js';
 import path from 'node:path';
@@ -35,6 +38,9 @@ let retentionTimer: NodeJS.Timeout | undefined;
 async function main(): Promise<void> {
   ensureUserDirs();
   openDb();
+  // Creates ~/.config/sl-monitor/secret.key, or moves the key an earlier
+  // version kept in the database there (auth/secret-key.ts).
+  secretKey();
   if (initializeDefaultDevice()) deviceRegistry.rebuild();
   // Rows stored before data was separated by device go to the active group.
   adoptUnscopedRows();
@@ -49,7 +55,12 @@ async function main(): Promise<void> {
     // While closing, Fastify would answer every request with a bare JSON 503.
     // The hook below answers instead, with a page a person can read.
     return503OnClosing: false,
+    // Believe X-Forwarded-For only from the proxies listed in TRUSTED_PROXIES
+    // (none by default), so req.ip — and the access zone — is the real client.
+    trustProxy: trustedProxies(),
   });
+  // Before any route: the access hook only sees routes registered after it.
+  installAccessControl(app);
   // Shutting down (stopped from the settings page, or by a signal): a browser
   // that reloads in these last moments gets the "service is not running" page
   // (the same one the service worker shows once nothing answers at all); API

@@ -4,6 +4,33 @@
 
 ## Recently completed
 
+### Remote access phase 1: access control by where a request comes from
+
+Phase 1 of `docs/superpowers/plans/2026-12-18-remote-access.md`.
+
+- **Problem**: 31 of the 83 routes, including `/api/dashboard`, `/api/config/*` reads, `/api/position/refresh` and `/api/tools/traceroute`, had no gate at all. With agent mode off, every route was open to any address the server listened on (e.g. a public IPv6 with `HOST=0.0.0.0`). The WebSocket checked only Host/Origin. Gates were per-route preHandlers, so a new route was open by default.
+- **Zones** (`auth/zone.ts`): every request is classed as one of:
+  - `local`: loopback;
+  - `lan`: RFC 1918, 100.64/10 (CGNAT/Tailscale), link-local, ULA, plus `TRUSTED_NETWORKS`;
+  - `remote`: everything else.
+- **Proxies**: `X-Forwarded-For` is believed only from `TRUSTED_PROXIES` (Fastify `trustProxy` and the WS handshake use the same rule). A trusted proxy's request without the header counts as remote, so a proxy that forgets it cannot make the internet look local.
+- **Access levels** (`auth/access.ts`): every `/api` route declares `config.access`, and one `onRoute` hook enforces it. An undeclared `/api` route is `local` and logged.
+  - `public`: `/api/version`, `/api/tier` and `/health`.
+  - `agent`: the old `requireAgentToken` routes, the formerly open routes and `/api/debug/raw`. This computer always passes. With agent mode off the LAN passes and remote is refused (`auth.remoteDenied`, new i18n key in 7 languages). With agent mode on, the LAN and remote both need `x-agent-token`, compared in constant time.
+  - `local`: the old `requireLoopback` routes.
+  - `requireAgentToken`, `requireLoopback` and `isLoopback` were removed.
+- **WebSocket** (`realtime/ws.ts`): the handshake gets the same `agent` check; refusals are 401/403.
+- **`secret.key`** (`auth/secret-key.ts`): the master key now lives in `~/.config/sl-monitor/secret.key` (0600), not the DB. The first start moves the old `app_config.agent_token_key` there, keeping the same key so issued tokens still decode, and deletes it from the DB. If the file cannot be written, the DB key keeps working and the move is retried next start.
+- **Behaviour changes for users**:
+  - Callers from public addresses are refused unless agent mode is on and they send the token.
+  - With agent mode on, LAN browsers now also need the token for the dashboard and the WebSocket, so only this computer's pages get live updates.
+- `routes.ts`: the obstruction/history warm-up `setInterval` is now `unref()`ed; a test that only registers routes never exited before.
+- Docs: user manual §15/§16 and `server/.env.example` cover zones, `TRUSTED_NETWORKS` and `TRUSTED_PROXIES`, including the proxy-on-this-computer caveat (use `127.0.0.2` / `[::1]` locally). The design doc records the phase-1 deviations.
+- **Verification**:
+  - `npm run check` in `node:22-bookworm-slim`: license, lint, format, typecheck, build, 310/310 tests (24 new: zones, proxies, access matrix, Fastify inject incl. HEAD twins and preHandler order, a route-table test that every `/api` route declares a level, secret.key migration and failure cases).
+  - `audit-markup` and `audit-frontend` pass.
+  - The built server was run in Docker with `TRUSTED_PROXIES=127.0.0.1`. Local, LAN and remote callers (simulated via `X-Forwarded-For`), with and without agent mode/token, got the expected 200/401/403 over HTTP and the WebSocket, and `secret.key` was created 0600.
+
 ### Live dashboard no longer says "All systems OK" while gRPC / SSH polls fail
 
 - Bug: when the collector's gRPC or SSH+grpcurl polls kept failing, `poll()` only logged a link failure; the in-memory `latestStatus` (last successful poll) stayed, `/api/dashboard` kept returning it, and the frontend set `online = uptimeS > 0` — so the overview "Network status" read "运行正常 / All systems OK" indefinitely (only the separate stale banner noticed).
