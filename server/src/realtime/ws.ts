@@ -3,7 +3,7 @@
 
 import { WebSocketServer, WebSocket } from 'ws';
 import type { IncomingMessage, Server } from 'node:http';
-import { checkRequestOrigin, parseAllowedHosts } from '../auth/request-origin.js';
+import { checkConnectionOrigin, parseAllowedHosts } from '../auth/request-origin.js';
 import { decideAccess, extraLanNetworks, headerValue, zoneOfConnection } from '../auth/access.js';
 import { SESSION_COOKIE, cookieValue, sessionFor } from '../auth/remote-auth.js';
 import { trustedProxies } from '../auth/proxies.js';
@@ -52,7 +52,8 @@ export function initWs(server: Server): void {
       cb: (ok: boolean, code?: number, message?: string) => void,
     ) => {
       const { req } = info;
-      const origin = checkRequestOrigin(
+      const origin = checkConnectionOrigin(
+        req.socket,
         {
           host: req.headers.host,
           origin: req.headers.origin,
@@ -66,6 +67,7 @@ export function initWs(server: Server): void {
         req.headers['x-forwarded-for'],
         isTrustedProxy,
         extraLan,
+        req.socket,
       );
       const verdict = handshakeVerdict(req, zone);
       if (!verdict.ok) return cb(false, verdict.status ?? 403, verdict.error);

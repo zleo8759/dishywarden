@@ -151,7 +151,7 @@ export function effectiveIntervalS(): number {
   return serverIntervalS ? Math.max(10, Math.min(mine, serverIntervalS)) : mine;
 }
 
-interface PostResult {
+export interface PostResult {
   ok: boolean;
   status: number | null;
   json: Record<string, unknown> | null;
@@ -307,6 +307,14 @@ function record(kind: 'register' | 'heartbeat', r: PostResult): void {
 function forgetRegistration(): void {
   registeredFp.clear();
   status.registered = false;
+}
+
+/** POST a sealed body to another endpoint of the cloud server (the relay
+ *  registration, relay/identity.ts), with the same key handling as the
+ *  heartbeat's own. */
+export function postToCloud(path: string, body: unknown): Promise<PostResult> {
+  const base = heartbeatUrl();
+  return post(endpoint(base, path), body, base);
 }
 
 /** Register if the server does not have our current details. Returns false
