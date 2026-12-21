@@ -6,6 +6,7 @@ import type net from 'node:net';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getAgentMode, getAgentToken } from '../db/dao.js';
 import { trustedProxies } from './proxies.js';
+import { relayMetaOf } from '../relay/ingress.js';
 import { SESSION_COOKIE, cookieValue, sessionFor, stepUpValid } from './remote-auth.js';
 import type { AuthSessionRow } from '../db/dao.js';
 import { clientIpOf, parseNetworks, zoneOf, type Zone } from './zone.js';
@@ -134,7 +135,11 @@ export function zoneOfConnection(
   forwardedFor: string | string[] | undefined,
   isTrustedProxy: (address: string) => boolean,
   extraLan?: net.BlockList,
+  socket?: unknown,
 ): Zone {
+  // Through the cloud relay: from outside, always. Decided by the mark
+  // relay/ingress.ts puts on the socket, not by any address or header.
+  if (socket && relayMetaOf(socket)) return 'remote';
   const fromProxy = !!socketAddress && isTrustedProxy(socketAddress);
   if (fromProxy && !headerValue(forwardedFor)) return 'remote';
   return zoneOf(clientIpOf(socketAddress, forwardedFor, isTrustedProxy), extraLan);
@@ -188,11 +193,18 @@ export function installAccessControl(app: FastifyInstance, opts: InstallOptions 
   app.decorateRequest('authSession', null);
   app.decorateRequest('authSessionLoaded', false);
   app.addHook('onRequest', (req, _reply, done) => {
+    if (relayMetaOf(req.socket)) {
+      // Forwarding headers mean nothing on a relay connection: the visitor
+      // wrote them. Dropped before anything (req.ip, req.protocol) reads them.
+      for (const h of ['x-forwarded-for', 'x-forwarded-proto', 'x-forwarded-host', 'forwarded'])
+        delete req.headers[h];
+    }
     req.zone = zoneOfConnection(
       req.socket.remoteAddress,
       req.headers['x-forwarded-for'],
       isTrustedProxy,
       extraLan,
+      req.socket,
     );
     done();
   });

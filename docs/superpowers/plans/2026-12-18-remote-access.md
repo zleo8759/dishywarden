@@ -562,6 +562,17 @@ CREATE INDEX IF NOT EXISTS idx_auth_log_ts ON auth_log(ts);
    - `relay_*` 告警；
    - 证书透明度日志检查。
 
+第三阶段拆成 3a 和 3b 两个 PR。**3a 的实现说明（2026-12-21 完成）**：
+
+- **范围**：注册、隧道协议、relay 容器、Caddy SNI 透传、站点端 TLS 入口、开关和状态页。**留给 3b**：ACME（Let's Encrypt + ZeroSSL 备用、EAB 接口）、证书透明度检查、`relay_*` 告警、每月流量配额和限速、管理接口、`preflight.sh` 检查、`api.yaml` 的 `Relay` 章节。3a 里证书由 `~/.config/sl-monitor/relay/cert.pem` + `tls.key` 提供（文件变化时自动重新加载），没有证书时访客的连接直接关闭，状态页显示"还没有证书"。
+- **注册不再要求设备已经注册过心跳**（改动 §6.3）：心跳库里这个 `device_code` 绑定了 secret 时必须一致；否则用中继库自己的 `secret_hash`（首次注册即绑定，先到先得，和心跳一样）。这样没开云端监测的站点也能用中继。注册请求另外带 `sig`（Ed25519 签 `dw-relay-register-v1|device_code|timestamp|pubkey`），证明持有身份私钥，不能把别人的公钥挂到自己名下。同一 `device_code` 换了新公钥（重装）时保留别名。`timestamp` 必填。
+- **握手消息带 `type` 字段**：`challenge` / `auth` / `ready` / `error`（`unknown_identity` 时站点端清掉保存的注册并重新注册）。登录后文本帧留给 3b 的通知（流量用量）。
+- **流 ID** 由 relay 分配（奇数递增），站点端从不主动开流。`CLOSE` 是半关闭，两边都发过才算结束。DATA 每帧最多 16 KiB。
+- **TLS 入口**：解密后的 socket 带进程内标记（`Symbol.for('dishywarden.relay')`），`remoteAddress` 换成 PROXY 头部里的访客 IP（只用于日志和限速）。访问控制看到标记时：区域强制为 `remote`、删除所有转发头（`X-Forwarded-*`、`Forwarded`）、Host 必须正好是中继域名；直接连接用中继域名作 Host 会被拒绝。WebSocket 握手同样处理。只接受 SNI 等于中继域名的 TLS。
+- **relay 容器的 4443 端口**默认要求 PROXY 头部（v2；也接受 v1，方便测试），解析 ClientHello（可跨多个 TLS 记录）取 SNI。访客限速：每别名每 IP 每分钟 600 条新连接；隧道连接每 IP 每分钟 30 次；认证失败 10 次（10 分钟内）封禁该 IP 15 分钟。流量按月写入 `relay_usage`（只统计，配额在 3b）。
+- **Caddy**：`caddy:2.11.9` + `caddy-l4 v0.1.3`（`Dockerfile.caddy`）。⚠️ builder 镜像自带 `CADDY_VERSION` 环境变量，会盖过同名的构建参数，所以参数叫 `CADDY_TAG`。`docker-compose.yml` 里 `node` 和 `relay` 共用镜像 `slcloud-node:local`。
+- **验证**：站点端单元测试 13 个（帧、隧道、TLS 入口、区域和 Host、流控 1.5 MB、HTTP-01、重连、未知身份）；云端 `ops/relay-selftest.mjs` 28 项（已加入 `ops/selftest.sh`）；Docker 端到端 14 项：真实 Caddy（caddy-l4，内部 CA）→ relay 容器 → 隧道 → 站点。访客看到的是站点自己的证书（Caddy 没有解密），Caddy 访问日志里没有中继域名的记录；通过中继登录（密码 + TOTP）、读取、WebSocket 都正常，从中继关闭中继被拒绝（`local`）；云服务器自己的 HTTPS 站点和 80 → 443 跳转不受影响。
+
 **第四阶段：本地客户端接入和远程配置**（本仓库）
 
 1. 配对接口、API key（`read` 和 `admin` 两种范围）、key 的二次验证。

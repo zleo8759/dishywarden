@@ -3000,6 +3000,27 @@ input[type='range'] {
   border: 1px dashed var(--sl-warn);
   border-radius: 6px;
 }
+.ra-relay {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ra-relay-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ra-relay-row > .text-muted {
+  min-width: 96px;
+}
+.ra-relay-url {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  word-break: break-all;
+}
 .ra-codes {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));

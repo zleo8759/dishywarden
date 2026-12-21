@@ -3,6 +3,7 @@
 
 import os from 'node:os';
 import net from 'node:net';
+import { relayMetaOf } from '../relay/ingress.js';
 
 /**
  * Where a request may come from.
@@ -126,4 +127,21 @@ export function checkRequestOrigin(
   if (!isSameOrigin(headers.origin, headers.host, extraHosts))
     return { ok: false, error: 'auth.crossOrigin' };
   return { ok: true };
+}
+
+/**
+ * checkRequestOrigin for a connection that may have come through the cloud
+ * relay (relay/ingress.ts). Such a connection must be addressed to the relay
+ * hostname and nothing else; every other connection is checked as before, and
+ * the relay hostname is not one of its names.
+ */
+export function checkConnectionOrigin(
+  socket: unknown,
+  headers: { host?: string; origin?: string; fetchSite?: string },
+  extraHosts: readonly string[] = [],
+): OriginVerdict {
+  const relay = relayMetaOf(socket);
+  if (!relay) return checkRequestOrigin(headers, extraHosts);
+  if (hostName(headers.host) !== relay.hostname) return { ok: false, error: 'auth.badHost' };
+  return checkRequestOrigin(headers, [relay.hostname]);
 }

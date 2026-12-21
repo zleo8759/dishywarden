@@ -54,11 +54,13 @@ test('every /api route declares an access level', async () => {
     'GET /api/auth/account',
     'POST /api/auth/totp/confirm',
     'POST /api/auth/totp/enroll',
+    'POST /api/relay/rotate',
     'POST /api/service/stop',
     'POST /api/update/apply',
     'PUT /api/agent/access',
     'PUT /api/auth/account',
     'PUT /api/config/update',
+    'PUT /api/relay',
   ]);
   // Settings changes need 'admin' (a step-up from outside).
   for (const key of [

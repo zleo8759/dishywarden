@@ -1800,6 +1800,92 @@
                   </template>
                 </div>
 
+                <!-- Remote access through the cloud relay: switched on and off on
+                     this computer only (server: access 'local'). -->
+                <div class="card mb-16" x-show="relay || authIsLocal()">
+                  <div class="card-header flex-between flex-wrap" style="gap: 8px">
+                    <div>
+                      <span class="card-title" x-text="t('ra_relay')"></span>
+                      <div class="card-sub" x-text="t('ra_relay_sub')"></div>
+                    </div>
+                    <label class="toggle-switch" x-show="authIsLocal()"
+                      ><input
+                        type="checkbox"
+                        :checked="!!relay?.enabled"
+                        :disabled="relayBusy"
+                        @change="toggleRelay($event.target.checked)" /><span
+                        class="toggle-slider"
+                      ></span
+                    ></label>
+                  </div>
+                  <div
+                    class="form-hint"
+                    x-show="auth && !authIsLocal()"
+                    x-text="t('ra_relay_local_only')"
+                  ></div>
+                  <div
+                    class="form-hint"
+                    x-show="authIsLocal() && authAccount && !authAccount.enrolled"
+                    x-text="t('ra_relay_need_account')"
+                  ></div>
+                  <template x-if="relay?.enabled">
+                    <div class="ra-relay">
+                      <div class="ra-relay-row">
+                        <span class="text-muted" x-text="t('ra_relay_state')"></span>
+                        <span
+                          class="badge"
+                          :class="relayStateClass()"
+                          x-text="t('ra_relay_st_' + relayState())"
+                        ></span>
+                      </div>
+                      <div class="ra-relay-row" x-show="relay.url">
+                        <span class="text-muted" x-text="t('ra_relay_address')"></span>
+                        <span class="ra-relay-url">
+                          <a
+                            class="text-mono"
+                            :href="relay.url"
+                            target="_blank"
+                            rel="noopener"
+                            x-text="relay.url"
+                          ></a>
+                          <button
+                            type="button"
+                            class="btn btn-xs btn-secondary"
+                            @click="copyRelayUrl()"
+                            x-text="t('tok_copy')"
+                          ></button>
+                        </span>
+                      </div>
+                      <div class="ra-relay-row" x-show="relay.hostname">
+                        <span class="text-muted" x-text="t('ra_relay_cert')"></span>
+                        <span
+                          :class="relay.cert?.ok ? '' : 'text-danger'"
+                          x-text="relayCertText()"
+                        ></span>
+                      </div>
+                      <div
+                        class="text-xs text-danger mt-8"
+                        x-show="relay.register"
+                        x-text="errText(relay.register?.error)"
+                      ></div>
+                      <div
+                        class="form-hint mt-8"
+                        x-show="relay.tunnel?.lastError && relay.tunnel?.state !== 'online'"
+                        x-text="relay.tunnel?.lastError"
+                      ></div>
+                      <div class="mt-8" x-show="authIsLocal() && relay.alias">
+                        <button
+                          type="button"
+                          class="btn btn-xs btn-secondary"
+                          :disabled="relayBusy"
+                          @click="rotateRelay()"
+                          x-text="t('ra_relay_rotate')"
+                        ></button>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+
                 <!-- Sessions and the login log: shown on this computer, and from
                      elsewhere after a step-up (they are admin-level reads). -->
                 <div class="card mb-16" x-show="authIsLocal() || auth?.stepUpUntil">

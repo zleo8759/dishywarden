@@ -32,6 +32,10 @@ function remoteAuth() {
     authSessions: [],
     authLog: [],
 
+    relay: null, // GET /api/relay
+    relayBusy: false,
+    _relayPoll: null,
+
     stepUpOpen: false,
     stepUpCode: '',
     stepUpErr: null,
@@ -111,7 +115,95 @@ function remoteAuth() {
           this.authForm.username = this.authAccount.username;
         }
       }
-      await this._loadAuthActivity();
+      await Promise.all([this._loadAuthActivity(), this._loadRelay()]);
+    },
+
+    /* ---- remote access through the cloud relay ---- */
+
+    /** Admin level: here, on the LAN without agent mode, and from outside after a step-up. */
+    async _loadRelay() {
+      if (this.auth?.zone === 'remote' && !this.auth?.stepUpUntil) return;
+      const r = await API.raw('GET', '/api/relay', null, true);
+      if (!r.error) this.relay = r.data;
+    },
+
+    /** Ask again every 2 s for a while after a change, until the tunnel settles. */
+    _pollRelay() {
+      clearInterval(this._relayPoll);
+      let n = 0;
+      this._relayPoll = setInterval(async () => {
+        await this._loadRelay();
+        const st = this.relay?.tunnel?.state;
+        if (++n >= 15 || !this.relay?.enabled || st === 'online' || this.relay?.register) {
+          clearInterval(this._relayPoll);
+        }
+      }, 2000);
+    },
+
+    async toggleRelay(on) {
+      if (this.relayBusy) return;
+      if (!on && !confirm(t('ra_relay_off_confirm'))) {
+        this.relay = { ...this.relay };
+        return;
+      }
+      this.relayBusy = true;
+      const r = await API.raw('PUT', '/api/relay', { enabled: on });
+      this.relayBusy = false;
+      if (r.error) raToast('error', errText(r.error));
+      if (r.data) this.relay = r.data;
+      else await this._loadRelay();
+      if (on) this._pollRelay();
+    },
+
+    async rotateRelay() {
+      if (this.relayBusy || !confirm(t('ra_relay_rotate_confirm'))) return;
+      this.relayBusy = true;
+      const r = await API.raw('POST', '/api/relay/rotate');
+      this.relayBusy = false;
+      if (r.data) this.relay = r.data;
+      if (r.error) raToast('error', errText(r.error));
+      else {
+        raToast('success', t('ra_relay_rotated'));
+        this._pollRelay();
+      }
+    },
+
+    async copyRelayUrl() {
+      if (!this.relay?.url) return;
+      try {
+        await navigator.clipboard.writeText(this.relay.url);
+        raToast('info', t('ra_relay_copied'));
+      } catch {
+        raToast('error', t('ra_relay_copy_failed'));
+      }
+    },
+
+    /** off | online | connecting | retrying | error */
+    relayState() {
+      const r = this.relay;
+      if (!r?.enabled) return 'off';
+      if (r.register) return 'error';
+      return r.tunnel?.state === 'idle' || !r.tunnel ? 'connecting' : r.tunnel.state;
+    },
+
+    relayStateClass() {
+      return {
+        off: 'badge-gray',
+        online: 'badge-green',
+        connecting: 'badge-blue',
+        retrying: 'badge-yellow',
+        error: 'badge-red',
+      }[this.relayState()];
+    },
+
+    relayCertText() {
+      const c = this.relay?.cert;
+      if (!c) return '';
+      if (c.ok) {
+        const until = c.notAfter ? new Date(c.notAfter).toLocaleDateString() : '';
+        return tf('ra_relay_cert_ok', { date: until });
+      }
+      return t('ra_relay_cert_' + (c.problem || 'missing'));
     },
 
     /** Sessions and the audit log: admin level, so from outside only after a step-up. */

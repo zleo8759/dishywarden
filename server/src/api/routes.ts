@@ -152,6 +152,7 @@ import { getPositionEstimate, requestPositionRefresh } from '../position/index.j
 import { computeCalibrationPlan } from '../dish/calibration.js';
 import type { DeviceGroup } from '../db/schema.js';
 import { registerAuthRoutes } from './auth-routes.js';
+import { registerRelayRoutes } from './relay-routes.js';
 
 const obstructionProvider = createObstructionMapProvider();
 // historyProvider + routerStatusProvider are the shared TTL-cached singletons
@@ -441,6 +442,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
 
   // Login, step-up and the administrator account (api/auth-routes.ts).
   registerAuthRoutes(app);
+  registerRelayRoutes(app);
 
   app.get('/api/version', { config: { access: 'public' } }, async () => ({
     data: { version: appVersion },

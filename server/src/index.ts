@@ -28,7 +28,8 @@ import { startPositionModule, stopPositionModule } from './position/index.js';
 import { startSatSwitchMonitor, stopSatSwitchMonitor } from './satellites/monitor.js';
 import { startHeartbeatMonitor, stopHeartbeatMonitor } from './collector/heartbeat.js';
 import { registerStatic } from './static.js';
-import { checkRequestOrigin, hostName, parseAllowedHosts } from './auth/request-origin.js';
+import { checkConnectionOrigin, hostName, parseAllowedHosts } from './auth/request-origin.js';
+import { startRelay, stopRelay } from './relay/index.js';
 import { installAccessControl } from './auth/access.js';
 import { trustedProxies } from './auth/proxies.js';
 import { secretKey } from './auth/secret-key.js';
@@ -88,7 +89,8 @@ async function main(): Promise<void> {
   app.addHook('onRequest', (req, reply, done) => {
     const url = req.url.split('?')[0];
     const guarded = url.startsWith('/api/') || url === '/ws';
-    const verdict = checkRequestOrigin(
+    const verdict = checkConnectionOrigin(
+      req.socket,
       {
         host: header(req.headers.host),
         origin: guarded ? header(req.headers.origin) : undefined,
@@ -132,6 +134,8 @@ async function main(): Promise<void> {
 
   await app.listen({ port: appConfig.port, host: appConfig.host });
   initWs(app.server);
+  // Remote access through the cloud relay, when switched on (relay/index.ts).
+  startRelay(app.server);
   if (process.send) process.send({ type: 'ready' });
 
   // Registered before the collector starts: its first poll can wait a long time
@@ -150,6 +154,7 @@ async function main(): Promise<void> {
     stopAlerts();
     stopProbes();
     stopUpdateChecker();
+    stopRelay();
     if (retentionTimer) clearInterval(retentionTimer);
     deviceRegistry.closeAll();
     closeDb();

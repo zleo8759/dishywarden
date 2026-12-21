@@ -586,6 +586,19 @@ Signing in then takes two steps: the password, then the code. Tick _Keep me sign
 - **On the local network** no sign-in is needed while agent mode is off. With agent mode on, a browser on the LAN signs in the same way (another DishyWarden server keeps using the agent token).
 - **Signed-in devices** and the **sign-in log** are listed under _Remote access_; you can sign out one device or all of them. Changing the password or binding the authenticator again signs out every device.
 
+### 15.2 Reaching DishyWarden through the cloud server
+
+Without a public IP address or port forwarding (as on most Starlink connections), DishyWarden can be reached from anywhere through the DishyWarden cloud server:
+
+1. Set up the administrator account and Google Authenticator first (§15.1); without them nobody can sign in from outside.
+2. On the computer DishyWarden runs on, open _Settings › General › Remote access_ and switch on **Remote access through the cloud server**. The dish must have answered at least once, because the registration is tied to it.
+3. The card shows the address, `https://<random name>.relay.cloud.dishywarden.com/`, and whether the connection is up. Open it from any browser and sign in.
+
+- **The cloud server cannot read your data.** The browser's encrypted connection is passed through to this computer, which holds the only copy of the certificate's key.
+- **Certificate**: the address works once the site has a certificate for it. Until then the card shows _No certificate yet_.
+- **Change address** gives a new random address; the old one stops working at once.
+- Only this computer can switch it on or off. Switching off closes the connection at once.
+
 ---
 
 ## 16. Configuration File Reference

@@ -4,6 +4,20 @@
 
 ## Recently completed
 
+### Remote access phase 3a: reaching the site through the cloud relay
+
+Phase 3a of `docs/superpowers/plans/2026-12-18-remote-access.md` (scope, deviations and the 3b remainder are in the plan). The cloud side is in `../CloudServer`, which is now a git repository.
+
+- **Site** (`server/src/relay/`): `identity.ts` keeps an Ed25519 key in `~/.config/sl-monitor/relay/identity.key` (0600) and registers it (`POST /api/v1/relay/register`, sealed like the heartbeat, signed) for an alias. `tunnel.ts` keeps a WebSocket to `wss://<cloud>/api/v1/relay/connect` (challenge signature login, reconnects 1–60 s with jitter, pings every 25 s). `mux.ts` / `frames.ts` carry streams with 256 KiB flow-control windows. `ingress.ts` decrypts visitor streams with the site's own certificate (`relay/cert.pem` + `tls.key`; ACME comes in 3b) and hands them to the HTTP server marked as relay connections, and answers HTTP-01 checks itself.
+- **Access**: a relay connection is always `remote`, whatever its address or headers (`X-Forwarded-*` / `Forwarded` are dropped), and must use the relay hostname as Host; no other connection may (`checkConnectionOrigin`). The same applies to the WebSocket handshake.
+- **API** (`api/relay-routes.ts`): `GET /api/relay` (admin), `PUT /api/relay` and `POST /api/relay/rotate` (local). Audit events `relay_on`, `relay_off`, `relay_rotate`.
+- **Frontend**: _Settings › General › Remote access_ has a relay card (switch on this computer, status, address with copy, certificate, change address). Strings in 7 languages.
+- **Cloud** (`../CloudServer`): `server/relay.js` (new `relay` container: tunnels on :3001, HTTP-01 on :3002, SNI passthrough with PROXY v2 on :4443), `server/relay-register.js` (in `node`), shared `data/relay/relay.db`, `Dockerfile.caddy` (Caddy 2.11.9 + caddy-l4 v0.1.3) and Caddyfile layer4 routing for `*.relay.<domain>`, `ops/relay-selftest.mjs`.
+- **Verification**:
+  - `npm run check` in `node:22-bookworm-slim`: 350/350 tests (new: frames, and 10 relay tests through a stand-in relay — remote zone despite forged headers, Host and Origin rules, wrong SNI refused, 1.5 MB response through the flow control, HTTP-01, reconnect, unknown identity). `audit-markup` and `audit-frontend` pass.
+  - Cloud self-test 28/28: registration (signature, device secret, clock, identity reuse, per-address limit, rotate), tunnel login, SNI routing and PROXY v2 client address, HTTP-01 forwarding, tunnel replacement.
+  - Docker end to end, 14/14: real Caddy with caddy-l4 → relay container → tunnel → built site with a mock dish. The visitor receives the site's own certificate (Caddy does not decrypt; its access log has no relay-host lines), signs in with password + TOTP, reads data and opens the WebSocket through the relay; switching the relay off from outside is refused; the cloud's own HTTPS site and the port 80 redirect still work.
+
 ### Remote access phase 2: administrator login with Google Authenticator
 
 Phase 2 of `docs/superpowers/plans/2026-12-18-remote-access.md` (implementation notes and deviations are in the plan).
