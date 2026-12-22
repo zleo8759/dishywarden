@@ -4,6 +4,11 @@
 
 ## Recently completed
 
+### Old name removed from the `User-Agent` headers and the `restart.bat` window title
+
+- The two outgoing `User-Agent` headers (`api/routes.ts`, `tle/fetcher.ts`) and the window title set by `restart.bat` now say `DishyWarden` instead of `SL-Monitor`. Not in 0.11.0; ships with the next release.
+- Verification: lint, format, typecheck and unit tests pass. `restart.bat` was not run (needs Windows).
+
 ### Release 0.11.0 (2026-12-22)
 
 Contents: every entry since 0.10.1. Headline: remote access (login, access control, relay, pairing). The cloud relay is still off (rollout step 2), and the release notes say so.
@@ -19,7 +24,7 @@ Contents: every entry since 0.10.1. Headline: remote access (login, access contr
 - **Open**:
   - Build the Windows package on Windows and add it to the release.
   - The npm package's `optionalDependencies` name four `sl-monitor-platform-*` packages that were unpublished on 2026-12-02. Installing still works.
-  - Old name still visible in archive and launcher file names, two `User-Agent` headers (`api/routes.ts`, `tle/fetcher.ts`) and the `restart.bat` window title.
+  - Old name still visible in archive and launcher file names.
 
 ### Cloud heartbeat: a refused device ID backs off and says why
 
