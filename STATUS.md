@@ -4,7 +4,7 @@
 
 ## Recently completed
 
-### Release 0.11.0 (prepared 2026-12-22, not published yet)
+### Release 0.11.0 (2026-12-22)
 
 Contents: every entry since 0.10.1. Headline: remote access (login, access control, relay, pairing). The cloud relay is still off (rollout step 2), and the release notes say so.
 
@@ -14,6 +14,12 @@ Contents: every entry since 0.10.1. Headline: remote access (login, access contr
 - **Verification** (`node:22-bookworm-slim`): license, lint, format, typecheck, build, 387/387 tests, `test:package`; `test:uninstall` and the frontend audits (run before the `undici` change). In clean containers without the repository: the npm package installs globally and starts, and the Linux x64 portable package starts on data created by the 0.10.1 one.
 - **Packages** in `dist-pack/`: Linux and macOS x64/arm64 (full and platform), main package, source archive, npm stage. Not smoke-tested: Linux arm64 and macOS. The Windows package still has to be built on Windows.
 - **Release notes**: `dist-pack/release-notes-0.11.0.md`.
+- **GitHub release** [v0.11.0](https://github.com/zleo8759/dishywarden/releases/tag/v0.11.0) "DishyWarden 0.11.0" (tag on `main` at `2ee3e02`, CI green): 4 full packages, 2 main packages, 4 platform packages, `SHA256SUMS-linux.txt`. The digests GitHub reports for all 10 packages match the local files. No Windows package yet.
+- **npm**: `dishywarden@0.11.0` is `latest` (main package only, 174 files). The downloaded tarball is identical to the stage; installed from the registry in a clean container, it starts and reports 0.11.0.
+- **Open**:
+  - Build the Windows package on Windows and add it to the release.
+  - The npm package's `optionalDependencies` name four `sl-monitor-platform-*` packages that were unpublished on 2026-12-02. Installing still works.
+  - Old name still visible in archive and launcher file names, two `User-Agent` headers (`api/routes.ts`, `tle/fetcher.ts`) and the `restart.bat` window title.
 
 ### Cloud heartbeat: a refused device ID backs off and says why
 
