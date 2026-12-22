@@ -4,6 +4,17 @@
 
 ## Recently completed
 
+### Release 0.11.0 (prepared 2026-12-22, not published yet)
+
+Contents: every entry since 0.10.1. Headline: remote access (login, access control, relay, pairing). The cloud relay is still off (rollout step 2), and the release notes say so.
+
+- **Version**: `package.json` / `package-lock.json` 0.11.0 and the user manual's version line. The server workspace stays at 0.7.0.
+- **Missing dependency fixed**: `collector/heartbeat.ts` imports `undici` (since "Cloud registration prefers IPv6"), but it was only a transitive dev dependency (Fastify does not bring it in). A clean install failed at start with `ERR_MODULE_NOT_FOUND`. The npm package `dishywarden@0.10.1` imports it without declaring it too. `undici` `^6.29.1` is now declared in the root and server `package.json`.
+- **Why nothing caught it**: the tests and the `pack:linux` smoke test run inside the repository, where Node finds the root `node_modules`. Smoke tests of a package must run outside the repository.
+- **Verification** (`node:22-bookworm-slim`): license, lint, format, typecheck, build, 387/387 tests, `test:package`; `test:uninstall` and the frontend audits (run before the `undici` change). In clean containers without the repository: the npm package installs globally and starts, and the Linux x64 portable package starts on data created by the 0.10.1 one.
+- **Packages** in `dist-pack/`: Linux and macOS x64/arm64 (full and platform), main package, source archive, npm stage. Not smoke-tested: Linux arm64 and macOS. The Windows package still has to be built on Windows.
+- **Release notes**: `dist-pack/release-notes-0.11.0.md`.
+
 ### Cloud heartbeat: a refused device ID backs off and says why
 
 The cloud server binds the first device secret it sees to a device ID. Since 0.10.0 the device ID follows the dish. So when a second install reports the same dish, or an install is reinstalled, its secret no longer matches and every register gets 401 "device authentication failed". The live cloud server had thousands of these from a few clients since 2026-12-10. Those clients retried every interval, and the page only said "Report failed".

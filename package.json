@@ -1,6 +1,6 @@
 {
   "name": "dishywarden",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "Starlink monitoring and analysis (Node.js + SQLite + Web)",
   "license": "LGPL-3.0-or-later",
   "author": "Leo Zhang <zleo8759@gmail.com>",
@@ -44,6 +44,7 @@
     "protobufjs": "^7.6.6",
     "satellite.js": "^7.0.0",
     "ssh2": "^1.17.0",
+    "undici": "^6.29.1",
     "ws": "^8.23.1"
   },
   "scripts": {

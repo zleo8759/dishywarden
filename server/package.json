@@ -25,6 +25,7 @@
     "protobufjs": "^7.6.6",
     "satellite.js": "^7.0.0",
     "ssh2": "^1.17.0",
+    "undici": "^6.29.1",
     "ws": "^8.23.1"
   },
   "devDependencies": {
