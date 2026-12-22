@@ -171,4 +171,11 @@ export interface DeviceGroup {
   agentHost?: string;
   agentPort?: number;
   agentToken?: string; // x-agent-token for the remote agent — masked in GET
+  // agent method through the cloud relay (remote-access design §5.4, §7) —
+  // set instead of agentHost/agentPort when the group was paired:
+  agentUrl?: string; // https://<alias>.relay.<domain>
+  agentKey?: string; // the API key, sealed with secret.key — never sent by GET
+  agentKeyId?: string;
+  agentKeyScopes?: ('read' | 'admin')[];
+  agentPin?: string; // SHA-256 of the site certificate's SPKI, base64
 }

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { requestSession } from '../auth/access.js';
+import { requestApiKey, requestSession } from '../auth/access.js';
+import { bearerOf } from '../auth/api-keys.js';
 import {
   accountState,
   clearedSessionCookie,
@@ -17,6 +18,7 @@ import {
   setAccount,
   startEnroll,
   stepUp,
+  stepUpKey,
   stepUpValid,
   STEP_UP_MS,
   audit,
@@ -60,11 +62,14 @@ function refuse<T>(reply: FastifyReply, r: Result<T>): r is Extract<Result<T>, {
   return true;
 }
 
+export { ctxOf, refuse };
+
 export function registerAuthRoutes(app: FastifyInstance): void {
   // What the page needs before anything else: does this caller have to log in,
   // and is it logged in. No secrets; the username only to whoever may see data.
   app.get('/api/auth/state', { config: { access: 'public' } }, async (req) => {
     const session = requestSession(req);
+    const key = bearerOf(req.headers.authorization) ? requestApiKey(req) : null;
     const acct = accountState();
     const agentMode = req.zone === 'local' ? false : getAgentMode();
     const loginRequired = req.zone === 'remote' || (req.zone === 'lan' && agentMode);
@@ -79,6 +84,14 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         username: authenticated || !loginRequired ? acct.username : null,
         stepUpUntil:
           session && stepUpValid(session, now) ? (session.step_up_at ?? 0) + STEP_UP_MS : null,
+        // A paired client asking about its own key (auth/api-keys.ts).
+        key: key
+          ? {
+              id: key.keyId,
+              scopes: key.scopes,
+              stepUpUntil: stepUpValid(key, now) ? (key.step_up_at ?? 0) + STEP_UP_MS : null,
+            }
+          : null,
         // Only outside callers are asked for a step-up (auth/access.ts).
         stepUpNeeded: req.zone === 'remote',
         secure: isSecure(req),
@@ -102,10 +115,18 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     return { data: { ok: true, usedRecoveryCode: r.usedRecovery, remember: r.session.remember } };
   });
 
-  // Needs a session, checked here rather than by the access level: from the
-  // LAN the `read` level would let a caller without one through.
+  // Needs a session or an admin API key, checked here rather than by the
+  // access level: from the LAN the `read` level would let a caller without
+  // one through.
   app.post('/api/auth/step-up', { config: { access: 'public' } }, async (req, reply) => {
     const body = (req.body ?? {}) as { code?: unknown };
+    if (bearerOf(req.headers.authorization)) {
+      const key = requestApiKey(req);
+      if (!key) return reply.code(401).send({ data: null, error: 'auth.keyRevoked' });
+      const r = await stepUpKey(key, body.code, ctxOf(req));
+      if (refuse(reply, r)) return reply;
+      return { data: { validUntil: r.validUntil } };
+    }
     const r = await stepUp(requestSession(req), body.code, ctxOf(req));
     if (refuse(reply, r)) return reply;
     return { data: { validUntil: r.validUntil } };

@@ -6,6 +6,8 @@ import type { IncomingMessage, Server } from 'node:http';
 import { checkConnectionOrigin, parseAllowedHosts } from '../auth/request-origin.js';
 import { decideAccess, extraLanNetworks, headerValue, zoneOfConnection } from '../auth/access.js';
 import { SESSION_COOKIE, cookieValue, sessionFor } from '../auth/remote-auth.js';
+import { apiKeyFor, bearerOf } from '../auth/api-keys.js';
+import { relayMetaOf } from '../relay/ingress.js';
 import { trustedProxies } from '../auth/proxies.js';
 import type { Zone } from '../auth/zone.js';
 
@@ -23,9 +25,13 @@ type Recheckable = IncomingMessage & { dwRecheck?: () => boolean };
 /** The access check for a handshake: null when it passes, else why not. */
 function handshakeVerdict(req: IncomingMessage, zone: Zone) {
   const cookie = cookieValue(req.headers.cookie, SESSION_COOKIE);
+  const bearer = bearerOf(req.headers.authorization);
   return decideAccess('read', zone, {
-    token: headerValue(req.headers['x-agent-token']),
+    // Not through the relay: there a paired client uses its API key.
+    token: relayMetaOf(req.socket) ? undefined : headerValue(req.headers['x-agent-token']),
     session: () => sessionFor(cookie, { touch: false }),
+    bearer: !!bearer,
+    apiKey: () => apiKeyFor(bearer, { touch: false }),
   });
 }
 

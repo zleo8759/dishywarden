@@ -9,6 +9,7 @@ import { GrpcClientRunner } from '../grpc/grpc-client.js';
 import { SshClient } from '../ssh/client.js';
 import type { DeviceGroup } from '../db/schema.js';
 import type { AgentSpec } from '../grpc/agent-providers.js';
+import { unseal } from '../auth/seal.js';
 
 /** The resolved connection spec for the active DB device group. Drives
  *  provider selection in client.ts + runner construction here. null ⇒ no
@@ -23,6 +24,9 @@ export interface ActiveSpec {
   agentHost?: string; // agent method only (backend builds http://host:port)
   agentPort?: number;
   agentToken?: string; // agent method only (x-agent-token for the remote agent)
+  agentUrl?: string; // agent through the relay: the site's https address
+  agentKey?: string; // …its API key, still sealed
+  agentPin?: string; // …and its certificate's SPKI fingerprint
 }
 
 /** Build the SshClient config for a DB group. Per-group auth fields (user /
@@ -119,10 +123,21 @@ class DeviceRegistry {
   /** Agent connection bits for the agent providers + on-demand agent routes. */
   getAgentSpec(): AgentSpec | null {
     const s = this.getActiveSpec();
+    if (s?.method === 'agent' && s.agentUrl) {
+      // Through the relay: pinned HTTPS with the paired API key.
+      const key = s.agentKey ? (unseal(s.agentKey) ?? undefined) : undefined;
+      return { groupId: s.groupId, name: s.name, url: s.agentUrl, key, pin: s.agentPin };
+    }
     if (s?.method === 'agent' && s.agentHost && s.agentPort) {
       // name = the remote-association key (must match a remote group's name);
       // token = the remote agent's access token (sent as x-agent-token).
-      return { host: s.agentHost, port: s.agentPort, name: s.name, token: s.agentToken };
+      return {
+        groupId: s.groupId,
+        host: s.agentHost,
+        port: s.agentPort,
+        name: s.name,
+        token: s.agentToken,
+      };
     }
     return null;
   }
@@ -183,6 +198,9 @@ class DeviceRegistry {
         agentHost: grp.method === 'agent' ? grp.agentHost : undefined,
         agentPort: grp.method === 'agent' ? grp.agentPort : undefined,
         agentToken: grp.method === 'agent' ? grp.agentToken : undefined,
+        agentUrl: grp.method === 'agent' ? grp.agentUrl : undefined,
+        agentKey: grp.method === 'agent' ? grp.agentKey : undefined,
+        agentPin: grp.method === 'agent' ? grp.agentPin : undefined,
       };
     }
     return null;

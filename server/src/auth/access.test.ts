@@ -64,6 +64,37 @@ test('outside with a session: read always, admin only after a recent step-up', (
   assert.ok(decideAccess('admin', 'lan', session(null), agentOn, NOW).ok);
 });
 
+test('API keys: held to their scope; admin from outside needs a step-up', () => {
+  const key = (scopes: ('read' | 'admin')[], stepUpAt: number | null) => ({
+    bearer: true,
+    apiKey: () => ({ scopes, step_up_at: stepUpAt }),
+  });
+  for (const creds of [agentOff, agentOn]) {
+    for (const zone of ['lan', 'remote'] as const) {
+      assert.ok(decideAccess('read', zone, key(['read'], null), creds, NOW).ok);
+      assert.deepEqual(decideAccess('admin', zone, key(['read'], NOW), creds, NOW), {
+        ok: false,
+        status: 403,
+        error: 'auth.keyScope',
+      });
+      // A bearer that no longer holds is refused with its reason.
+      const gone = { bearer: true, apiKey: () => null };
+      assert.equal(decideAccess('read', zone, gone, creds, NOW).error, 'auth.keyRevoked');
+    }
+    assert.ok(decideAccess('admin', 'lan', key(['read', 'admin'], null), creds, NOW).ok);
+    assert.equal(
+      decideAccess('admin', 'remote', key(['read', 'admin'], NOW - 11 * 60_000), creds, NOW).error,
+      'auth.stepUpRequired',
+    );
+    assert.ok(decideAccess('admin', 'remote', key(['read', 'admin'], NOW - 60_000), creds, NOW).ok);
+    // Never past `local`.
+    assert.equal(
+      decideAccess('local', 'remote', key(['read', 'admin'], NOW), creds, NOW).ok,
+      false,
+    );
+  }
+});
+
 test('agent mode on: token or session off this computer', () => {
   for (const level of ['read', 'admin'] as const) {
     assert.ok(decideAccess(level, 'local', noSession, agentOn).ok);

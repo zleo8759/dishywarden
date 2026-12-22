@@ -389,6 +389,15 @@ const LOOKUP: Record<string, AlertMeta> = {
     solutionKey: 'alm.solution.remote_login_failed_burst',
     pointInTime: true,
   },
+  // agent group paired through the relay (grpc/agent-providers.ts): the
+  // site's certificate key is not the one recorded when pairing
+  relay_pin_mismatch: {
+    module: 'internet',
+    level: 'critical',
+    typeKey: 'alm.type.relay_pin_mismatch',
+    causeKey: 'alm.cause.relay_pin_mismatch',
+    solutionKey: 'alm.solution.relay_pin_mismatch',
+  },
   // relay (relay/index.ts): remote access through the cloud relay
   relay_tunnel_down: {
     module: 'system',

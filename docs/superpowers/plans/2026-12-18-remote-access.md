@@ -4,16 +4,16 @@
 
 ## 0. 已定决策（2026-12-18）
 
-| # | 问题 | 决定 |
-| --- | --- | --- |
-| 1 | 公网怎么连进来 | **通过现有的云服务器 `cloud.dishywarden.com` 中继**。站点端主动连接云服务器，所以 Starlink 的 CGNAT 不影响 |
-| 2 | 局域网要不要登录 | **局域网不需要登录**，保持现在的行为 |
-| 3 | 账户数量 | **只有一个管理员账户** |
-| 4 | 远程能做什么 | **可以远程修改配置**（浏览器和本地客户端都可以），修改前要输入动态码 |
-| 5 | 中继加密 | **端到端加密**：浏览器和本地客户端的 TLS 都在站点端终止，云服务器只转发密文 |
-| 6 | 云服务器的 Caddy | **可以自己构建**带 caddy-l4 插件的镜像 |
-| 7 | 中继流量上限 | **每个站点每月 20 GB**，超出后限速 |
-| 8 | 证书签发限额 | 用户量不确定，所以**一开始就做 ZeroSSL 自动备用**：Let's Encrypt 限额用完或签发失败时，自动改用 ZeroSSL |
+| #   | 问题             | 决定                                                                                                       |
+| --- | ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| 1   | 公网怎么连进来   | **通过现有的云服务器 `cloud.dishywarden.com` 中继**。站点端主动连接云服务器，所以 Starlink 的 CGNAT 不影响 |
+| 2   | 局域网要不要登录 | **局域网不需要登录**，保持现在的行为                                                                       |
+| 3   | 账户数量         | **只有一个管理员账户**                                                                                     |
+| 4   | 远程能做什么     | **可以远程修改配置**（浏览器和本地客户端都可以），修改前要输入动态码                                       |
+| 5   | 中继加密         | **端到端加密**：浏览器和本地客户端的 TLS 都在站点端终止，云服务器只转发密文                                |
+| 6   | 云服务器的 Caddy | **可以自己构建**带 caddy-l4 插件的镜像                                                                     |
+| 7   | 中继流量上限     | **每个站点每月 20 GB**，超出后限速                                                                         |
+| 8   | 证书签发限额     | 用户量不确定，所以**一开始就做 ZeroSSL 自动备用**：Let's Encrypt 限额用完或签发失败时，自动改用 ZeroSSL    |
 
 ## 1. 目标与范围
 
@@ -39,27 +39,27 @@
 
 ### 2.1 本仓库（站点端）
 
-| 现状 | 位置 | 放到公网的问题 |
-| --- | --- | --- |
-| 默认只监听 `localhost`，设置 `HOST=0.0.0.0` 后对局域网开放 | `config/index.ts` | 没有登录这一层 |
-| agent 模式下，非回环请求要带 `x-agent-token` | `auth/agent-access.ts` | 83 个路由中只有 31 个加了这层检查；另有 31 个路由（29 个在 `/api/` 下，如 `/api/dashboard`、`/api/config/*`、`/api/position/refresh`、`/api/tools/traceroute`）对非回环请求完全不设防 |
-| agent token 是永久有效的静态字符串，用 `===` 比较 | `agent-access.ts` | 不过期，没有吊销列表，比较不是常量时间 |
-| WebSocket 不检查任何凭据 | `realtime/ws.ts` | 实时数据对任何能连上的人开放 |
-| 管理类操作靠 `requireLoopback` 保护 | `routes.ts`（21 处） | 逐个路由手动添加，新加的路由默认就是开放的 |
-| 专家模式密码默认是 `change-me`，会话只存在内存里 | `auth/tier.ts` | 不适合当作公网的认证手段 |
-| `request-origin.ts` 检查 Host 和 Origin | `index.ts` 的 onRequest | 能防 DNS 重绑定和 CSRF，要保留；中继域名要加入允许列表 |
-| 每个设备组都有 `device_code` 和 `device_secret`，注册和心跳时用 RSA-OAEP 加 AES-GCM 信封发给云服务器 | `heartbeat/payload.ts`、`heartbeat/crypto.ts` | **可以复用**来证明"这是一台真正的 DishyWarden"，用于首次注册中继（§6.3） |
+| 现状                                                                                                 | 位置                                          | 放到公网的问题                                                                                                                                                                        |
+| ---------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 默认只监听 `localhost`，设置 `HOST=0.0.0.0` 后对局域网开放                                           | `config/index.ts`                             | 没有登录这一层                                                                                                                                                                        |
+| agent 模式下，非回环请求要带 `x-agent-token`                                                         | `auth/agent-access.ts`                        | 83 个路由中只有 31 个加了这层检查；另有 31 个路由（29 个在 `/api/` 下，如 `/api/dashboard`、`/api/config/*`、`/api/position/refresh`、`/api/tools/traceroute`）对非回环请求完全不设防 |
+| agent token 是永久有效的静态字符串，用 `===` 比较                                                    | `agent-access.ts`                             | 不过期，没有吊销列表，比较不是常量时间                                                                                                                                                |
+| WebSocket 不检查任何凭据                                                                             | `realtime/ws.ts`                              | 实时数据对任何能连上的人开放                                                                                                                                                          |
+| 管理类操作靠 `requireLoopback` 保护                                                                  | `routes.ts`（21 处）                          | 逐个路由手动添加，新加的路由默认就是开放的                                                                                                                                            |
+| 专家模式密码默认是 `change-me`，会话只存在内存里                                                     | `auth/tier.ts`                                | 不适合当作公网的认证手段                                                                                                                                                              |
+| `request-origin.ts` 检查 Host 和 Origin                                                              | `index.ts` 的 onRequest                       | 能防 DNS 重绑定和 CSRF，要保留；中继域名要加入允许列表                                                                                                                                |
+| 每个设备组都有 `device_code` 和 `device_secret`，注册和心跳时用 RSA-OAEP 加 AES-GCM 信封发给云服务器 | `heartbeat/payload.ts`、`heartbeat/crypto.ts` | **可以复用**来证明"这是一台真正的 DishyWarden"，用于首次注册中继（§6.3）                                                                                                              |
 
 ### 2.2 云服务器（`../CloudServer`）
 
-| 现状 | 对中继的影响 |
-| --- | --- |
-| 两个容器：`caddy:2-alpine`（网关，自动 HTTPS）和 Node 22 + Express（`server/`）。数据库是 `node:sqlite`，文件为 `data/state/heartbeat.db` | 中继单独作为第三个容器，不和心跳服务放在一起：中继出问题不会影响心跳，中继被攻破也碰不到心跳私钥 |
-| Caddy 是官方镜像，只做 HTTP 反向代理，监听 80 和 443（IPv4 和 IPv6 双栈） | SNI 透传需要 [caddy-l4](https://github.com/mholt/caddy-l4) 插件，所以要换成自己构建的 Caddy 镜像（`xcaddy`） |
-| DNS 在 Cloudflare 上，`cloud.dishywarden.com` 是**灰云**（只做 DNS 解析） | 新加的 `*.relay.cloud.dishywarden.com` 也**必须是灰云**，否则 Cloudflare 会终止 TLS，端到端加密就不成立 |
-| `devices.secret_hash` 只存 `sha256(device_secret)`；`HB_REQUIRE_DEVICE_SECRET` 默认是 0，所以旧设备可以没有 secret | 不能用 `device_secret` 做 HMAC 握手（云端没有原文）。注册中继时要求设备**已经绑定 secret** |
-| 有防重放和时间偏差检查（`openEnvelope`、`timestampOf`），按 IP 和 /64 限速 | 中继注册直接复用这套逻辑 |
-| 防火墙放行 22、80、443 | 不需要开新端口 |
+| 现状                                                                                                                                      | 对中继的影响                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| 两个容器：`caddy:2-alpine`（网关，自动 HTTPS）和 Node 22 + Express（`server/`）。数据库是 `node:sqlite`，文件为 `data/state/heartbeat.db` | 中继单独作为第三个容器，不和心跳服务放在一起：中继出问题不会影响心跳，中继被攻破也碰不到心跳私钥             |
+| Caddy 是官方镜像，只做 HTTP 反向代理，监听 80 和 443（IPv4 和 IPv6 双栈）                                                                 | SNI 透传需要 [caddy-l4](https://github.com/mholt/caddy-l4) 插件，所以要换成自己构建的 Caddy 镜像（`xcaddy`） |
+| DNS 在 Cloudflare 上，`cloud.dishywarden.com` 是**灰云**（只做 DNS 解析）                                                                 | 新加的 `*.relay.cloud.dishywarden.com` 也**必须是灰云**，否则 Cloudflare 会终止 TLS，端到端加密就不成立      |
+| `devices.secret_hash` 只存 `sha256(device_secret)`；`HB_REQUIRE_DEVICE_SECRET` 默认是 0，所以旧设备可以没有 secret                        | 不能用 `device_secret` 做 HMAC 握手（云端没有原文）。注册中继时要求设备**已经绑定 secret**                   |
+| 有防重放和时间偏差检查（`openEnvelope`、`timestampOf`），按 IP 和 /64 限速                                                                | 中继注册直接复用这套逻辑                                                                                     |
+| 防火墙放行 22、80、443                                                                                                                    | 不需要开新端口                                                                                               |
 
 ## 3. 总体架构
 
@@ -94,12 +94,12 @@
 
 每个请求在 `onRequest` 阶段判定一次所属区域，结果挂在 `req.zone` 上，**按下表顺序判定**：
 
-| 顺序 | 区域 | 判定条件 | 权限 |
-| --- | --- | --- | --- |
-| 1 | `remote` | 请求来自隧道入口（socket 带有进程内的隧道标记，见 §6.5） | 必须登录或带 API key |
-| 2 | `local` | 来源是回环地址，且不是经可信代理转发的 | 全部权限（和现在一样） |
-| 3 | `lan` | 来源属于 RFC 1918 私网、IPv6 ULA 或链路本地地址，且不是经可信代理转发的 | 不需要登录，权限和现在一样（决策 2） |
-| 4 | `remote` | 其他所有来源（经可信反向代理转发的公网请求、IPv6 直连的公网地址） | 必须登录或带 API key |
+| 顺序 | 区域     | 判定条件                                                                | 权限                                 |
+| ---- | -------- | ----------------------------------------------------------------------- | ------------------------------------ |
+| 1    | `remote` | 请求来自隧道入口（socket 带有进程内的隧道标记，见 §6.5）                | 必须登录或带 API key                 |
+| 2    | `local`  | 来源是回环地址，且不是经可信代理转发的                                  | 全部权限（和现在一样）               |
+| 3    | `lan`    | 来源属于 RFC 1918 私网、IPv6 ULA 或链路本地地址，且不是经可信代理转发的 | 不需要登录，权限和现在一样（决策 2） |
+| 4    | `remote` | 其他所有来源（经可信反向代理转发的公网请求、IPv6 直连的公网地址）       | 必须登录或带 API key                 |
 
 说明：
 
@@ -112,12 +112,12 @@
 
 每个路由在 `config.access` 中声明访问级别，由一个全局 `preHandler` 统一执行：
 
-| 级别 | `local` 区域 | `lan` 区域 | `remote` 区域 | 举例 |
-| --- | --- | --- | --- | --- |
-| `public` | 允许 | 允许 | 允许 | `/health`、`/api/version`、登录相关接口、静态资源 |
-| `read` | 允许 | 允许 | 需要会话，或带 `read` 范围的 API key | 状态、历史、告警、WebSocket |
-| `admin` | 允许 | 允许 | 需要会话，或带 `admin` 范围的 API key，**并且 10 分钟内做过 TOTP 二次验证** | 修改配置（告警规则、推送渠道、采集间隔、观测位置、数据保留、探测、设备组、心跳配置）、刷新定位 |
-| `local` | 允许 | 拒绝 | 拒绝 | 停止服务、应用更新、创建或修改账户、绑定或重置 TOTP、开关远程访问、修改中继配置 |
+| 级别     | `local` 区域 | `lan` 区域 | `remote` 区域                                                               | 举例                                                                                           |
+| -------- | ------------ | ---------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `public` | 允许         | 允许       | 允许                                                                        | `/health`、`/api/version`、登录相关接口、静态资源                                              |
+| `read`   | 允许         | 允许       | 需要会话，或带 `read` 范围的 API key                                        | 状态、历史、告警、WebSocket                                                                    |
+| `admin`  | 允许         | 允许       | 需要会话，或带 `admin` 范围的 API key，**并且 10 分钟内做过 TOTP 二次验证** | 修改配置（告警规则、推送渠道、采集间隔、观测位置、数据保留、探测、设备组、心跳配置）、刷新定位 |
+| `local`  | 允许         | 拒绝       | 拒绝                                                                        | 停止服务、应用更新、创建或修改账户、绑定或重置 TOTP、开关远程访问、修改中继配置                |
 
 - **`local` 级别的路由在 `lan` 区域也拒绝**，这是现有 `requireLoopback` 的行为，保持不变。
 - **没有声明 `access` 的路由一律按 `local` 处理**，并在启动时打印警告。另外加一个单元测试，遍历 Fastify 的路由表，断言每个 `/api/*` 路由都显式声明了级别。
@@ -276,6 +276,7 @@ relay.cloud.dishywarden.com   CAA   0 issue "sectigo.com"     ; ZeroSSL 的证�
    ```
 
    其中 `device_code` 和 `device_secret` 取任意一个已经在心跳服务注册过的设备组。
+
 3. 云服务器的处理：
    - 解开信封，检查时间偏差和重放（复用 `openEnvelope` 和 `timestampOf` 的逻辑）。
    - 检查这个 `device_code` 在 `devices` 表里**已经绑定了 secret**，并且 `sha256(device_secret)` 与 `secret_hash` 相同（常量时间比较）。
@@ -305,6 +306,7 @@ relay.cloud.dishywarden.com   CAA   0 issue "sectigo.com"     ; ZeroSSL 的证�
     - `kind` 是 `tls`（443 端口的 SNI 透传连接）或 `acme-http`（80 端口的 HTTP-01 验证请求）；
     - `clientIp` 和 `clientPort` 由 relay 从 PROXY v2 头部或 `X-Forwarded-For` 中取得。
   - 每条流的初始流控窗口是 256 KiB；每条隧道最多 64 条并发流，超出时返回 `RESET`。
+
 - **断线重连**：指数退避，从 1 秒开始，最长 60 秒，加随机抖动。重连后，旧的流全部作废。
 - **保活**：每 25 秒发一次 PING，连续 3 次收不到 PONG 就判定断开。
 - **开关**：站点端设置页的"开启远程访问"控制隧道。关闭时立即断开，这个别名随之不可达。只有本机能开关（`access: 'local'`）。
@@ -389,16 +391,16 @@ relay.cloud.dishywarden.com   CAA   0 issue "sectigo.com"     ; ZeroSSL 的证�
   - 保留 90 天，复用现有的数据清理任务。
 - 新增告警类型：
 
-  | 类型 | 级别 | 含义 |
-  | --- | --- | --- |
-  | `remote_login` | info | 公网登录成功 |
-  | `remote_login_failed_burst` | warning | 登录失败次数超过阈值 |
-  | `remote_config_changed` | info | 从公网修改了配置 |
-  | `relay_tunnel_down` | warning | 隧道断开超过 5 分钟（只在开启远程访问时检测） |
-  | `relay_cert_error` | warning | 证书申请或续期失败（两家 CA 都失败），或者离过期不足 7 天 |
-  | `relay_quota_warning` | warning | 本月中继流量用到 80%，或者已超出被限速 |
-  | `relay_cert_unexpected` | critical | 证书透明度日志中出现了不是本站签发的证书 |
-  | `relay_pin_mismatch` | critical | 本地客户端发现站点端公钥变了 |
+  | 类型                        | 级别     | 含义                                                      |
+  | --------------------------- | -------- | --------------------------------------------------------- |
+  | `remote_login`              | info     | 公网登录成功                                              |
+  | `remote_login_failed_burst` | warning  | 登录失败次数超过阈值                                      |
+  | `remote_config_changed`     | info     | 从公网修改了配置                                          |
+  | `relay_tunnel_down`         | warning  | 隧道断开超过 5 分钟（只在开启远程访问时检测）             |
+  | `relay_cert_error`          | warning  | 证书申请或续期失败（两家 CA 都失败），或者离过期不足 7 天 |
+  | `relay_quota_warning`       | warning  | 本月中继流量用到 80%，或者已超出被限速                    |
+  | `relay_cert_unexpected`     | critical | 证书透明度日志中出现了不是本站签发的证书                  |
+  | `relay_pin_mismatch`        | critical | 本地客户端发现站点端公钥变了                              |
 
   这些告警走现有的 `alerts/lifecycle.ts` 和推送渠道。按约定，i18n 的 `alm.type.*`、`alm.cause.*`、`alm.solution.*` 都要补齐 7 种语言，然后运行 `gen:alert-texts`。
 
@@ -459,33 +461,33 @@ CREATE INDEX IF NOT EXISTS idx_auth_log_ts ON auth_log(ts);
 
 **站点端（本仓库）**
 
-| 方法和路径 | 访问级别 | 说明 |
-| --- | --- | --- |
-| `GET /api/auth/state` | public | 是否已绑定账户、当前会话状态、所属区域、服务器时间 |
-| `POST /api/auth/login` | public（限速） | 第一步：验证密码 |
-| `POST /api/auth/login/totp` | public（限速） | 第二步：验证动态码或恢复码，然后设置 cookie |
-| `POST /api/auth/step-up` | 需要会话或 admin key | 二次验证，有效 10 分钟 |
-| `POST /api/auth/logout` | 需要会话 | 登出当前会话 |
-| `GET /api/auth/sessions`、`DELETE /api/auth/sessions/:id` | admin | 会话列表，逐个登出 |
-| `GET /api/auth/log` | admin | 审计日志 |
-| `PUT /api/auth/account` | local | 创建账户或修改密码 |
-| `POST /api/auth/totp/enroll`、`POST /api/auth/totp/confirm` | local | 绑定 TOTP，返回 otpauth URI 和恢复码 |
-| `POST /api/remote/pair` | public（限速） | 客户端配对，返回 API key |
-| `GET /api/remote/keys`、`DELETE /api/remote/keys/:id` | admin | 列出和吊销 API key |
-| `GET /api/relay/status` | read | 隧道状态、别名和地址、证书状态和到期时间、SPKI 指纹 |
-| `PUT /api/relay/config` | local | 开关远程访问、更换别名 |
+| 方法和路径                                                  | 访问级别             | 说明                                                |
+| ----------------------------------------------------------- | -------------------- | --------------------------------------------------- |
+| `GET /api/auth/state`                                       | public               | 是否已绑定账户、当前会话状态、所属区域、服务器时间  |
+| `POST /api/auth/login`                                      | public（限速）       | 第一步：验证密码                                    |
+| `POST /api/auth/login/totp`                                 | public（限速）       | 第二步：验证动态码或恢复码，然后设置 cookie         |
+| `POST /api/auth/step-up`                                    | 需要会话或 admin key | 二次验证，有效 10 分钟                              |
+| `POST /api/auth/logout`                                     | 需要会话             | 登出当前会话                                        |
+| `GET /api/auth/sessions`、`DELETE /api/auth/sessions/:id`   | admin                | 会话列表，逐个登出                                  |
+| `GET /api/auth/log`                                         | admin                | 审计日志                                            |
+| `PUT /api/auth/account`                                     | local                | 创建账户或修改密码                                  |
+| `POST /api/auth/totp/enroll`、`POST /api/auth/totp/confirm` | local                | 绑定 TOTP，返回 otpauth URI 和恢复码                |
+| `POST /api/remote/pair`                                     | public（限速）       | 客户端配对，返回 API key                            |
+| `GET /api/remote/keys`、`DELETE /api/remote/keys/:id`       | admin                | 列出和吊销 API key                                  |
+| `GET /api/relay/status`                                     | read                 | 隧道状态、别名和地址、证书状态和到期时间、SPKI 指纹 |
+| `PUT /api/relay/config`                                     | local                | 开关远程访问、更换别名                              |
 
 **云服务器（写入 `api.yaml` 的 `Relay` 章节）**
 
-| 方法和路径 | 说明 |
-| --- | --- |
-| `POST /api/v1/relay/register` | 加密信封；用 `device_code` 和 `device_secret` 证明身份，绑定 Ed25519 公钥，返回别名 |
-| `POST /api/v1/relay/acme-eab` | Ed25519 签名请求；下发一次性的 ZeroSSL EAB 凭据，每个别名每天最多 3 次 |
-| `DELETE /api/v1/relay/register` | Ed25519 签名请求；注销别名（关闭远程访问并选择"同时注销"时调用） |
-| `GET wss /api/v1/relay/connect` | 隧道，用 Ed25519 挑战签名认证 |
-| `<别名>.relay.cloud.dishywarden.com:443` | SNI 透传，不是 HTTP 接口 |
-| `http://<别名>.relay.cloud.dishywarden.com/.well-known/acme-challenge/*` | HTTP-01 验证请求，转进隧道 |
-| `GET /api/v1/relay/aliases` 等 | 管理接口，需要 `ADMIN_TOKEN` |
+| 方法和路径                                                               | 说明                                                                                |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `POST /api/v1/relay/register`                                            | 加密信封；用 `device_code` 和 `device_secret` 证明身份，绑定 Ed25519 公钥，返回别名 |
+| `POST /api/v1/relay/acme-eab`                                            | Ed25519 签名请求；下发一次性的 ZeroSSL EAB 凭据，每个别名每天最多 3 次              |
+| `DELETE /api/v1/relay/register`                                          | Ed25519 签名请求；注销别名（关闭远程访问并选择"同时注销"时调用）                    |
+| `GET wss /api/v1/relay/connect`                                          | 隧道，用 Ed25519 挑战签名认证                                                       |
+| `<别名>.relay.cloud.dishywarden.com:443`                                 | SNI 透传，不是 HTTP 接口                                                            |
+| `http://<别名>.relay.cloud.dishywarden.com/.well-known/acme-challenge/*` | HTTP-01 验证请求，转进隧道                                                          |
+| `GET /api/v1/relay/aliases` 等                                           | 管理接口，需要 `ADMIN_TOKEN`                                                        |
 
 站点端错误码沿用 i18n key 格式：`auth.loginRequired`、`auth.invalidCredentials`、`auth.locked`、`auth.stepUpRequired`、`auth.keyRevoked`、`relay.offline`、`relay.certPending`。
 
@@ -600,6 +602,52 @@ CREATE INDEX IF NOT EXISTS idx_auth_log_ts ON auth_log(ts);
 1. 配对接口、API key（`read` 和 `admin` 两种范围）、key 的二次验证。
 2. `agent-transport.ts`（SPKI 固定），WebSocket 订阅，断线补数。
 3. "站点端设置"视图和 `remote_config_changed` 告警。
+
+第四阶段拆成 4a 和 4b 两个 PR：4a 是上面的第 1、2 项，加上站点端的已配对客户端列表、配对界面和 `relay_pin_mismatch` 告警；4b 是第 3 项。**4a 的实现说明（2026-12-22 完成）**：
+
+- **配对接口**（`POST /api/remote/pair`，`public`）：
+  - 请求体是 `{ username, password, code, clientName, scopes }`。返回 `{ keyId, token, scopes, expiresAt }`，其中 `token` 就是完整的 `dwk_<keyId>_<secret>`。
+  - keyId 是 16 位十六进制，secret 是 32 字节的 base64url（43 个字符），数据库只存 secret 的 SHA-256。默认 1 年过期，`noExpiry` 时不过期。
+  - 和登录共用同一套限速和锁定，必须走 HTTPS。
+  - 只接受身份验证器的动态码，不接受恢复码：恢复码是给人丢了手机时登录用的，不该用来发长期凭据。
+  - 配对本身算一次二次验证：带 `admin` 的 key 配好后 10 分钟内可以直接写。
+  - 审计事件是 `paired`（subject 是 keyId）。从外面配对时和远程登录一样告警（`remote_login`，带客户端名称）。
+- **key 的范围**（`access.ts`）：带 Bearer 的请求只看 key，不看会话。
+  - key 无效、过期或已吊销时返回 401 `auth.keyRevoked`。
+  - 范围不够时返回 403 `auth.keyScope`。局域网也一样：带 key 的请求不因为来自局域网就多得权限。
+  - 远程区域的 `admin` 请求还要求 10 分钟内做过二次验证（`POST /api/auth/step-up` 带 Bearer）。
+  - 改密码时清掉所有 key 的二次验证。删除账户时吊销所有 key：没有账户时 key 也一律无效。
+- **站点端的 key 管理**：
+  - `GET /api/remote/keys` 和 `DELETE /api/remote/keys/:id` 是 `admin` 级别。审计事件是 `key_revoked`。
+  - 新增 `POST /api/remote/unpair`（`read`）：客户端用它吊销自己的 key。客户端删除设备组或重新配对时会调用它，尽力而为，失败时在日志里提示去站点端吊销。
+  - 吊销立即生效；已经建立的 WebSocket 在每 60 秒的凭据检查时断开。
+- **agent 令牌不再从中继接受**（改动第二阶段的说明）：隧道连接上的 `x-agent-token` 请求头会被删掉，WebSocket 握手也一样。经中继只能用 key 或者登录会话。局域网直连照旧。
+- **传输层用 `node:https`，不用 `undici.Agent`**（改动 §7）：undici 不是本包的依赖。
+  - `https.Agent` 的 `checkServerIdentity` 先做正常的主机名校验，再比对 SPKI 指纹。指纹是证书 SPKI DER 的 SHA-256 base64，和站点端 `relay.cert.spkiSha256` 相同；站点端的中继卡片上会显示它，用于配对时核对。
+  - 不复用连接（`keepAlive: false`），也不复用 TLS 会话，所以每次请求都重新检查证书。站点换了私钥后，下一次请求就能发现。
+  - WebSocket 用同样的检查（自定义 `createConnection`）。
+- **配对流程**都在本地客户端的服务端完成，浏览器从来拿不到 key：
+  - `POST /api/agent/remote/probe` 连接站点，返回证书信息和指纹，以及站点的版本和是否已有账户。
+  - 用户核对指纹后，`POST /api/agent/remote/pair` 带上指纹（这时已经固定，指纹不对时不会发送密码）转发配对请求，再用新 key 拉取站点的设备组列表。
+  - key 暂存在内存里 15 分钟，只把 `pairingId` 交给页面。保存设备组时用 `agentPairing` 取出 key，用 `secret.key` 加密后存进设备组。没有保存的配对到期后自动吊销。
+  - 设备组新增字段 `agentUrl`、`agentKey`（加密）、`agentKeyId`、`agentKeyScopes`、`agentPin`。这些字段只能通过配对写入，请求体里直接带的会被忽略。
+- **远端设备组必须已经在站点上激活**（改动现状）：局域网直连时，客户端会替站点激活同名设备组；经中继时这需要 `admin` 加二次验证，采集器做不到，所以只检查它是否激活，没有激活就报错。每个请求都带 `x-device-id`，局域网直连也改为带它。
+- **`relay_pin_mismatch`**（critical，按设备组）：指纹不一致时拒绝连接并告警，只在设备组激活时告警。设备组列表显示"证书公钥已变化"和"核对并重新信任"按钮，对应 `POST /api/devices/:id/agent-pin`（`admin`）。这个接口会重新连接站点，要求提交的指纹就是刚刚看到的那个（否则 `pair.pinNotSeen`），然后更新并解除告警。
+- **实时数据**（`grpc/agent-live.ts`）：
+  - 经中继的设备组订阅站点的 `/ws`（Bearer），只取 `groupId` 等于远端设备组的 `metric` 推送。
+  - 采集器取状态时，3 秒以内的推送直接代替 HTTP 轮询；断开时退回轮询。重连退避从 2 秒到 60 秒。
+  - 采集器停止时关闭连接，空闲 2 分钟的连接也会关闭。
+  - 设备组列表显示推送是否连上（`agentLive`）。
+- **断线补数**：距上一条本地记录超过 10 秒时，用 `GET /api/history` 补齐，最多补 24 小时，每页 2000 条。
+- **区分故障原因**（改动 §7 的最后一条）：中继不解密 TLS，站点不在线时没法回 HTTP 错误，只能直接断开连接。所以连接测试的分类改为看错误本身：
+  - 证书校验失败 → `agent_cert_untrusted`；
+  - 指纹不一致 → `agent_pin_mismatch`；
+  - key 被吊销 → `agent_key_revoked`；
+  - TLS 握手时连接被重置 → `relay_site_offline`；
+  - 连不上中继 → 现有的网络类分类。
+- **验证**：
+  - 单元测试新增 10 个：配对和 key 的范围、二次验证、吊销/过期/删除账户、配对限速；固定指纹的传输层、不受信任的 CA、地址规范化；配对接口（错误动态码，指纹不对时不发送密码，伪造的中继字段被忽略，key 加密保存，配对只能用一次）；带 key 取数据、补数、推送代替轮询；指纹变化告警和重新信任；删除时吊销。
+  - Docker 端到端 20 项：真实的 Caddy（caddy-l4）→ relay → 隧道 → 站点，证书由 Pebble 经 ACME 签发，另一台 DishyWarden 作为客户端。覆盖：核对指纹后配对，读到数据，WebSocket 推送连上；站点中继关闭 25 秒后，补回 21 条数据；agent 令牌经中继被拒绝；站点换私钥后，客户端拒绝连接并告警，重新信任后恢复；在站点吊销后，推送连接在 55 秒内断开，连接测试报告 `agent_key_revoked`；只读重新配对；删除设备组后，站点上的 key 被吊销；客户端日志里没有 key 和密码。
 
 **建议的上线顺序**：先在云服务器上部署 caddy-l4 镜像，验证现有的心跳、下载和访问日志都不受影响，并且至少运行一周，再开放中继注册。
 

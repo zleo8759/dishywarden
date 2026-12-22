@@ -730,6 +730,11 @@ const I18N = {
       '证书透明度日志里出现了一张中继地址的证书，它的公钥不是这台电脑的。有人可能在冒充本站',
     'alm.solution.relay_cert_unexpected':
       '暂时不要从外部登录。在本机的设置 → 远程访问中更换地址，并联系云服务器管理员检查。告警详情里有证书编号，可在 crt.sh 查看',
+    'alm.type.relay_pin_mismatch': '远程站点的证书公钥变了',
+    'alm.cause.relay_pin_mismatch':
+      '通过云中继接入的站点出示的证书公钥，和配对时记录的不一致。为防止被冒充，已停止连接这个站点',
+    'alm.solution.relay_pin_mismatch':
+      '先到站点本机的设置 → 远程访问查看现在的公钥指纹。和设备组列表里显示的新指纹一致（例如站点重装过），再点"核对并重新信任"；不一致就不要信任，联系站点的管理员',
     pb_title: '网络探针',
     pb_sub:
       '从本服务器所在的网络按间隔主动探测。公网 Ping 全部失败、局域网 Ping 失败或双路 DNS 失败，连续 3 次即产生告警。',
@@ -1021,6 +1026,78 @@ const I18N = {
     'relay.notRegistered': '还没有在云服务器注册',
     'relay.offline': '隧道没有连接，证书机构访问不到这台电脑',
     'relay.certFailed': '证书申请失败，原因见上方',
+    'auth.keyRevoked': '客户端凭据已失效（被吊销或已过期），请重新配对',
+    'auth.keyScope': '这个客户端只有只读权限，不能修改配置',
+    'auth.badClientName': '客户端名称需为 1 到 64 个字符',
+    'auth.keyRequired': '这个请求需要客户端凭据',
+    'auth.keyNotFound': '没有找到这个客户端',
+    'pair.badUrl': '地址格式不对，应为 https://<别名>.relay.cloud.dishywarden.com',
+    'pair.badPin': '证书指纹格式不对，请重新检查证书',
+    'pair.expired': '配对已超时（15 分钟），请重新配对',
+    'pair.required': '请先完成配对',
+    'pair.unreachable': '连接站点失败',
+    'pair.pinChanged': '站点的证书公钥和刚才看到的不一样，已停止配对。请重新检查证书',
+    'pair.pinNotSeen': '站点现在出示的不是这个公钥，请刷新后重试',
+    'connTest.sug.agentPinMismatch':
+      '站点的证书公钥和配对时记录的不一致，已拒绝连接。请在设备组列表里核对新指纹，确认无误后重新信任',
+    'connTest.sug.agentKeyRevoked':
+      '站点不再接受这台电脑的凭据（被吊销或已过期）。请编辑设备组并重新配对',
+    'connTest.sug.relaySiteOffline':
+      '云中继能连上，但站点没有连到中继。请检查站点能否上网，以及站点上是否开启了远程访问',
+    'connTest.sug.agentCertUntrusted':
+      '站点的证书不受信任（可能还没签发或已过期）。请在站点的设置 → 远程访问中查看证书状态',
+    ra_relay_spki: '证书公钥指纹（本地客户端配对时核对）：',
+    ra_keys: '已配对的客户端',
+    ra_keys_hint:
+      '通过云中继接入本站的其他 DishyWarden。吊销后立即失效，已连接的实时推送在 1 分钟内断开。',
+    ra_keys_empty: '还没有配对的客户端',
+    ra_col_client: '客户端',
+    ra_col_scope: '权限',
+    ra_col_paired: '配对时间',
+    ra_col_last_used: '最近使用',
+    ra_col_expires: '有效期至',
+    ra_key_revoked: '已吊销',
+    ra_key_expired: '已过期',
+    ra_key_never: '永不过期',
+    ra_scope_admin: '查看和修改配置',
+    ra_scope_read: '只读',
+    ra_key_revoke_confirm: '吊销客户端"{name}"？它将立即无法读取本站数据，需要重新配对。',
+    ra_key_revoked_done: '已吊销',
+    ra_ev_paired: '客户端配对',
+    ra_ev_key_revoked: '吊销客户端',
+    pair_mode: '连接方式',
+    pair_mode_lan: '局域网直连',
+    pair_mode_relay: '通过云中继',
+    pair_site: '站点地址',
+    pair_fingerprint: '公钥指纹',
+    pair_scope: '权限',
+    pair_again: '重新配对',
+    pair_intro:
+      '输入站点的中继地址（在站点本机的设置 → 远程访问中可以复制），然后用站点的管理员账户和身份验证器完成配对。',
+    pair_url: '站点地址',
+    pair_check: '检查证书',
+    pair_issuer: '签发机构',
+    pair_valid_to: '有效期至',
+    pair_not_enrolled: '这个站点还没有设置管理员账户和身份验证器，无法配对。请先在站点本机设置。',
+    pair_confirm_pin: '我已核对：这个指纹和站点设置页上显示的一致',
+    pair_code: '动态码',
+    pair_allow_admin: '允许从这台电脑修改站点的配置（每次修改前仍需输入动态码）',
+    pair_no_expiry: '永不过期（默认 1 年后过期）',
+    pair_do: '配对',
+    pair_done: '配对成功。凭据已加密保存在这台电脑上，保存设备组后生效。',
+    pair_remote_group: '站点上的设备组',
+    pair_pick_group: '请选择',
+    pair_group_hint: '设备组名称会使用站点上的名称。站点上必须已经启用这个设备组。',
+    pair_group_method: '{name}（{method}，不可用：站点上需使用 gRPC 方式）',
+    pair_group_inactive: '{name}（站点上未启用）',
+    pair_target: '{host}（云中继）',
+    pair_pin_changed: '证书公钥已变化',
+    pair_trust: '核对并重新信任',
+    pair_trust_confirm:
+      '站点"{name}"现在出示的公钥指纹是：\n\n{pin}\n\n请到站点本机的设置 → 远程访问核对。完全一致才点"确定"。',
+    pair_trusted: '已重新信任',
+    pair_live_on: '实时推送：已连接',
+    pair_live_off: '实时推送：未连接（改用轮询）',
     NETWORK: '无法连接监控服务',
     notify_preset_applied: '已套用规则预设',
     retention_days: '数据保留天数',
@@ -1916,6 +1993,11 @@ const I18N = {
       "Certificate-transparency logs list a certificate for the relay address whose key is not this computer's. Someone may be posing as this site",
     'alm.solution.relay_cert_unexpected':
       "Do not sign in from outside for now. On this computer, change the address in Settings → Remote access and ask the cloud server's administrator to check. The alert details give the certificate's id on crt.sh",
+    'alm.type.relay_pin_mismatch': "Remote site's certificate key changed",
+    'alm.cause.relay_pin_mismatch':
+      'The site reached through the cloud relay presented a certificate key other than the one recorded when it was paired. To avoid an impostor, this server stopped connecting to it',
+    'alm.solution.relay_pin_mismatch':
+      'On the site itself, look up the current key fingerprint in Settings → Remote access. Only if it matches the new fingerprint shown in the device group list (the site was reinstalled, say) click "Check and trust"; otherwise do not trust it and contact the site\'s administrator',
     pb_title: 'Network probes',
     pb_sub:
       "Active checks sent on an interval from this server's network. An alert is raised after 3 failures in a row when every public ping fails, a LAN ping fails, or a dual DNS probe fails.",
@@ -2227,6 +2309,86 @@ const I18N = {
     'relay.offline':
       'The tunnel is not connected: the certificate authority cannot reach this computer',
     'relay.certFailed': 'The certificate request failed; the reason is shown above',
+    'auth.keyRevoked':
+      "The client's credentials no longer hold (revoked or expired); pair it again",
+    'auth.keyScope': 'This client may only read; it cannot change settings',
+    'auth.badClientName': 'The client name must be 1 to 64 characters',
+    'auth.keyRequired': 'This request needs client credentials',
+    'auth.keyNotFound': 'No such client',
+    'pair.badUrl': 'Not a valid address; expected https://<alias>.relay.cloud.dishywarden.com',
+    'pair.badPin': 'Not a valid fingerprint; check the certificate again',
+    'pair.expired': 'The pairing timed out (15 minutes); pair again',
+    'pair.required': 'Pair with the site first',
+    'pair.unreachable': 'Could not connect to the site',
+    'pair.pinChanged':
+      "The site's certificate key is not the one just shown; pairing stopped. Check the certificate again",
+    'pair.pinNotSeen': 'The site does not present this key now; refresh and try again',
+    'connTest.sug.agentPinMismatch':
+      "The site's certificate key is not the one recorded when pairing, so the connection was refused. Compare the new fingerprint in the device group list and trust it again only if it is right",
+    'connTest.sug.agentKeyRevoked':
+      "The site no longer accepts this computer's credentials (revoked or expired). Edit the device group and pair again",
+    'connTest.sug.relaySiteOffline':
+      'The cloud relay answers, but the site is not connected to it. Check that the site is online and has remote access switched on',
+    'connTest.sug.agentCertUntrusted':
+      "The site's certificate is not trusted (not issued yet, or expired). See the certificate state in the site's Settings → Remote access",
+    ra_relay_spki: 'Certificate key fingerprint (to compare when pairing a client): ',
+    ra_keys: 'Paired clients',
+    ra_keys_hint:
+      'Other DishyWarden servers reading this one through the cloud relay. Revoking takes effect at once; live updates already connected stop within a minute.',
+    ra_keys_empty: 'No paired clients yet',
+    ra_col_client: 'Client',
+    ra_col_scope: 'Access',
+    ra_col_paired: 'Paired',
+    ra_col_last_used: 'Last used',
+    ra_col_expires: 'Expires',
+    ra_key_revoked: 'Revoked',
+    ra_key_expired: 'Expired',
+    ra_key_never: 'Never',
+    ra_scope_admin: 'View and change settings',
+    ra_scope_read: 'Read only',
+    ra_key_revoke_confirm:
+      'Revoke the client "{name}"? It loses access at once and has to be paired again.',
+    ra_key_revoked_done: 'Revoked',
+    ra_ev_paired: 'Client paired',
+    ra_ev_key_revoked: 'Client revoked',
+    pair_mode: 'Connection',
+    pair_mode_lan: 'Local network',
+    pair_mode_relay: 'Through the cloud relay',
+    pair_site: 'Site address',
+    pair_fingerprint: 'Key fingerprint',
+    pair_scope: 'Access',
+    pair_again: 'Pair again',
+    pair_intro:
+      "Enter the site's relay address (copy it from Settings → Remote access on the site), then pair with the site's administrator account and authenticator.",
+    pair_url: 'Site address',
+    pair_check: 'Check certificate',
+    pair_issuer: 'Issued by',
+    pair_valid_to: 'Valid until',
+    pair_not_enrolled:
+      'This site has no administrator account with an authenticator yet, so it cannot be paired. Set one up on the site first.',
+    pair_confirm_pin:
+      "I have checked: this fingerprint matches the one on the site's settings page",
+    pair_code: 'Code',
+    pair_allow_admin:
+      "Allow changing the site's settings from this computer (each change still asks for a code)",
+    pair_no_expiry: 'Never expire (otherwise after 1 year)',
+    pair_do: 'Pair',
+    pair_done:
+      'Paired. The credentials are stored encrypted on this computer and take effect when the device group is saved.',
+    pair_remote_group: 'Device group on the site',
+    pair_pick_group: 'Choose',
+    pair_group_hint:
+      "The device group takes the site's name for it. The group must be active on the site.",
+    pair_group_method: '{name} ({method}; not usable: the site must use gRPC)',
+    pair_group_inactive: '{name} (not active on the site)',
+    pair_target: '{host} (cloud relay)',
+    pair_pin_changed: 'Certificate key changed',
+    pair_trust: 'Check and trust',
+    pair_trust_confirm:
+      'The site "{name}" now presents this key fingerprint:\n\n{pin}\n\nCompare it with Settings → Remote access on the site itself. Click OK only if it matches exactly.',
+    pair_trusted: 'Trusted',
+    pair_live_on: 'Live updates: connected',
+    pair_live_off: 'Live updates: not connected (polling instead)',
     NETWORK: 'Cannot reach the monitor service',
     notify_preset_applied: 'Routing preset applied',
     retention_days: 'Data retention (days)',
@@ -3233,6 +3395,11 @@ const I18N = {
       '証明書の透明性ログに、このコンピューターの鍵ではない中継アドレスの証明書が見つかりました。誰かがこのサイトになりすましている可能性があります',
     'alm.solution.relay_cert_unexpected':
       '当面は外部からログインしないでください。このコンピューターで設定 → リモートアクセスからアドレスを変更し、クラウドサーバーの管理者に確認を依頼してください。アラートの詳細に crt.sh の証明書番号があります',
+    'alm.type.relay_pin_mismatch': 'リモートサイトの証明書の鍵が変わりました',
+    'alm.cause.relay_pin_mismatch':
+      'クラウド中継経由のサイトが、ペアリング時に記録したものと違う証明書の鍵を提示しました。なりすまし防止のため、このサイトへの接続を止めました',
+    'alm.solution.relay_pin_mismatch':
+      'サイト本体の 設定 → リモートアクセス で現在の鍵のフィンガープリントを確認してください。デバイスグループ一覧に表示された新しいフィンガープリントと一致する場合（サイトを再インストールした等）だけ「確認して信頼」を押してください。一致しなければ信頼せず、サイトの管理者に連絡してください',
     pb_title: 'ネットワークプローブ',
     pb_sub:
       'このサーバーのネットワークから一定間隔で能動的に検査します。公開 Ping がすべて失敗、LAN Ping が失敗、またはデュアル DNS が失敗し、3 回連続するとアラートを発生させます。',
@@ -3535,6 +3702,86 @@ const I18N = {
     'relay.notRegistered': 'まだクラウドサーバーに登録されていません',
     'relay.offline': 'トンネルが未接続のため、認証局がこのコンピューターに到達できません',
     'relay.certFailed': '証明書の取得に失敗しました。原因は上に表示されています',
+    'auth.keyRevoked':
+      'クライアントの認証情報が無効です（失効または期限切れ）。もう一度ペアリングしてください',
+    'auth.keyScope': 'このクライアントは読み取り専用で、設定を変更できません',
+    'auth.badClientName': 'クライアント名は 1〜64 文字にしてください',
+    'auth.keyRequired': 'このリクエストにはクライアントの認証情報が必要です',
+    'auth.keyNotFound': 'そのクライアントはありません',
+    'pair.badUrl':
+      'アドレスの形式が正しくありません（https://<エイリアス>.relay.cloud.dishywarden.com）',
+    'pair.badPin': 'フィンガープリントの形式が正しくありません。証明書をもう一度確認してください',
+    'pair.expired': 'ペアリングがタイムアウトしました（15 分）。もう一度ペアリングしてください',
+    'pair.required': '先にペアリングしてください',
+    'pair.unreachable': 'サイトに接続できませんでした',
+    'pair.pinChanged':
+      'サイトの証明書の鍵が先ほど表示したものと違うため、ペアリングを中止しました。証明書をもう一度確認してください',
+    'pair.pinNotSeen': 'サイトは現在この鍵を提示していません。更新してやり直してください',
+    'connTest.sug.agentPinMismatch':
+      'サイトの証明書の鍵がペアリング時の記録と違うため、接続を拒否しました。デバイスグループ一覧で新しいフィンガープリントを確認し、正しい場合だけ信頼し直してください',
+    'connTest.sug.agentKeyRevoked':
+      'サイトがこのコンピューターの認証情報を受け付けなくなりました（失効または期限切れ）。デバイスグループを編集してペアリングし直してください',
+    'connTest.sug.relaySiteOffline':
+      'クラウド中継には届きますが、サイトが中継に接続していません。サイトがオンラインか、リモートアクセスがオンかを確認してください',
+    'connTest.sug.agentCertUntrusted':
+      'サイトの証明書が信頼できません（未発行または期限切れ）。サイトの 設定 → リモートアクセス で証明書の状態を確認してください',
+    ra_relay_spki: '証明書の鍵のフィンガープリント（クライアントのペアリング時に照合）：',
+    ra_keys: 'ペアリング済みのクライアント',
+    ra_keys_hint:
+      'クラウド中継経由でこのサイトを読む他の DishyWarden です。失効はすぐに有効になり、接続中のライブ更新も 1 分以内に切断されます。',
+    ra_keys_empty: 'ペアリング済みのクライアントはまだありません',
+    ra_col_client: 'クライアント',
+    ra_col_scope: '権限',
+    ra_col_paired: 'ペアリング日時',
+    ra_col_last_used: '最終使用',
+    ra_col_expires: '有効期限',
+    ra_key_revoked: '失効',
+    ra_key_expired: '期限切れ',
+    ra_key_never: '無期限',
+    ra_scope_admin: '閲覧と設定変更',
+    ra_scope_read: '読み取りのみ',
+    ra_key_revoke_confirm:
+      'クライアント「{name}」を失効させますか？すぐにアクセスできなくなり、再度ペアリングが必要になります。',
+    ra_key_revoked_done: '失効させました',
+    ra_ev_paired: 'クライアントをペアリング',
+    ra_ev_key_revoked: 'クライアントを失効',
+    pair_mode: '接続方法',
+    pair_mode_lan: 'ローカルネットワーク',
+    pair_mode_relay: 'クラウド中継経由',
+    pair_site: 'サイトのアドレス',
+    pair_fingerprint: '鍵のフィンガープリント',
+    pair_scope: '権限',
+    pair_again: 'ペアリングし直す',
+    pair_intro:
+      'サイトの中継アドレス（サイト本体の 設定 → リモートアクセス からコピーできます）を入力し、サイトの管理者アカウントと認証アプリでペアリングします。',
+    pair_url: 'サイトのアドレス',
+    pair_check: '証明書を確認',
+    pair_issuer: '発行者',
+    pair_valid_to: '有効期限',
+    pair_not_enrolled:
+      'このサイトには認証アプリ付きの管理者アカウントがまだないため、ペアリングできません。先にサイト本体で設定してください。',
+    pair_confirm_pin: '確認しました：このフィンガープリントはサイトの設定ページの表示と一致します',
+    pair_code: 'コード',
+    pair_allow_admin:
+      'このコンピューターからサイトの設定変更を許可する（変更のたびにコードが必要です）',
+    pair_no_expiry: '無期限にする（既定は 1 年）',
+    pair_do: 'ペアリング',
+    pair_done:
+      'ペアリングしました。認証情報はこのコンピューターに暗号化して保存され、デバイスグループの保存後に有効になります。',
+    pair_remote_group: 'サイトのデバイスグループ',
+    pair_pick_group: '選択してください',
+    pair_group_hint:
+      'デバイスグループ名はサイト側の名前になります。サイトでこのグループが有効になっている必要があります。',
+    pair_group_method: '{name}（{method}、使用不可：サイトで gRPC 方式が必要）',
+    pair_group_inactive: '{name}（サイトで無効）',
+    pair_target: '{host}（クラウド中継）',
+    pair_pin_changed: '証明書の鍵が変わりました',
+    pair_trust: '確認して信頼',
+    pair_trust_confirm:
+      'サイト「{name}」が現在提示している鍵のフィンガープリント：\n\n{pin}\n\nサイト本体の 設定 → リモートアクセス と照合し、完全に一致する場合だけ OK を押してください。',
+    pair_trusted: '信頼し直しました',
+    pair_live_on: 'ライブ更新：接続中',
+    pair_live_off: 'ライブ更新：未接続（ポーリングで取得）',
     NETWORK: '監視サービスに接続できません',
     notify_preset_applied: 'ルーティングプリセットを適用しました',
     retention_days: 'データ保持期間（日）',
@@ -4442,6 +4689,11 @@ const I18N = {
       '인증서 투명성 로그에 이 컴퓨터의 키가 아닌 중계 주소 인증서가 있습니다. 누군가 이 사이트를 사칭하고 있을 수 있습니다',
     'alm.solution.relay_cert_unexpected':
       '당분간 외부에서 로그인하지 마세요. 이 컴퓨터의 설정 → 원격 접속에서 주소를 바꾸고 클라우드 서버 관리자에게 확인을 요청하세요. 알림 상세에 crt.sh 인증서 번호가 있습니다',
+    'alm.type.relay_pin_mismatch': '원격 사이트의 인증서 키가 바뀌었습니다',
+    'alm.cause.relay_pin_mismatch':
+      '클라우드 중계로 연결한 사이트가 페어링 때 기록한 것과 다른 인증서 키를 제시했습니다. 사칭을 막기 위해 이 사이트에 연결하지 않습니다',
+    'alm.solution.relay_pin_mismatch':
+      '사이트 컴퓨터의 설정 → 원격 접속에서 현재 키 지문을 확인하세요. 장치 그룹 목록에 표시된 새 지문과 같을 때만(사이트를 다시 설치한 경우 등) "확인 후 신뢰"를 누르세요. 다르면 신뢰하지 말고 사이트 관리자에게 연락하세요',
     pb_title: '네트워크 프로브',
     pb_sub:
       '이 서버의 네트워크에서 일정 간격으로 능동 검사를 수행합니다. 공용 Ping이 모두 실패하거나, LAN Ping 또는 이중 DNS가 3회 연속 실패하면 알림이 발생합니다.',
@@ -4738,6 +4990,85 @@ const I18N = {
     'relay.notRegistered': '아직 클라우드 서버에 등록되지 않았습니다',
     'relay.offline': '터널이 연결되지 않아 인증 기관이 이 컴퓨터에 접근할 수 없습니다',
     'relay.certFailed': '인증서 발급에 실패했습니다. 원인은 위에 표시됩니다',
+    'auth.keyRevoked':
+      '클라이언트 자격 증명이 더 이상 유효하지 않습니다(취소 또는 만료). 다시 페어링하세요',
+    'auth.keyScope': '이 클라이언트는 읽기 전용이라 설정을 바꿀 수 없습니다',
+    'auth.badClientName': '클라이언트 이름은 1~64자여야 합니다',
+    'auth.keyRequired': '이 요청에는 클라이언트 자격 증명이 필요합니다',
+    'auth.keyNotFound': '해당 클라이언트가 없습니다',
+    'pair.badUrl':
+      '주소 형식이 올바르지 않습니다. https://<별칭>.relay.cloud.dishywarden.com 형식이어야 합니다',
+    'pair.badPin': '지문 형식이 올바르지 않습니다. 인증서를 다시 확인하세요',
+    'pair.expired': '페어링 시간이 초과되었습니다(15분). 다시 페어링하세요',
+    'pair.required': '먼저 페어링을 완료하세요',
+    'pair.unreachable': '사이트에 연결하지 못했습니다',
+    'pair.pinChanged':
+      '사이트의 인증서 키가 방금 본 것과 달라 페어링을 중단했습니다. 인증서를 다시 확인하세요',
+    'pair.pinNotSeen': '사이트가 지금 이 키를 제시하지 않습니다. 새로 고친 뒤 다시 시도하세요',
+    'connTest.sug.agentPinMismatch':
+      '사이트의 인증서 키가 페어링 때 기록과 달라 연결을 거부했습니다. 장치 그룹 목록에서 새 지문을 확인하고, 맞을 때만 다시 신뢰하세요',
+    'connTest.sug.agentKeyRevoked':
+      '사이트가 이 컴퓨터의 자격 증명을 더 이상 받지 않습니다(취소 또는 만료). 장치 그룹을 편집해 다시 페어링하세요',
+    'connTest.sug.relaySiteOffline':
+      '클라우드 중계에는 연결되지만 사이트가 중계에 연결되어 있지 않습니다. 사이트가 온라인인지, 원격 접속이 켜져 있는지 확인하세요',
+    'connTest.sug.agentCertUntrusted':
+      '사이트 인증서를 신뢰할 수 없습니다(아직 발급 전이거나 만료). 사이트의 설정 → 원격 접속에서 인증서 상태를 확인하세요',
+    ra_relay_spki: '인증서 키 지문(클라이언트 페어링 때 대조): ',
+    ra_keys: '페어링된 클라이언트',
+    ra_keys_hint:
+      '클라우드 중계를 통해 이 사이트를 읽는 다른 DishyWarden입니다. 취소는 즉시 적용되며, 연결된 실시간 업데이트도 1분 안에 끊깁니다.',
+    ra_keys_empty: '페어링된 클라이언트가 아직 없습니다',
+    ra_col_client: '클라이언트',
+    ra_col_scope: '권한',
+    ra_col_paired: '페어링 시각',
+    ra_col_last_used: '마지막 사용',
+    ra_col_expires: '만료',
+    ra_key_revoked: '취소됨',
+    ra_key_expired: '만료됨',
+    ra_key_never: '만료 없음',
+    ra_scope_admin: '보기 및 설정 변경',
+    ra_scope_read: '읽기 전용',
+    ra_key_revoke_confirm:
+      '클라이언트 "{name}"을(를) 취소할까요? 즉시 접근할 수 없게 되며 다시 페어링해야 합니다.',
+    ra_key_revoked_done: '취소했습니다',
+    ra_ev_paired: '클라이언트 페어링',
+    ra_ev_key_revoked: '클라이언트 취소',
+    pair_mode: '연결 방식',
+    pair_mode_lan: '로컬 네트워크',
+    pair_mode_relay: '클라우드 중계',
+    pair_site: '사이트 주소',
+    pair_fingerprint: '키 지문',
+    pair_scope: '권한',
+    pair_again: '다시 페어링',
+    pair_intro:
+      '사이트의 중계 주소(사이트 컴퓨터의 설정 → 원격 접속에서 복사)를 입력하고, 사이트의 관리자 계정과 인증 앱으로 페어링하세요.',
+    pair_url: '사이트 주소',
+    pair_check: '인증서 확인',
+    pair_issuer: '발급자',
+    pair_valid_to: '유효 기간',
+    pair_not_enrolled:
+      '이 사이트에는 인증 앱이 연결된 관리자 계정이 아직 없어 페어링할 수 없습니다. 먼저 사이트 컴퓨터에서 설정하세요.',
+    pair_confirm_pin: '확인했습니다: 이 지문은 사이트 설정 페이지에 표시된 것과 같습니다',
+    pair_code: '코드',
+    pair_allow_admin: '이 컴퓨터에서 사이트 설정 변경 허용(변경할 때마다 코드 필요)',
+    pair_no_expiry: '만료 없음(기본은 1년 후 만료)',
+    pair_do: '페어링',
+    pair_done:
+      '페어링했습니다. 자격 증명은 이 컴퓨터에 암호화되어 저장되며 장치 그룹을 저장하면 적용됩니다.',
+    pair_remote_group: '사이트의 장치 그룹',
+    pair_pick_group: '선택',
+    pair_group_hint:
+      '장치 그룹 이름은 사이트의 이름을 씁니다. 사이트에서 이 그룹이 활성화되어 있어야 합니다.',
+    pair_group_method: '{name}({method}, 사용 불가: 사이트에서 gRPC 방식이어야 함)',
+    pair_group_inactive: '{name}(사이트에서 비활성)',
+    pair_target: '{host}(클라우드 중계)',
+    pair_pin_changed: '인증서 키가 바뀜',
+    pair_trust: '확인 후 신뢰',
+    pair_trust_confirm:
+      '사이트 "{name}"이(가) 지금 제시하는 키 지문:\n\n{pin}\n\n사이트 컴퓨터의 설정 → 원격 접속과 대조하고, 완전히 같을 때만 확인을 누르세요.',
+    pair_trusted: '다시 신뢰했습니다',
+    pair_live_on: '실시간 업데이트: 연결됨',
+    pair_live_off: '실시간 업데이트: 연결 안 됨(폴링으로 대체)',
     NETWORK: '모니터 서비스에 연결할 수 없습니다',
     notify_preset_applied: '라우팅 프리셋을 적용했습니다',
     retention_days: '데이터 보존 기간(일)',
@@ -5657,6 +5988,11 @@ const I18N = {
       'Nhật ký minh bạch chứng chỉ có một chứng chỉ cho địa chỉ chuyển tiếp mà khóa không phải của máy tính này. Có thể ai đó đang giả mạo trang này',
     'alm.solution.relay_cert_unexpected':
       'Tạm thời đừng đăng nhập từ bên ngoài. Trên máy tính này, đổi địa chỉ trong Cài đặt → Truy cập từ xa và nhờ quản trị viên máy chủ đám mây kiểm tra. Chi tiết cảnh báo có mã chứng chỉ trên crt.sh',
+    'alm.type.relay_pin_mismatch': 'Khóa chứng chỉ của trạm từ xa đã thay đổi',
+    'alm.cause.relay_pin_mismatch':
+      'Trạm kết nối qua máy chủ chuyển tiếp đám mây đưa ra khóa chứng chỉ khác với khóa đã ghi lại khi ghép nối. Để tránh bị giả mạo, máy chủ này đã ngừng kết nối tới trạm đó',
+    'alm.solution.relay_pin_mismatch':
+      'Trên chính máy của trạm, xem dấu vân tay khóa hiện tại trong Cài đặt → Truy cập từ xa. Chỉ khi nó trùng với dấu vân tay mới hiển thị trong danh sách nhóm thiết bị (ví dụ trạm vừa cài lại) mới bấm "Kiểm tra và tin cậy"; nếu không trùng thì đừng tin cậy và liên hệ người quản trị trạm',
     pb_title: 'Đầu dò mạng',
     pb_sub:
       'Kiểm tra chủ động theo chu kỳ từ mạng của máy chủ này. Cảnh báo được tạo sau 3 lần thất bại liên tiếp khi mọi ping công cộng đều thất bại, một ping LAN thất bại hoặc đầu dò DNS kép thất bại.',
@@ -5954,6 +6290,85 @@ const I18N = {
     'relay.offline':
       'Đường hầm chưa kết nối: tổ chức cấp chứng chỉ không truy cập được máy tính này',
     'relay.certFailed': 'Lấy chứng chỉ thất bại; nguyên nhân hiển thị ở trên',
+    'auth.keyRevoked':
+      'Thông tin xác thực của máy khách không còn hiệu lực (đã thu hồi hoặc hết hạn); hãy ghép nối lại',
+    'auth.keyScope': 'Máy khách này chỉ được đọc, không thể đổi cài đặt',
+    'auth.badClientName': 'Tên máy khách phải dài 1 đến 64 ký tự',
+    'auth.keyRequired': 'Yêu cầu này cần thông tin xác thực của máy khách',
+    'auth.keyNotFound': 'Không có máy khách này',
+    'pair.badUrl': 'Địa chỉ không hợp lệ; cần dạng https://<bí danh>.relay.cloud.dishywarden.com',
+    'pair.badPin': 'Dấu vân tay không hợp lệ; hãy kiểm tra lại chứng chỉ',
+    'pair.expired': 'Ghép nối đã quá thời gian (15 phút); hãy ghép nối lại',
+    'pair.required': 'Hãy ghép nối với trạm trước',
+    'pair.unreachable': 'Không kết nối được tới trạm',
+    'pair.pinChanged':
+      'Khóa chứng chỉ của trạm không phải khóa vừa hiển thị; đã dừng ghép nối. Hãy kiểm tra lại chứng chỉ',
+    'pair.pinNotSeen': 'Trạm hiện không đưa ra khóa này; hãy làm mới và thử lại',
+    'connTest.sug.agentPinMismatch':
+      'Khóa chứng chỉ của trạm khác với khóa ghi lại khi ghép nối nên kết nối bị từ chối. Đối chiếu dấu vân tay mới trong danh sách nhóm thiết bị và chỉ tin cậy lại nếu đúng',
+    'connTest.sug.agentKeyRevoked':
+      'Trạm không còn chấp nhận thông tin xác thực của máy này (đã thu hồi hoặc hết hạn). Hãy sửa nhóm thiết bị và ghép nối lại',
+    'connTest.sug.relaySiteOffline':
+      'Máy chủ chuyển tiếp trả lời nhưng trạm không kết nối tới nó. Kiểm tra trạm có mạng và đã bật truy cập từ xa',
+    'connTest.sug.agentCertUntrusted':
+      'Chứng chỉ của trạm không đáng tin (chưa được cấp hoặc đã hết hạn). Xem trạng thái chứng chỉ trong Cài đặt → Truy cập từ xa trên trạm',
+    ra_relay_spki: 'Dấu vân tay khóa chứng chỉ (để đối chiếu khi ghép nối máy khách): ',
+    ra_keys: 'Máy khách đã ghép nối',
+    ra_keys_hint:
+      'Các máy DishyWarden khác đọc trạm này qua máy chủ chuyển tiếp đám mây. Thu hồi có hiệu lực ngay; cập nhật trực tiếp đang kết nối sẽ ngắt trong vòng 1 phút.',
+    ra_keys_empty: 'Chưa có máy khách nào được ghép nối',
+    ra_col_client: 'Máy khách',
+    ra_col_scope: 'Quyền',
+    ra_col_paired: 'Ghép nối lúc',
+    ra_col_last_used: 'Dùng lần cuối',
+    ra_col_expires: 'Hết hạn',
+    ra_key_revoked: 'Đã thu hồi',
+    ra_key_expired: 'Đã hết hạn',
+    ra_key_never: 'Không hết hạn',
+    ra_scope_admin: 'Xem và đổi cài đặt',
+    ra_scope_read: 'Chỉ đọc',
+    ra_key_revoke_confirm:
+      'Thu hồi máy khách "{name}"? Nó mất quyền truy cập ngay và phải ghép nối lại.',
+    ra_key_revoked_done: 'Đã thu hồi',
+    ra_ev_paired: 'Ghép nối máy khách',
+    ra_ev_key_revoked: 'Thu hồi máy khách',
+    pair_mode: 'Cách kết nối',
+    pair_mode_lan: 'Mạng nội bộ',
+    pair_mode_relay: 'Qua máy chủ chuyển tiếp đám mây',
+    pair_site: 'Địa chỉ trạm',
+    pair_fingerprint: 'Dấu vân tay khóa',
+    pair_scope: 'Quyền',
+    pair_again: 'Ghép nối lại',
+    pair_intro:
+      'Nhập địa chỉ chuyển tiếp của trạm (sao chép trong Cài đặt → Truy cập từ xa trên trạm), rồi ghép nối bằng tài khoản quản trị và ứng dụng xác thực của trạm.',
+    pair_url: 'Địa chỉ trạm',
+    pair_check: 'Kiểm tra chứng chỉ',
+    pair_issuer: 'Cấp bởi',
+    pair_valid_to: 'Hiệu lực đến',
+    pair_not_enrolled:
+      'Trạm này chưa có tài khoản quản trị kèm ứng dụng xác thực nên chưa thể ghép nối. Hãy thiết lập trên trạm trước.',
+    pair_confirm_pin:
+      'Tôi đã đối chiếu: dấu vân tay này trùng với dấu vân tay trên trang cài đặt của trạm',
+    pair_code: 'Mã',
+    pair_allow_admin: 'Cho phép đổi cài đặt của trạm từ máy này (mỗi lần đổi vẫn cần nhập mã)',
+    pair_no_expiry: 'Không hết hạn (mặc định hết hạn sau 1 năm)',
+    pair_do: 'Ghép nối',
+    pair_done:
+      'Đã ghép nối. Thông tin xác thực được lưu mã hóa trên máy này và có hiệu lực khi lưu nhóm thiết bị.',
+    pair_remote_group: 'Nhóm thiết bị trên trạm',
+    pair_pick_group: 'Chọn',
+    pair_group_hint:
+      'Nhóm thiết bị lấy tên của nhóm trên trạm. Nhóm đó phải đang được kích hoạt trên trạm.',
+    pair_group_method: '{name} ({method}; không dùng được: trạm cần dùng gRPC)',
+    pair_group_inactive: '{name} (chưa kích hoạt trên trạm)',
+    pair_target: '{host} (chuyển tiếp đám mây)',
+    pair_pin_changed: 'Khóa chứng chỉ đã đổi',
+    pair_trust: 'Kiểm tra và tin cậy',
+    pair_trust_confirm:
+      'Trạm "{name}" hiện đưa ra dấu vân tay khóa:\n\n{pin}\n\nHãy đối chiếu với Cài đặt → Truy cập từ xa trên chính trạm. Chỉ bấm OK nếu trùng khớp hoàn toàn.',
+    pair_trusted: 'Đã tin cậy lại',
+    pair_live_on: 'Cập nhật trực tiếp: đã kết nối',
+    pair_live_off: 'Cập nhật trực tiếp: chưa kết nối (đang hỏi định kỳ)',
     NETWORK: 'Không thể kết nối tới dịch vụ giám sát',
     notify_preset_applied: 'Đã áp dụng mẫu định tuyến',
     retention_days: 'Thời gian lưu dữ liệu (ngày)',
@@ -6902,6 +7317,11 @@ const I18N = {
       "Les journaux de transparence des certificats contiennent un certificat pour l'adresse du relais dont la clé n'est pas celle de cet ordinateur. Quelqu'un se fait peut-être passer pour ce site",
     'alm.solution.relay_cert_unexpected':
       "Ne vous connectez pas de l'extérieur pour l'instant. Sur cet ordinateur, changez l'adresse dans Paramètres → Accès à distance et demandez à l'administrateur du serveur cloud de vérifier. Le détail de l'alerte donne le numéro du certificat sur crt.sh",
+    'alm.type.relay_pin_mismatch': 'La clé du certificat du site distant a changé',
+    'alm.cause.relay_pin_mismatch':
+      "Le site joint par le relais cloud a présenté une clé de certificat différente de celle enregistrée lors de l'appairage. Pour éviter une usurpation, ce serveur a cessé de s'y connecter",
+    'alm.solution.relay_pin_mismatch':
+      "Sur le site lui-même, relevez l'empreinte actuelle de la clé dans Paramètres → Accès à distance. Seulement si elle correspond à la nouvelle empreinte affichée dans la liste des groupes d'appareils (site réinstallé, par exemple), cliquez sur « Vérifier et faire confiance » ; sinon, ne lui faites pas confiance et contactez l'administrateur du site",
     pb_title: 'Sondes réseau',
     pb_sub:
       "Tests actifs envoyés à intervalle régulier depuis le réseau de ce serveur. Une alerte est déclenchée après 3 échecs consécutifs lorsque tous les pings publics échouent, qu'un ping LAN échoue ou qu'une sonde DNS double échoue.",
@@ -7219,6 +7639,88 @@ const I18N = {
     'relay.offline':
       "Le tunnel n'est pas connecté : l'autorité de certification ne peut pas joindre cet ordinateur",
     'relay.certFailed': 'La demande de certificat a échoué ; la cause est indiquée plus haut',
+    'auth.keyRevoked':
+      'Les identifiants du client ne sont plus valables (révoqués ou expirés) ; appairez-le à nouveau',
+    'auth.keyScope': 'Ce client est en lecture seule ; il ne peut pas modifier les paramètres',
+    'auth.badClientName': 'Le nom du client doit compter de 1 à 64 caractères',
+    'auth.keyRequired': 'Cette requête demande des identifiants de client',
+    'auth.keyNotFound': 'Client introuvable',
+    'pair.badUrl':
+      'Adresse non valide ; format attendu : https://<alias>.relay.cloud.dishywarden.com',
+    'pair.badPin': 'Empreinte non valide ; vérifiez à nouveau le certificat',
+    'pair.expired': "L'appairage a expiré (15 minutes) ; recommencez",
+    'pair.required': "Appairez d'abord le site",
+    'pair.unreachable': 'Impossible de se connecter au site',
+    'pair.pinChanged':
+      "La clé du certificat du site n'est pas celle affichée à l'instant ; appairage interrompu. Vérifiez à nouveau le certificat",
+    'pair.pinNotSeen': 'Le site ne présente pas cette clé actuellement ; actualisez et réessayez',
+    'connTest.sug.agentPinMismatch':
+      "La clé du certificat du site n'est pas celle enregistrée à l'appairage ; connexion refusée. Comparez la nouvelle empreinte dans la liste des groupes d'appareils et ne la validez que si elle est correcte",
+    'connTest.sug.agentKeyRevoked':
+      "Le site n'accepte plus les identifiants de cet ordinateur (révoqués ou expirés). Modifiez le groupe d'appareils et appairez à nouveau",
+    'connTest.sug.relaySiteOffline':
+      "Le relais cloud répond, mais le site n'y est pas connecté. Vérifiez que le site est en ligne et que l'accès à distance y est activé",
+    'connTest.sug.agentCertUntrusted':
+      "Le certificat du site n'est pas de confiance (pas encore émis, ou expiré). Consultez l'état du certificat dans Paramètres → Accès à distance sur le site",
+    ra_relay_spki:
+      "Empreinte de la clé du certificat (à comparer lors de l'appairage d'un client) : ",
+    ra_keys: 'Clients appairés',
+    ra_keys_hint:
+      "Autres serveurs DishyWarden qui lisent celui-ci via le relais cloud. La révocation est immédiate ; les mises à jour en direct déjà connectées s'arrêtent en moins d'une minute.",
+    ra_keys_empty: 'Aucun client appairé',
+    ra_col_client: 'Client',
+    ra_col_scope: 'Accès',
+    ra_col_paired: 'Appairé le',
+    ra_col_last_used: 'Dernière utilisation',
+    ra_col_expires: 'Expire le',
+    ra_key_revoked: 'Révoqué',
+    ra_key_expired: 'Expiré',
+    ra_key_never: 'Jamais',
+    ra_scope_admin: 'Consulter et modifier les paramètres',
+    ra_scope_read: 'Lecture seule',
+    ra_key_revoke_confirm:
+      "Révoquer le client « {name} » ? Il perd l'accès immédiatement et devra être appairé à nouveau.",
+    ra_key_revoked_done: 'Révoqué',
+    ra_ev_paired: 'Client appairé',
+    ra_ev_key_revoked: 'Client révoqué',
+    pair_mode: 'Connexion',
+    pair_mode_lan: 'Réseau local',
+    pair_mode_relay: 'Par le relais cloud',
+    pair_site: 'Adresse du site',
+    pair_fingerprint: 'Empreinte de la clé',
+    pair_scope: 'Accès',
+    pair_again: 'Appairer à nouveau',
+    pair_intro:
+      "Saisissez l'adresse de relais du site (à copier dans Paramètres → Accès à distance sur le site), puis appairez avec le compte administrateur du site et son application d'authentification.",
+    pair_url: 'Adresse du site',
+    pair_check: 'Vérifier le certificat',
+    pair_issuer: 'Émis par',
+    pair_valid_to: "Valable jusqu'au",
+    pair_not_enrolled:
+      "Ce site n'a pas encore de compte administrateur avec authentificateur ; il ne peut pas être appairé. Configurez-le d'abord sur le site.",
+    pair_confirm_pin:
+      "J'ai vérifié : cette empreinte correspond à celle de la page de paramètres du site",
+    pair_code: 'Code',
+    pair_allow_admin:
+      'Autoriser la modification des paramètres du site depuis cet ordinateur (chaque modification demande toujours un code)',
+    pair_no_expiry: 'Sans expiration (sinon après 1 an)',
+    pair_do: 'Appairer',
+    pair_done:
+      "Appairé. Les identifiants sont stockés chiffrés sur cet ordinateur et prennent effet à l'enregistrement du groupe d'appareils.",
+    pair_remote_group: "Groupe d'appareils sur le site",
+    pair_pick_group: 'Choisir',
+    pair_group_hint:
+      "Le groupe d'appareils prend le nom qu'il porte sur le site. Ce groupe doit être actif sur le site.",
+    pair_group_method: '{name} ({method} ; inutilisable : le site doit utiliser gRPC)',
+    pair_group_inactive: '{name} (inactif sur le site)',
+    pair_target: '{host} (relais cloud)',
+    pair_pin_changed: 'Clé du certificat modifiée',
+    pair_trust: 'Vérifier et faire confiance',
+    pair_trust_confirm:
+      'Le site « {name} » présente maintenant cette empreinte de clé :\n\n{pin}\n\nComparez-la avec Paramètres → Accès à distance sur le site lui-même. Ne cliquez sur OK que si elle correspond exactement.',
+    pair_trusted: 'Clé acceptée',
+    pair_live_on: 'Mises à jour en direct : connectées',
+    pair_live_off: 'Mises à jour en direct : non connectées (interrogation à la place)',
     NETWORK: 'Impossible de joindre le service de surveillance',
     notify_preset_applied: 'Préréglage de routage appliqué',
     retention_days: 'Conservation des données (jours)',
@@ -8166,6 +8668,11 @@ const I18N = {
       'In den Certificate-Transparency-Logs steht ein Zertifikat für die Relay-Adresse, dessen Schlüssel nicht von diesem Rechner stammt. Jemand gibt sich möglicherweise als diese Seite aus',
     'alm.solution.relay_cert_unexpected':
       'Melden Sie sich vorerst nicht von außen an. Ändern Sie an diesem Rechner die Adresse unter Einstellungen → Fernzugriff und bitten Sie den Administrator des Cloud-Servers um Prüfung. Die Alarmdetails nennen die Zertifikatsnummer auf crt.sh',
+    'alm.type.relay_pin_mismatch': 'Zertifikatsschlüssel des entfernten Standorts geändert',
+    'alm.cause.relay_pin_mismatch':
+      'Der über das Cloud-Relay erreichte Standort hat einen anderen Zertifikatsschlüssel vorgelegt als beim Koppeln gespeichert. Um eine Fälschung auszuschließen, verbindet sich dieser Server nicht mehr mit ihm',
+    'alm.solution.relay_pin_mismatch':
+      'Prüfen Sie am Standort selbst unter Einstellungen → Fernzugriff den aktuellen Schlüssel-Fingerabdruck. Nur wenn er mit dem neuen Fingerabdruck in der Gerätegruppenliste übereinstimmt (z. B. nach einer Neuinstallation), auf „Prüfen und vertrauen“ klicken; sonst nicht vertrauen und den Administrator des Standorts kontaktieren',
     pb_title: 'Netzwerksonden',
     pb_sub:
       'Aktive Prüfungen in festen Abständen aus dem Netzwerk dieses Servers. Ein Alarm wird nach 3 Fehlschlägen in Folge ausgelöst, wenn alle öffentlichen Pings fehlschlagen, ein LAN-Ping fehlschlägt oder eine Dual-DNS-Sonde fehlschlägt.',
@@ -8477,6 +8984,89 @@ const I18N = {
     'relay.offline':
       'Der Tunnel ist nicht verbunden: Die Zertifizierungsstelle kann diesen Rechner nicht erreichen',
     'relay.certFailed': 'Die Zertifikatsanfrage ist fehlgeschlagen; der Grund steht oben',
+    'auth.keyRevoked':
+      'Die Zugangsdaten des Clients gelten nicht mehr (widerrufen oder abgelaufen); bitte neu koppeln',
+    'auth.keyScope': 'Dieser Client darf nur lesen und keine Einstellungen ändern',
+    'auth.badClientName': 'Der Client-Name muss 1 bis 64 Zeichen lang sein',
+    'auth.keyRequired': 'Diese Anfrage braucht Client-Zugangsdaten',
+    'auth.keyNotFound': 'Diesen Client gibt es nicht',
+    'pair.badUrl':
+      'Keine gültige Adresse; erwartet wird https://<Alias>.relay.cloud.dishywarden.com',
+    'pair.badPin': 'Kein gültiger Fingerabdruck; bitte das Zertifikat erneut prüfen',
+    'pair.expired': 'Die Kopplung ist abgelaufen (15 Minuten); bitte neu koppeln',
+    'pair.required': 'Bitte zuerst mit dem Standort koppeln',
+    'pair.unreachable': 'Verbindung zum Standort fehlgeschlagen',
+    'pair.pinChanged':
+      'Der Zertifikatsschlüssel des Standorts ist nicht der eben angezeigte; Kopplung abgebrochen. Bitte das Zertifikat erneut prüfen',
+    'pair.pinNotSeen':
+      'Der Standort legt diesen Schlüssel derzeit nicht vor; bitte aktualisieren und erneut versuchen',
+    'connTest.sug.agentPinMismatch':
+      'Der Zertifikatsschlüssel des Standorts entspricht nicht dem beim Koppeln gespeicherten, die Verbindung wurde abgelehnt. Vergleichen Sie den neuen Fingerabdruck in der Gerätegruppenliste und vertrauen Sie ihm nur, wenn er stimmt',
+    'connTest.sug.agentKeyRevoked':
+      'Der Standort akzeptiert die Zugangsdaten dieses Computers nicht mehr (widerrufen oder abgelaufen). Gerätegruppe bearbeiten und neu koppeln',
+    'connTest.sug.relaySiteOffline':
+      'Das Cloud-Relay antwortet, aber der Standort ist nicht damit verbunden. Prüfen Sie, ob der Standort online ist und Fernzugriff eingeschaltet hat',
+    'connTest.sug.agentCertUntrusted':
+      'Dem Zertifikat des Standorts wird nicht vertraut (noch nicht ausgestellt oder abgelaufen). Den Zertifikatsstatus unter Einstellungen → Fernzugriff am Standort prüfen',
+    ra_relay_spki:
+      'Fingerabdruck des Zertifikatsschlüssels (zum Abgleich beim Koppeln eines Clients): ',
+    ra_keys: 'Gekoppelte Clients',
+    ra_keys_hint:
+      'Andere DishyWarden-Server, die diesen über das Cloud-Relay lesen. Ein Widerruf wirkt sofort; bestehende Live-Verbindungen enden innerhalb einer Minute.',
+    ra_keys_empty: 'Noch keine gekoppelten Clients',
+    ra_col_client: 'Client',
+    ra_col_scope: 'Zugriff',
+    ra_col_paired: 'Gekoppelt',
+    ra_col_last_used: 'Zuletzt genutzt',
+    ra_col_expires: 'Läuft ab',
+    ra_key_revoked: 'Widerrufen',
+    ra_key_expired: 'Abgelaufen',
+    ra_key_never: 'Nie',
+    ra_scope_admin: 'Ansehen und Einstellungen ändern',
+    ra_scope_read: 'Nur lesen',
+    ra_key_revoke_confirm:
+      'Client „{name}“ widerrufen? Er verliert sofort den Zugriff und muss neu gekoppelt werden.',
+    ra_key_revoked_done: 'Widerrufen',
+    ra_ev_paired: 'Client gekoppelt',
+    ra_ev_key_revoked: 'Client widerrufen',
+    pair_mode: 'Verbindung',
+    pair_mode_lan: 'Lokales Netz',
+    pair_mode_relay: 'Über das Cloud-Relay',
+    pair_site: 'Standortadresse',
+    pair_fingerprint: 'Schlüssel-Fingerabdruck',
+    pair_scope: 'Zugriff',
+    pair_again: 'Neu koppeln',
+    pair_intro:
+      'Geben Sie die Relay-Adresse des Standorts ein (am Standort unter Einstellungen → Fernzugriff kopierbar) und koppeln Sie dann mit dem Administratorkonto und der Authenticator-App des Standorts.',
+    pair_url: 'Standortadresse',
+    pair_check: 'Zertifikat prüfen',
+    pair_issuer: 'Ausgestellt von',
+    pair_valid_to: 'Gültig bis',
+    pair_not_enrolled:
+      'Dieser Standort hat noch kein Administratorkonto mit Authenticator und kann daher nicht gekoppelt werden. Bitte zuerst am Standort einrichten.',
+    pair_confirm_pin:
+      'Geprüft: Dieser Fingerabdruck stimmt mit dem auf der Einstellungsseite des Standorts überein',
+    pair_code: 'Code',
+    pair_allow_admin:
+      'Ändern der Standort-Einstellungen von diesem Computer erlauben (jede Änderung fragt weiterhin nach einem Code)',
+    pair_no_expiry: 'Läuft nie ab (sonst nach 1 Jahr)',
+    pair_do: 'Koppeln',
+    pair_done:
+      'Gekoppelt. Die Zugangsdaten werden verschlüsselt auf diesem Computer gespeichert und gelten, sobald die Gerätegruppe gespeichert ist.',
+    pair_remote_group: 'Gerätegruppe am Standort',
+    pair_pick_group: 'Auswählen',
+    pair_group_hint:
+      'Die Gerätegruppe übernimmt den Namen vom Standort. Die Gruppe muss am Standort aktiv sein.',
+    pair_group_method: '{name} ({method}; nicht nutzbar: der Standort muss gRPC verwenden)',
+    pair_group_inactive: '{name} (am Standort nicht aktiv)',
+    pair_target: '{host} (Cloud-Relay)',
+    pair_pin_changed: 'Zertifikatsschlüssel geändert',
+    pair_trust: 'Prüfen und vertrauen',
+    pair_trust_confirm:
+      'Der Standort „{name}“ legt jetzt diesen Schlüssel-Fingerabdruck vor:\n\n{pin}\n\nVergleichen Sie ihn am Standort selbst unter Einstellungen → Fernzugriff. Nur bei exakter Übereinstimmung auf OK klicken.',
+    pair_trusted: 'Vertraut',
+    pair_live_on: 'Live-Updates: verbunden',
+    pair_live_off: 'Live-Updates: nicht verbunden (stattdessen Abfrage)',
     NETWORK: 'Überwachungsdienst nicht erreichbar',
     notify_preset_applied: 'Weiterleitungsvorlage angewendet',
     retention_days: 'Datenaufbewahrung (Tage)',

@@ -25,6 +25,7 @@ import {
   seedHistoryTs,
 } from './persist.js';
 import { recordLinkFailure, markLinkOk } from './link-fail.js';
+import { closeAllLive, closeLive } from '../grpc/agent-live.js';
 import { noteDishId, forgetDishId } from '../heartbeat/dish-identity.js';
 import { classifyAlert } from '../alerts/classify.js';
 import { raiseAlert, resolveAlert, reconcileDeviceAlerts } from '../alerts/lifecycle.js';
@@ -205,6 +206,7 @@ export function stopCollector(): void {
   // explicitly (closeDeviceAlerts in the API routes).
   devices.clear();
   forgetDishId();
+  closeAllLive();
 }
 
 /** Forget one device's in-memory state (it was deactivated); the collector
@@ -212,6 +214,7 @@ export function stopCollector(): void {
 export function stopCollectingDevice(deviceId: string): void {
   devices.delete(deviceId);
   forgetDishId(deviceId);
+  closeLive(deviceId);
   if (!getActiveDeviceGroupIds().length) stopCollector();
 }
 

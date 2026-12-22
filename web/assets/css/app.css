@@ -3024,6 +3024,60 @@ input[type='range'] {
   flex-direction: column;
   gap: 4px;
 }
+/* Pairing a device group through the cloud relay (device group form). */
+.pair-box {
+  border: 1px solid var(--sl-border);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.pair-row {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.pair-row > .text-muted {
+  flex: 0 0 120px;
+}
+
+.pair-login > * {
+  min-width: 0;
+}
+
+.pair-login input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.pair-login > .pair-code {
+  flex: 0 0 110px;
+}
+
+.pair-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  margin-bottom: 6px;
+  cursor: pointer;
+}
+
+.pair-mismatch {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.ra-spki {
+  font-size: 11px;
+  word-break: break-all;
+  user-select: all;
+}
+
 .ra-relay-note {
   padding-left: 152px;
 }

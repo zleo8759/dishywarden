@@ -4,6 +4,47 @@
 
 ## Recently completed
 
+### Remote access phase 4a: pairing a client with a site through the relay
+
+Phase 4a of `docs/superpowers/plans/2026-12-18-remote-access.md` (implementation notes and deviations are in the plan). 4b adds the "site settings" view and `remote_config_changed`.
+
+- **Site side**:
+  - **Pairing and keys** (`auth/api-keys.ts`, `api/remote-routes.ts`, `auth/remote-auth.ts`): `POST /api/remote/pair` (public, HTTPS, login limits, authenticator code only) issues `dwk_<keyId>_<secret>` (SHA-256 stored, 1 year or no expiry) with `read` or `read`+`admin`.
+  - **Key access** (`access.ts`): Bearer requests are judged by the key alone. `auth.keyRevoked` (401), `auth.keyScope` (403, also on the LAN), and a 10-minute step-up for remote `admin` requests (`POST /api/auth/step-up` with Bearer; pairing counts as one).
+  - **Key list**: `GET /api/remote/keys` and `DELETE /api/remote/keys/:id` (admin) list keys and revoke them. `POST /api/remote/unpair` (read) revokes the caller's own key. Removing the account revokes every key; a password change clears step-ups. Audit events: `paired` and `key_revoked`.
+  - **Relay connections**: they no longer accept `x-agent-token`, in HTTP and in the WS handshake.
+  - **Settings**: the relay card shows the certificate key fingerprint, and a "Paired clients" card lists the keys.
+- **Client side**:
+  - **Transport** (`grpc/agent-transport.ts`): `node:https` with a public CA check, then the SPKI pin. There is no keep-alive and no TLS session reuse, so every request checks the certificate.
+  - **Pairing** (`api/agent-pair-routes.ts`): the server probes the certificate, then pairs with the pin fixed. The key stays on the server: 15 minutes in memory under a `pairingId`, then sealed into the device group as `agentUrl`, `agentKey`, `agentKeyId`, `agentKeyScopes` and `agentPin`, settable only through a pairing. Unused pairings are revoked. Deleting or re-pairing a group gives its key back.
+  - **Data** (`grpc/agent-providers.ts`, `grpc/agent-live.ts`): requests carry `x-device-id` (LAN too). A relay group must already be active on the site. The site's `/ws` `metric` pushes (at most 3 s old) replace status polls, and polling resumes while they are down. Gaps over 10 s are backfilled from `/api/history` (up to 24 h).
+  - **Pin mismatch**: a changed key is refused and raises `relay_pin_mismatch` (critical, device scope). The device list shows it with "check and trust again" (`POST /api/devices/:id/agent-pin`, which accepts only the key just seen).
+  - **Connection test**: it names `agent_cert_untrusted`, `agent_pin_mismatch`, `agent_key_revoked` and `relay_site_offline`.
+  - **Device form**: it has a LAN / cloud-relay switch with the three pairing steps. Strings are in 7 languages, and the alert texts were regenerated.
+- **Verification**:
+  - `npm run check` in `node:22-bookworm-slim`: 380/380 tests. The 10 new tests cover:
+    - key scopes and step-up;
+    - revoke, expiry and account removal;
+    - pairing limits;
+    - pinned transport and untrusted CA;
+    - pairing routes (a wrong pin sends no password, forged relay fields are ignored, the key is sealed, a pairing is used once);
+    - data with key, backfill and push instead of poll;
+    - the pin-mismatch alert and trusting again;
+    - delete unpairs.
+
+    `audit-markup` and `audit-frontend` pass.
+
+  - Docker end to end, 20/20: Caddy (caddy-l4) → relay → tunnel → a built site with a Pebble certificate from ACME, and a second built DishyWarden as the client. The run covered:
+    - probe and pair, data and WS pushes through the relay;
+    - a 25 s relay outage backfilled with 21 samples;
+    - the agent token refused through the relay;
+    - a new site key refused and alerted, then trusted again;
+    - a revoke on the site closing the push connection within 55 s, with the test naming `agent_key_revoked`;
+    - read-only re-pairing;
+    - delete revoking the key;
+    - no key or password in the client log.
+  - UI checked in zh/en/de screenshots: the pairing steps, a paired group, the mismatch badge, the paired-clients card and the fingerprint line.
+
 ### Remote access phase 3b: certificates, certificate watch, alerts, quota and relay admin
 
 Phase 3b of `docs/superpowers/plans/2026-12-18-remote-access.md` (implementation notes and deviations are in the plan). The cloud side is in `../CloudServer`.

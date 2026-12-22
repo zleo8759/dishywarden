@@ -71,16 +71,20 @@ test('every /api route declares an access level', async () => {
     'POST /api/devices',
     'DELETE /api/probes/:id',
     'GET /api/auth/log',
+    'GET /api/remote/keys',
+    'DELETE /api/remote/keys/:id',
   ]) {
     assert.equal(levels.get(key), 'admin', key);
   }
-  // A write declared 'read' would skip the step-up: only these two may be.
+  // A write declared 'read' would skip the step-up: only these may be. Unpair
+  // revokes the caller's own key and nothing else.
   const readWrites = api
     .filter(([k, lvl]) => lvl === 'read' && !k.startsWith('GET '))
     .map(([k]) => k);
   assert.deepEqual(readWrites.sort(), [
     'POST /api/auth/unlock',
     'POST /api/notifications/template/preview',
+    'POST /api/remote/unpair',
   ]);
   // Only these answer without any check (the login endpoints limit themselves).
   const open = api.filter(([, lvl]) => lvl === 'public').map(([k]) => k);
@@ -92,6 +96,7 @@ test('every /api route declares an access level', async () => {
     'POST /api/auth/login/totp',
     'POST /api/auth/logout',
     'POST /api/auth/step-up',
+    'POST /api/remote/pair',
   ]);
   await app.close();
 });
