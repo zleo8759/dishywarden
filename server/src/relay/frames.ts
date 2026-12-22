@@ -106,3 +106,8 @@ export function handshakeMessage(challenge: string, publicKey: string): Buffer {
 export function registerMessage(deviceCode: string, timestamp: number, publicKey: string): Buffer {
   return Buffer.from(`dw-relay-register-v1|${deviceCode}|${timestamp}|${publicKey}`, 'utf8');
 }
+
+/** The text the site signs to ask for ZeroSSL account credentials (design §6.1.1). */
+export function eabMessage(timestamp: number, publicKey: string): Buffer {
+  return Buffer.from(`dw-relay-eab-v1|${timestamp}|${publicKey}`, 'utf8');
+}

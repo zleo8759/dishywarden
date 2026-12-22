@@ -3012,8 +3012,25 @@ input[type='range'] {
   gap: 12px;
   flex-wrap: wrap;
 }
+/* A fixed label column: values line up, long labels wrap. */
 .ra-relay-row > .text-muted {
-  min-width: 96px;
+  flex: 0 0 140px;
+  hyphens: manual;
+}
+/* Details under a row, lined up with its value. */
+.ra-relay-note,
+.ra-relay-note-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ra-relay-note {
+  padding-left: 152px;
+}
+@media (max-width: 600px) {
+  .ra-relay-note {
+    padding-left: 0;
+  }
 }
 .ra-relay-url {
   display: inline-flex;

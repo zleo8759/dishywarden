@@ -123,6 +123,26 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'DNS 探针连不上被测的 DNS 服务器（连接被拒绝或无路由），无法判断解析是否正常',
       '检查该 DNS 服务器地址是否正确、是否在线，或修改探针配置',
     ],
+    relay_cert_error: [
+      '中继证书申请失败',
+      '中继地址的证书申请或续期失败，或者证书不到 7 天就要过期',
+      '在设置 → 远程访问中查看失败原因。证书机构访问不到时，确认隧道在线、云服务器的 *.relay 域名解析正常（灰云）；修好后点"立即申请证书"',
+    ],
+    relay_cert_unexpected: [
+      '发现不是本站申请的证书',
+      '证书透明度日志里出现了一张中继地址的证书，它的公钥不是这台电脑的。有人可能在冒充本站',
+      '暂时不要从外部登录。在本机的设置 → 远程访问中更换地址，并联系云服务器管理员检查。告警详情里有证书编号，可在 crt.sh 查看',
+    ],
+    relay_quota_warning: [
+      '中继流量即将用完',
+      '本月经云中继的流量已用到 80%，或者已经用完并被限速',
+      '限速后仍可查看实时数据和修改设置，只是加载历史图表会变慢，下月 1 日（UTC）恢复。可以减少从外部加载大量历史数据',
+    ],
+    relay_tunnel_down: [
+      '云中继隧道断开',
+      '已开启远程访问，但与云服务器的隧道已断开超过 5 分钟，从外部暂时无法访问',
+      '检查这台电脑能否上网、云服务器是否正常；在设置 → 远程访问中查看连接状态和错误信息。隧道会自动重连',
+    ],
     remote_login: [
       '外网登录',
       '有人从外网用管理员账户登录了本机',
@@ -335,6 +355,26 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'DNS server unreachable',
       'A DNS probe cannot reach the DNS server it tests (connection refused or no route), so it cannot tell whether names resolve',
       'Check that the DNS server address is correct and the server is up, or change the probe',
+    ],
+    relay_cert_error: [
+      'Relay certificate request failed',
+      'Getting or renewing the certificate for the relay address failed, or the certificate expires within 7 days',
+      'See the reason in Settings → Remote access. If the CA could not reach the site, check that the tunnel is up and the cloud server\'s *.relay DNS records resolve (DNS only, not proxied); then click "Get certificate now"',
+    ],
+    relay_cert_unexpected: [
+      'A certificate this site did not request',
+      "Certificate-transparency logs list a certificate for the relay address whose key is not this computer's. Someone may be posing as this site",
+      "Do not sign in from outside for now. On this computer, change the address in Settings → Remote access and ask the cloud server's administrator to check. The alert details give the certificate's id on crt.sh",
+    ],
+    relay_quota_warning: [
+      'Relay traffic nearly used up',
+      "This month's traffic through the cloud relay has reached 80%, or is used up and now throttled",
+      'While throttled, live data and settings still work; loading history charts is slower. Full speed returns on the 1st of next month (UTC). Avoid loading long histories from outside',
+    ],
+    relay_tunnel_down: [
+      'Cloud relay tunnel down',
+      'Remote access is on, but the tunnel to the cloud server has been down for more than 5 minutes: the site cannot be reached from outside',
+      'Check that this computer is online and the cloud server is up; Settings → Remote access shows the state and the error. The tunnel reconnects by itself',
     ],
     remote_login: [
       'Sign-in from the internet',
@@ -585,6 +625,26 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'DNS プローブが対象の DNS サーバーに到達できないため（接続拒否または経路なし）、名前解決の状態を判断できません',
       'DNS サーバーのアドレスが正しく稼働中か確認するか、プローブの設定を変更してください',
     ],
+    relay_cert_error: [
+      '中継証明書の取得に失敗',
+      '中継アドレスの証明書の取得または更新に失敗したか、証明書の期限まで 7 日を切りました',
+      '設定 → リモートアクセスで原因を確認してください。認証局から到達できない場合は、トンネルが接続中で、クラウドサーバーの *.relay の DNS が正しく引けること（プロキシなし）を確認し、「今すぐ証明書を取得」を押してください',
+    ],
+    relay_cert_unexpected: [
+      'このサイトが申請していない証明書',
+      '証明書の透明性ログに、このコンピューターの鍵ではない中継アドレスの証明書が見つかりました。誰かがこのサイトになりすましている可能性があります',
+      '当面は外部からログインしないでください。このコンピューターで設定 → リモートアクセスからアドレスを変更し、クラウドサーバーの管理者に確認を依頼してください。アラートの詳細に crt.sh の証明書番号があります',
+    ],
+    relay_quota_warning: [
+      '中継の通信量が上限に近い',
+      '今月のクラウド中継の通信量が 80% に達したか、上限を超えて速度制限中です',
+      '速度制限中もリアルタイムデータの表示と設定変更はできますが、履歴グラフの読み込みは遅くなります。翌月 1 日（UTC）に戻ります',
+    ],
+    relay_tunnel_down: [
+      'クラウド中継のトンネル切断',
+      'リモートアクセスはオンですが、クラウドサーバーとのトンネルが 5 分以上切れています。外部からアクセスできません',
+      'このコンピューターがインターネットにつながっているか、クラウドサーバーが動いているか確認してください。設定 → リモートアクセスで状態とエラーを確認できます。トンネルは自動で再接続します',
+    ],
     remote_login: [
       'インターネットからのログイン',
       'ローカルネットワーク外から管理者アカウントにログインがありました',
@@ -829,6 +889,26 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'DNS 서버에 연결할 수 없음',
       'DNS 프로브가 대상 DNS 서버에 연결할 수 없어(연결 거부 또는 경로 없음) 이름 확인 상태를 판단할 수 없습니다',
       'DNS 서버 주소가 올바르고 동작 중인지 확인하거나 프로브 설정을 변경해 주세요',
+    ],
+    relay_cert_error: [
+      '중계 인증서 발급 실패',
+      '중계 주소의 인증서 발급 또는 갱신에 실패했거나, 인증서 만료까지 7일이 남지 않았습니다',
+      '설정 → 원격 접속에서 원인을 확인하세요. 인증 기관이 접근하지 못했다면 터널이 연결되어 있고 클라우드 서버의 *.relay DNS가 정상(프록시 끔)인지 확인한 뒤 "지금 인증서 받기"를 누르세요',
+    ],
+    relay_cert_unexpected: [
+      '이 사이트가 요청하지 않은 인증서',
+      '인증서 투명성 로그에 이 컴퓨터의 키가 아닌 중계 주소 인증서가 있습니다. 누군가 이 사이트를 사칭하고 있을 수 있습니다',
+      '당분간 외부에서 로그인하지 마세요. 이 컴퓨터의 설정 → 원격 접속에서 주소를 바꾸고 클라우드 서버 관리자에게 확인을 요청하세요. 알림 상세에 crt.sh 인증서 번호가 있습니다',
+    ],
+    relay_quota_warning: [
+      '중계 트래픽 한도 임박',
+      '이번 달 클라우드 중계 트래픽이 80%에 도달했거나, 한도를 넘어 속도가 제한되었습니다',
+      '속도 제한 중에도 실시간 데이터와 설정 변경은 되지만 기록 차트는 느리게 열립니다. 다음 달 1일(UTC)에 복구됩니다',
+    ],
+    relay_tunnel_down: [
+      '클라우드 중계 터널 끊김',
+      '원격 접속이 켜져 있지만 클라우드 서버와의 터널이 5분 넘게 끊겨 외부에서 접속할 수 없습니다',
+      '이 컴퓨터가 인터넷에 연결되어 있는지, 클라우드 서버가 정상인지 확인하세요. 설정 → 원격 접속에서 상태와 오류를 볼 수 있습니다. 터널은 자동으로 다시 연결됩니다',
     ],
     remote_login: [
       '인터넷에서 로그인',
@@ -1083,6 +1163,26 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'Đầu dò DNS không kết nối được tới máy chủ DNS cần kiểm tra (bị từ chối hoặc không có tuyến), nên không thể biết việc phân giải có bình thường không',
       'Kiểm tra địa chỉ máy chủ DNS có đúng và đang hoạt động không, hoặc sửa cấu hình đầu dò',
     ],
+    relay_cert_error: [
+      'Không lấy được chứng chỉ chuyển tiếp',
+      'Việc cấp hoặc gia hạn chứng chỉ cho địa chỉ chuyển tiếp thất bại, hoặc chứng chỉ sẽ hết hạn trong vòng 7 ngày',
+      'Xem nguyên nhân trong Cài đặt → Truy cập từ xa. Nếu tổ chức cấp chứng chỉ không truy cập được, hãy kiểm tra đường hầm đang kết nối và bản ghi DNS *.relay của máy chủ đám mây (chỉ DNS, không proxy), rồi bấm "Lấy chứng chỉ ngay"',
+    ],
+    relay_cert_unexpected: [
+      'Chứng chỉ không do trang này yêu cầu',
+      'Nhật ký minh bạch chứng chỉ có một chứng chỉ cho địa chỉ chuyển tiếp mà khóa không phải của máy tính này. Có thể ai đó đang giả mạo trang này',
+      'Tạm thời đừng đăng nhập từ bên ngoài. Trên máy tính này, đổi địa chỉ trong Cài đặt → Truy cập từ xa và nhờ quản trị viên máy chủ đám mây kiểm tra. Chi tiết cảnh báo có mã chứng chỉ trên crt.sh',
+    ],
+    relay_quota_warning: [
+      'Sắp hết lưu lượng chuyển tiếp',
+      'Lưu lượng qua máy chủ chuyển tiếp tháng này đã đạt 80%, hoặc đã hết và đang bị giới hạn tốc độ',
+      'Khi bị giới hạn, dữ liệu trực tiếp và cài đặt vẫn dùng được; biểu đồ lịch sử tải chậm hơn. Tốc độ trở lại vào ngày 1 tháng sau (UTC)',
+    ],
+    relay_tunnel_down: [
+      'Mất đường hầm chuyển tiếp',
+      'Truy cập từ xa đang bật nhưng đường hầm tới máy chủ đám mây đã mất hơn 5 phút: không thể truy cập từ bên ngoài',
+      'Kiểm tra máy tính này có Internet và máy chủ đám mây còn chạy; xem trạng thái và lỗi trong Cài đặt → Truy cập từ xa. Đường hầm tự kết nối lại',
+    ],
     remote_login: [
       'Đăng nhập từ Internet',
       'Có người đăng nhập tài khoản quản trị từ bên ngoài mạng cục bộ',
@@ -1336,6 +1436,26 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       "Une sonde DNS ne peut pas joindre le serveur DNS qu'elle teste (connexion refusée ou aucune route) et ne peut donc pas dire si la résolution fonctionne",
       "Vérifiez que l'adresse du serveur DNS est correcte et que le serveur est en service, ou modifiez la sonde",
     ],
+    relay_cert_error: [
+      'Échec du certificat du relais',
+      "L'obtention ou le renouvellement du certificat de l'adresse du relais a échoué, ou le certificat expire dans moins de 7 jours",
+      "Voyez la cause dans Paramètres → Accès à distance. Si l'autorité n'a pas pu joindre le site, vérifiez que le tunnel est connecté et que les enregistrements DNS *.relay du serveur cloud répondent (DNS seul, sans proxy), puis cliquez sur « Obtenir le certificat »",
+    ],
+    relay_cert_unexpected: [
+      'Certificat non demandé par ce site',
+      "Les journaux de transparence des certificats contiennent un certificat pour l'adresse du relais dont la clé n'est pas celle de cet ordinateur. Quelqu'un se fait peut-être passer pour ce site",
+      "Ne vous connectez pas de l'extérieur pour l'instant. Sur cet ordinateur, changez l'adresse dans Paramètres → Accès à distance et demandez à l'administrateur du serveur cloud de vérifier. Le détail de l'alerte donne le numéro du certificat sur crt.sh",
+    ],
+    relay_quota_warning: [
+      'Trafic du relais presque épuisé',
+      'Le trafic du mois via le relais a atteint 80 %, ou il est épuisé et bridé',
+      "Une fois bridé, les données en direct et les paramètres fonctionnent toujours ; les graphiques d'historique se chargent plus lentement. La vitesse revient le 1er du mois suivant (UTC)",
+    ],
+    relay_tunnel_down: [
+      'Tunnel du relais coupé',
+      "L'accès à distance est activé, mais le tunnel vers le serveur cloud est coupé depuis plus de 5 minutes : le site est injoignable de l'extérieur",
+      "Vérifiez que cet ordinateur a accès à Internet et que le serveur cloud fonctionne ; Paramètres → Accès à distance indique l'état et l'erreur. Le tunnel se reconnecte tout seul",
+    ],
     remote_login: [
       'Connexion depuis Internet',
       'Quelqu’un s’est connecté au compte administrateur depuis l’extérieur du réseau local',
@@ -1588,6 +1708,26 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'DNS-Server nicht erreichbar',
       'Eine DNS-Sonde erreicht den geprüften DNS-Server nicht (Verbindung abgelehnt oder keine Route) und kann daher nicht beurteilen, ob Namen aufgelöst werden',
       'Prüfen, ob die Adresse des DNS-Servers stimmt und der Server läuft, oder die Sonde ändern',
+    ],
+    relay_cert_error: [
+      'Relay-Zertifikat fehlgeschlagen',
+      'Das Zertifikat für die Relay-Adresse konnte nicht ausgestellt oder erneuert werden, oder es läuft in weniger als 7 Tagen ab',
+      'Den Grund zeigt Einstellungen → Fernzugriff. Konnte die Zertifizierungsstelle die Seite nicht erreichen, prüfen Sie, ob der Tunnel verbunden ist und die *.relay-DNS-Einträge des Cloud-Servers auflösen (nur DNS, kein Proxy), und klicken Sie dann auf „Zertifikat jetzt holen“',
+    ],
+    relay_cert_unexpected: [
+      'Zertifikat, das diese Seite nicht angefordert hat',
+      'In den Certificate-Transparency-Logs steht ein Zertifikat für die Relay-Adresse, dessen Schlüssel nicht von diesem Rechner stammt. Jemand gibt sich möglicherweise als diese Seite aus',
+      'Melden Sie sich vorerst nicht von außen an. Ändern Sie an diesem Rechner die Adresse unter Einstellungen → Fernzugriff und bitten Sie den Administrator des Cloud-Servers um Prüfung. Die Alarmdetails nennen die Zertifikatsnummer auf crt.sh',
+    ],
+    relay_quota_warning: [
+      'Relay-Volumen fast aufgebraucht',
+      'Das Datenvolumen über das Relay hat diesen Monat 80 % erreicht oder ist aufgebraucht und gedrosselt',
+      'Auch gedrosselt funktionieren Live-Daten und Einstellungen; Verlaufsdiagramme laden langsamer. Volle Geschwindigkeit ab dem 1. des nächsten Monats (UTC)',
+    ],
+    relay_tunnel_down: [
+      'Relay-Tunnel getrennt',
+      'Fernzugriff ist eingeschaltet, aber der Tunnel zum Cloud-Server ist seit über 5 Minuten getrennt: Die Seite ist von außen nicht erreichbar',
+      'Prüfen Sie, ob dieser Rechner online ist und der Cloud-Server läuft; Einstellungen → Fernzugriff zeigt Status und Fehler. Der Tunnel verbindet sich selbst neu',
     ],
     remote_login: [
       'Anmeldung aus dem Internet',

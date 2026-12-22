@@ -1372,10 +1372,12 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // Snooze mutes the notifications of one alert type on the active device (the
   // alert is still recorded and shown). Reads are gated like the alert list;
   // writes are 'admin', since muting alerts is an operator decision.
-  /** Which scope a type's snooze lives in: the server scope for probe alerts
-   *  (they belong to no device), otherwise the active device group. */
+  /** Which scope a type's snooze lives in: the server scope for probe and
+   *  relay alerts (they belong to no device), otherwise the active device group. */
   const snoozeScope = (type: string): string | null =>
-    PROBE_ALERT_TYPES.has(type) ? SERVER_SCOPE : (deviceRegistry.getActiveSpec()?.groupId ?? null);
+    PROBE_ALERT_TYPES.has(type) || type.startsWith('relay_')
+      ? SERVER_SCOPE
+      : (deviceRegistry.getActiveSpec()?.groupId ?? null);
 
   app.get('/api/alerts/snoozes', { config: { access: 'read' } }, async () => ({
     data: listAlertSnoozes(),

@@ -1863,6 +1863,64 @@
                           x-text="relayCertText()"
                         ></span>
                       </div>
+                      <div class="ra-relay-note" x-show="relay.hostname && relay.acme?.enabled">
+                        <div
+                          class="text-xs text-muted"
+                          x-show="relay.acme?.busy"
+                          x-text="t('ra_relay_cert_busy')"
+                        ></div>
+                        <div
+                          class="text-xs text-muted"
+                          x-show="!relay.acme?.busy && relay.cert?.ok && relay.acme?.renewAt > Date.now()"
+                          x-text="tf('ra_relay_renew_at', { date: relayDate(relay.acme?.renewAt) })"
+                        ></div>
+                        <template x-if="relay.acme?.lastError && !relay.acme?.busy">
+                          <div class="ra-relay-note-group">
+                            <div
+                              class="text-xs text-danger"
+                              x-text="tf('ra_relay_cert_failed', { detail: relayCertError() })"
+                            ></div>
+                            <div
+                              class="text-xs text-muted"
+                              x-show="relayCertHint()"
+                              x-text="relayCertHint()"
+                            ></div>
+                            <div
+                              class="text-xs text-muted"
+                              x-show="relay.acme?.nextAttemptAt"
+                              x-text="tf('ra_relay_cert_retry', { time: relayTime(relay.acme?.nextAttemptAt) })"
+                            ></div>
+                          </div>
+                        </template>
+                        <div x-show="authIsLocal() && (!relay.cert?.ok || relay.acme?.lastError)">
+                          <button
+                            type="button"
+                            class="btn btn-xs btn-secondary"
+                            :disabled="relayBusy || relay.acme?.busy || relay.tunnel?.state !== 'online'"
+                            @click="renewRelayCert()"
+                            x-text="t('ra_relay_cert_now')"
+                          ></button>
+                        </div>
+                      </div>
+                      <div class="ra-relay-row" x-show="relay.usage">
+                        <span class="text-muted" x-text="t('ra_relay_usage')"></span>
+                        <span x-text="relayUsageText()"></span>
+                        <span
+                          class="badge badge-yellow"
+                          x-show="relay.usage?.throttled"
+                          x-text="t('ra_relay_throttled')"
+                        ></span>
+                      </div>
+                      <div class="ra-relay-note" x-show="relay.usage?.throttled">
+                        <div class="text-xs text-muted" x-text="t('ra_relay_throttled_hint')"></div>
+                      </div>
+                      <div class="ra-relay-row" x-show="relay.hostname && relay.ct?.enabled">
+                        <span class="text-muted" x-text="t('ra_relay_ct')"></span>
+                        <span
+                          :class="relay.ct?.unexpected ? 'text-danger' : ''"
+                          x-text="relayCtText()"
+                        ></span>
+                      </div>
                       <div
                         class="text-xs text-danger mt-8"
                         x-show="relay.register"

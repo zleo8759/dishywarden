@@ -389,6 +389,36 @@ const LOOKUP: Record<string, AlertMeta> = {
     solutionKey: 'alm.solution.remote_login_failed_burst',
     pointInTime: true,
   },
+  // relay (relay/index.ts): remote access through the cloud relay
+  relay_tunnel_down: {
+    module: 'system',
+    level: 'warning',
+    typeKey: 'alm.type.relay_tunnel_down',
+    causeKey: 'alm.cause.relay_tunnel_down',
+    solutionKey: 'alm.solution.relay_tunnel_down',
+  },
+  relay_cert_error: {
+    module: 'system',
+    level: 'warning',
+    typeKey: 'alm.type.relay_cert_error',
+    causeKey: 'alm.cause.relay_cert_error',
+    solutionKey: 'alm.solution.relay_cert_error',
+  },
+  relay_quota_warning: {
+    module: 'system',
+    level: 'warning',
+    typeKey: 'alm.type.relay_quota_warning',
+    causeKey: 'alm.cause.relay_quota_warning',
+    solutionKey: 'alm.solution.relay_quota_warning',
+  },
+  relay_cert_unexpected: {
+    module: 'system',
+    level: 'critical',
+    typeKey: 'alm.type.relay_cert_unexpected',
+    causeKey: 'alm.cause.relay_cert_unexpected',
+    solutionKey: 'alm.solution.relay_cert_unexpected',
+    pointInTime: true,
+  },
   // Summary pushed for alerts that waited in the offline queue
   // (alerts/dispatcher.ts). Sent to channels only — never stored in alert_event.
   notify_backlog: {

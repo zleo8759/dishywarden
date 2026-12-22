@@ -21,6 +21,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), 'relay-'));
 process.env.HOME = dir;
 process.env.DB_PATH = join(dir, 'test.db');
+// No real certificate authority or crt.sh from a unit test.
+process.env.RELAY_ACME = 'off';
+process.env.RELAY_CT_CHECK = 'off';
 
 const HOST = 'abcdefghijklmnop.relay.test';
 const relayDir = join(dir, '.config', 'sl-monitor', 'relay');
@@ -387,6 +390,27 @@ test('a relay that does not know the key says so, and the tunnel backs off', asy
   assert.match(t.getStatus().lastError ?? '', /unknown_identity/);
   t.stop();
   assert.equal(t.getStatus().state, 'idle');
+});
+
+test('usage notices from the relay show in the status and raise the quota alert at 80 %', async () => {
+  const { listActiveAlerts } = await import('../db/dao.js');
+  const quota = () => listActiveAlerts().find((a) => a.type === 'relay_quota_warning');
+  const notice = (used: number, throttled = false) =>
+    fake.tunnel!.send(
+      JSON.stringify({ type: 'usage', month: '2026-12', used, limit: 1000, throttled }),
+    );
+  notice(500);
+  await waitFor(() => relay.relayStatus().usage?.used === 500);
+  assert.equal(quota(), undefined);
+  notice(850);
+  await waitFor(() => !!quota());
+  assert.equal(relay.relayStatus().usage?.throttled, false);
+  notice(1200, true);
+  await waitFor(() => relay.relayStatus().usage?.throttled === true);
+  // A new month: below the line again.
+  notice(10);
+  await waitFor(() => !quota());
+  assert.equal(relay.relayStatus().tunnel?.state, 'online', 'a notice never breaks the tunnel');
 });
 
 test('switching the relay off closes the tunnel and forgets the hostname', async () => {

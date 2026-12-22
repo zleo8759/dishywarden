@@ -712,6 +712,24 @@ const I18N = {
     'alm.cause.remote_login_failed_burst': '外网连续多次登录失败，远程登录已被暂时锁定',
     'alm.solution.remote_login_failed_burst':
       '如果不是你本人操作，说明有人在尝试猜密码。在设置 → 远程访问中查看登录记录；必要时修改为更强的密码。本机和局域网登录不受锁定影响',
+    'alm.type.relay_tunnel_down': '云中继隧道断开',
+    'alm.cause.relay_tunnel_down':
+      '已开启远程访问，但与云服务器的隧道已断开超过 5 分钟，从外部暂时无法访问',
+    'alm.solution.relay_tunnel_down':
+      '检查这台电脑能否上网、云服务器是否正常；在设置 → 远程访问中查看连接状态和错误信息。隧道会自动重连',
+    'alm.type.relay_cert_error': '中继证书申请失败',
+    'alm.cause.relay_cert_error': '中继地址的证书申请或续期失败，或者证书不到 7 天就要过期',
+    'alm.solution.relay_cert_error':
+      '在设置 → 远程访问中查看失败原因。证书机构访问不到时，确认隧道在线、云服务器的 *.relay 域名解析正常（灰云）；修好后点"立即申请证书"',
+    'alm.type.relay_quota_warning': '中继流量即将用完',
+    'alm.cause.relay_quota_warning': '本月经云中继的流量已用到 80%，或者已经用完并被限速',
+    'alm.solution.relay_quota_warning':
+      '限速后仍可查看实时数据和修改设置，只是加载历史图表会变慢，下月 1 日（UTC）恢复。可以减少从外部加载大量历史数据',
+    'alm.type.relay_cert_unexpected': '发现不是本站申请的证书',
+    'alm.cause.relay_cert_unexpected':
+      '证书透明度日志里出现了一张中继地址的证书，它的公钥不是这台电脑的。有人可能在冒充本站',
+    'alm.solution.relay_cert_unexpected':
+      '暂时不要从外部登录。在本机的设置 → 远程访问中更换地址，并联系云服务器管理员检查。告警详情里有证书编号，可在 crt.sh 查看',
     pb_title: '网络探针',
     pb_sub:
       '从本服务器所在的网络按间隔主动探测。公网 Ping 全部失败、局域网 Ping 失败或双路 DNS 失败，连续 3 次即产生告警。',
@@ -978,6 +996,31 @@ const I18N = {
     'relay.rateLimited': '注册太频繁，请稍后再试',
     'relay.off': '云中继未开启',
     'relay.badRequest': '请求格式不正确',
+    ra_ev_relay_cert_issued: '证书已签发',
+    ra_ev_relay_cert_failed: '证书申请失败',
+    ra_ev_relay_cert_unexpected: '发现异常证书',
+    ra_ev_relay_tunnel_up: '隧道已连接',
+    ra_ev_relay_tunnel_down: '隧道断开',
+    ra_relay_renew_at: '将在 {date} 自动续期',
+    ra_relay_cert_busy: '正在申请证书…',
+    ra_relay_cert_failed: '上次申请失败：{detail}',
+    ra_relay_cert_retry: '将在 {time} 自动重试',
+    ra_relay_cert_hint_validation:
+      '证书机构访问不到这个地址。请确认隧道已连接，云服务器的 *.relay 域名解析正常（必须是灰云）。',
+    ra_relay_cert_hint_rateLimited: '证书机构暂时限制了签发数量，会自动换用另一家或稍后重试。',
+    ra_relay_cert_now: '立即申请证书',
+    ra_relay_usage: '本月流量',
+    ra_relay_throttled: '已限速',
+    ra_relay_throttled_hint:
+      '本月中继流量已用完，速度限制为 256 kbit/s，下月 1 日（UTC）恢复。实时数据和修改设置不受影响，加载历史图表会变慢。',
+    ra_relay_ct: '证书监测',
+    ra_relay_ct_ok: '{date} 检查过，没有发现异常证书',
+    ra_relay_ct_pending: '尚未检查',
+    ra_relay_ct_error: '上次检查失败，稍后自动重试',
+    ra_relay_ct_bad: '发现 {n} 张不是本站申请的证书，详见告警',
+    'relay.notRegistered': '还没有在云服务器注册',
+    'relay.offline': '隧道没有连接，证书机构访问不到这台电脑',
+    'relay.certFailed': '证书申请失败，原因见上方',
     NETWORK: '无法连接监控服务',
     notify_preset_applied: '已套用规则预设',
     retention_days: '数据保留天数',
@@ -1853,6 +1896,26 @@ const I18N = {
       'Sign-ins from outside the local network failed many times in a row, so remote sign-in is locked for a while',
     'alm.solution.remote_login_failed_burst':
       'If it was not you, someone is guessing the password. Check the sign-in log in Settings → Remote access and pick a stronger password if needed. Sign-in on this computer and the LAN is not locked',
+    'alm.type.relay_tunnel_down': 'Cloud relay tunnel down',
+    'alm.cause.relay_tunnel_down':
+      'Remote access is on, but the tunnel to the cloud server has been down for more than 5 minutes: the site cannot be reached from outside',
+    'alm.solution.relay_tunnel_down':
+      'Check that this computer is online and the cloud server is up; Settings → Remote access shows the state and the error. The tunnel reconnects by itself',
+    'alm.type.relay_cert_error': 'Relay certificate request failed',
+    'alm.cause.relay_cert_error':
+      'Getting or renewing the certificate for the relay address failed, or the certificate expires within 7 days',
+    'alm.solution.relay_cert_error':
+      'See the reason in Settings → Remote access. If the CA could not reach the site, check that the tunnel is up and the cloud server\'s *.relay DNS records resolve (DNS only, not proxied); then click "Get certificate now"',
+    'alm.type.relay_quota_warning': 'Relay traffic nearly used up',
+    'alm.cause.relay_quota_warning':
+      "This month's traffic through the cloud relay has reached 80%, or is used up and now throttled",
+    'alm.solution.relay_quota_warning':
+      'While throttled, live data and settings still work; loading history charts is slower. Full speed returns on the 1st of next month (UTC). Avoid loading long histories from outside',
+    'alm.type.relay_cert_unexpected': 'A certificate this site did not request',
+    'alm.cause.relay_cert_unexpected':
+      "Certificate-transparency logs list a certificate for the relay address whose key is not this computer's. Someone may be posing as this site",
+    'alm.solution.relay_cert_unexpected':
+      "Do not sign in from outside for now. On this computer, change the address in Settings → Remote access and ask the cloud server's administrator to check. The alert details give the certificate's id on crt.sh",
     pb_title: 'Network probes',
     pb_sub:
       "Active checks sent on an interval from this server's network. An alert is raised after 3 failures in a row when every public ping fails, a LAN ping fails, or a dual DNS probe fails.",
@@ -2137,6 +2200,33 @@ const I18N = {
     'relay.rateLimited': 'Too many registrations; try again later',
     'relay.off': 'The cloud relay is off',
     'relay.badRequest': 'Malformed request',
+    ra_ev_relay_cert_issued: 'Certificate issued',
+    ra_ev_relay_cert_failed: 'Certificate request failed',
+    ra_ev_relay_cert_unexpected: 'Unexpected certificate found',
+    ra_ev_relay_tunnel_up: 'Tunnel connected',
+    ra_ev_relay_tunnel_down: 'Tunnel disconnected',
+    ra_relay_renew_at: 'Renews automatically on {date}',
+    ra_relay_cert_busy: 'Getting a certificate…',
+    ra_relay_cert_failed: 'Last request failed: {detail}',
+    ra_relay_cert_retry: 'Retrying automatically at {time}',
+    ra_relay_cert_hint_validation:
+      "The certificate authority could not reach this address. Check that the tunnel is connected and the cloud server's *.relay DNS records resolve (DNS only, not proxied).",
+    ra_relay_cert_hint_rateLimited:
+      'The certificate authority is limiting new certificates for now; the other one is tried, or it is retried later.',
+    ra_relay_cert_now: 'Get certificate now',
+    ra_relay_usage: 'This month',
+    ra_relay_throttled: 'Throttled',
+    ra_relay_throttled_hint:
+      "This month's relay traffic is used up: speed is limited to 256 kbit/s until the 1st of next month (UTC). Live data and settings still work; history charts load slowly.",
+    ra_relay_ct: 'Certificate watch',
+    ra_relay_ct_ok: 'Checked {date}: no unexpected certificates',
+    ra_relay_ct_pending: 'Not checked yet',
+    ra_relay_ct_error: 'The last check failed; it will be retried',
+    ra_relay_ct_bad: '{n} certificate(s) this site did not request: see the alerts',
+    'relay.notRegistered': 'Not registered with the cloud server yet',
+    'relay.offline':
+      'The tunnel is not connected: the certificate authority cannot reach this computer',
+    'relay.certFailed': 'The certificate request failed; the reason is shown above',
     NETWORK: 'Cannot reach the monitor service',
     notify_preset_applied: 'Routing preset applied',
     retention_days: 'Data retention (days)',
@@ -3123,6 +3213,26 @@ const I18N = {
       '外部からのログインが連続して失敗したため、外部からのログインを一時的にロックしました',
     'alm.solution.remote_login_failed_burst':
       '心当たりがない場合、誰かがパスワードを推測しています。設定 → リモートアクセスでログイン履歴を確認し、必要ならより強いパスワードに変更してください。このコンピューターと LAN からのログインはロックされません',
+    'alm.type.relay_tunnel_down': 'クラウド中継のトンネル切断',
+    'alm.cause.relay_tunnel_down':
+      'リモートアクセスはオンですが、クラウドサーバーとのトンネルが 5 分以上切れています。外部からアクセスできません',
+    'alm.solution.relay_tunnel_down':
+      'このコンピューターがインターネットにつながっているか、クラウドサーバーが動いているか確認してください。設定 → リモートアクセスで状態とエラーを確認できます。トンネルは自動で再接続します',
+    'alm.type.relay_cert_error': '中継証明書の取得に失敗',
+    'alm.cause.relay_cert_error':
+      '中継アドレスの証明書の取得または更新に失敗したか、証明書の期限まで 7 日を切りました',
+    'alm.solution.relay_cert_error':
+      '設定 → リモートアクセスで原因を確認してください。認証局から到達できない場合は、トンネルが接続中で、クラウドサーバーの *.relay の DNS が正しく引けること（プロキシなし）を確認し、「今すぐ証明書を取得」を押してください',
+    'alm.type.relay_quota_warning': '中継の通信量が上限に近い',
+    'alm.cause.relay_quota_warning':
+      '今月のクラウド中継の通信量が 80% に達したか、上限を超えて速度制限中です',
+    'alm.solution.relay_quota_warning':
+      '速度制限中もリアルタイムデータの表示と設定変更はできますが、履歴グラフの読み込みは遅くなります。翌月 1 日（UTC）に戻ります',
+    'alm.type.relay_cert_unexpected': 'このサイトが申請していない証明書',
+    'alm.cause.relay_cert_unexpected':
+      '証明書の透明性ログに、このコンピューターの鍵ではない中継アドレスの証明書が見つかりました。誰かがこのサイトになりすましている可能性があります',
+    'alm.solution.relay_cert_unexpected':
+      '当面は外部からログインしないでください。このコンピューターで設定 → リモートアクセスからアドレスを変更し、クラウドサーバーの管理者に確認を依頼してください。アラートの詳細に crt.sh の証明書番号があります',
     pb_title: 'ネットワークプローブ',
     pb_sub:
       'このサーバーのネットワークから一定間隔で能動的に検査します。公開 Ping がすべて失敗、LAN Ping が失敗、またはデュアル DNS が失敗し、3 回連続するとアラートを発生させます。',
@@ -3398,6 +3508,33 @@ const I18N = {
     'relay.rateLimited': '登録が多すぎます。しばらくしてから再試行してください',
     'relay.off': 'クラウド中継はオフです',
     'relay.badRequest': 'リクエストの形式が正しくありません',
+    ra_ev_relay_cert_issued: '証明書発行',
+    ra_ev_relay_cert_failed: '証明書の取得失敗',
+    ra_ev_relay_cert_unexpected: '不審な証明書を検出',
+    ra_ev_relay_tunnel_up: 'トンネル接続',
+    ra_ev_relay_tunnel_down: 'トンネル切断',
+    ra_relay_renew_at: '{date} に自動更新',
+    ra_relay_cert_busy: '証明書を取得中…',
+    ra_relay_cert_failed: '前回の取得に失敗：{detail}',
+    ra_relay_cert_retry: '{time} に自動で再試行',
+    ra_relay_cert_hint_validation:
+      '認証局からこのアドレスに到達できませんでした。トンネルが接続中で、クラウドサーバーの *.relay の DNS が正しく引けること（プロキシなし）を確認してください。',
+    ra_relay_cert_hint_rateLimited:
+      '認証局が発行数を一時的に制限しています。もう一方の認証局を試すか、後で再試行します。',
+    ra_relay_cert_now: '今すぐ証明書を取得',
+    ra_relay_usage: '今月の通信量',
+    ra_relay_throttled: '速度制限中',
+    ra_relay_throttled_hint:
+      '今月の中継通信量を使い切ったため、翌月 1 日（UTC）まで 256 kbit/s に制限されています。リアルタイムデータと設定変更は使えますが、履歴グラフの読み込みは遅くなります。',
+    ra_relay_ct: '証明書の監視',
+    ra_relay_ct_ok: '{date} に確認：不審な証明書はありません',
+    ra_relay_ct_pending: '未確認',
+    ra_relay_ct_error: '前回の確認に失敗しました。後で再試行します',
+    ra_relay_ct_bad:
+      'このサイトが申請していない証明書が {n} 件あります。アラートを確認してください',
+    'relay.notRegistered': 'まだクラウドサーバーに登録されていません',
+    'relay.offline': 'トンネルが未接続のため、認証局がこのコンピューターに到達できません',
+    'relay.certFailed': '証明書の取得に失敗しました。原因は上に表示されています',
     NETWORK: '監視サービスに接続できません',
     notify_preset_applied: 'ルーティングプリセットを適用しました',
     retention_days: 'データ保持期間（日）',
@@ -4285,6 +4422,26 @@ const I18N = {
       '외부 로그인이 연속으로 실패하여 원격 로그인이 일시적으로 잠겼습니다',
     'alm.solution.remote_login_failed_burst':
       '본인이 아니라면 누군가 비밀번호를 추측하고 있습니다. 설정 → 원격 접근에서 로그인 기록을 확인하고 필요하면 더 강한 비밀번호로 바꾸세요. 이 컴퓨터와 LAN 로그인은 잠기지 않습니다',
+    'alm.type.relay_tunnel_down': '클라우드 중계 터널 끊김',
+    'alm.cause.relay_tunnel_down':
+      '원격 접속이 켜져 있지만 클라우드 서버와의 터널이 5분 넘게 끊겨 외부에서 접속할 수 없습니다',
+    'alm.solution.relay_tunnel_down':
+      '이 컴퓨터가 인터넷에 연결되어 있는지, 클라우드 서버가 정상인지 확인하세요. 설정 → 원격 접속에서 상태와 오류를 볼 수 있습니다. 터널은 자동으로 다시 연결됩니다',
+    'alm.type.relay_cert_error': '중계 인증서 발급 실패',
+    'alm.cause.relay_cert_error':
+      '중계 주소의 인증서 발급 또는 갱신에 실패했거나, 인증서 만료까지 7일이 남지 않았습니다',
+    'alm.solution.relay_cert_error':
+      '설정 → 원격 접속에서 원인을 확인하세요. 인증 기관이 접근하지 못했다면 터널이 연결되어 있고 클라우드 서버의 *.relay DNS가 정상(프록시 끔)인지 확인한 뒤 "지금 인증서 받기"를 누르세요',
+    'alm.type.relay_quota_warning': '중계 트래픽 한도 임박',
+    'alm.cause.relay_quota_warning':
+      '이번 달 클라우드 중계 트래픽이 80%에 도달했거나, 한도를 넘어 속도가 제한되었습니다',
+    'alm.solution.relay_quota_warning':
+      '속도 제한 중에도 실시간 데이터와 설정 변경은 되지만 기록 차트는 느리게 열립니다. 다음 달 1일(UTC)에 복구됩니다',
+    'alm.type.relay_cert_unexpected': '이 사이트가 요청하지 않은 인증서',
+    'alm.cause.relay_cert_unexpected':
+      '인증서 투명성 로그에 이 컴퓨터의 키가 아닌 중계 주소 인증서가 있습니다. 누군가 이 사이트를 사칭하고 있을 수 있습니다',
+    'alm.solution.relay_cert_unexpected':
+      '당분간 외부에서 로그인하지 마세요. 이 컴퓨터의 설정 → 원격 접속에서 주소를 바꾸고 클라우드 서버 관리자에게 확인을 요청하세요. 알림 상세에 crt.sh 인증서 번호가 있습니다',
     pb_title: '네트워크 프로브',
     pb_sub:
       '이 서버의 네트워크에서 일정 간격으로 능동 검사를 수행합니다. 공용 Ping이 모두 실패하거나, LAN Ping 또는 이중 DNS가 3회 연속 실패하면 알림이 발생합니다.',
@@ -4555,6 +4712,32 @@ const I18N = {
     'relay.rateLimited': '등록이 너무 잦습니다. 잠시 후 다시 시도하세요',
     'relay.off': '클라우드 중계가 꺼져 있습니다',
     'relay.badRequest': '잘못된 요청 형식',
+    ra_ev_relay_cert_issued: '인증서 발급',
+    ra_ev_relay_cert_failed: '인증서 발급 실패',
+    ra_ev_relay_cert_unexpected: '의심스러운 인증서 발견',
+    ra_ev_relay_tunnel_up: '터널 연결',
+    ra_ev_relay_tunnel_down: '터널 끊김',
+    ra_relay_renew_at: '{date}에 자동 갱신',
+    ra_relay_cert_busy: '인증서를 받는 중…',
+    ra_relay_cert_failed: '지난 요청 실패: {detail}',
+    ra_relay_cert_retry: '{time}에 자동으로 다시 시도',
+    ra_relay_cert_hint_validation:
+      '인증 기관이 이 주소에 접근하지 못했습니다. 터널이 연결되어 있고 클라우드 서버의 *.relay DNS가 정상(프록시 끔)인지 확인하세요.',
+    ra_relay_cert_hint_rateLimited:
+      '인증 기관이 발급 수를 잠시 제한하고 있습니다. 다른 기관을 시도하거나 나중에 다시 시도합니다.',
+    ra_relay_cert_now: '지금 인증서 받기',
+    ra_relay_usage: '이번 달 트래픽',
+    ra_relay_throttled: '속도 제한',
+    ra_relay_throttled_hint:
+      '이번 달 중계 트래픽을 모두 사용해 다음 달 1일(UTC)까지 256 kbit/s로 제한됩니다. 실시간 데이터와 설정 변경은 되지만 기록 차트는 느리게 열립니다.',
+    ra_relay_ct: '인증서 감시',
+    ra_relay_ct_ok: '{date} 확인: 의심스러운 인증서 없음',
+    ra_relay_ct_pending: '아직 확인 안 함',
+    ra_relay_ct_error: '지난 확인에 실패했습니다. 나중에 다시 시도합니다',
+    ra_relay_ct_bad: '이 사이트가 요청하지 않은 인증서 {n}개 발견: 알림을 확인하세요',
+    'relay.notRegistered': '아직 클라우드 서버에 등록되지 않았습니다',
+    'relay.offline': '터널이 연결되지 않아 인증 기관이 이 컴퓨터에 접근할 수 없습니다',
+    'relay.certFailed': '인증서 발급에 실패했습니다. 원인은 위에 표시됩니다',
     NETWORK: '모니터 서비스에 연결할 수 없습니다',
     notify_preset_applied: '라우팅 프리셋을 적용했습니다',
     retention_days: '데이터 보존 기간(일)',
@@ -5454,6 +5637,26 @@ const I18N = {
       'Đăng nhập từ bên ngoài thất bại liên tiếp nhiều lần nên tạm thời bị khóa',
     'alm.solution.remote_login_failed_burst':
       'Nếu không phải bạn, có người đang đoán mật khẩu. Xem nhật ký đăng nhập trong Cài đặt → Truy cập từ xa và đổi mật khẩu mạnh hơn nếu cần. Đăng nhập trên máy này và trong LAN không bị khóa',
+    'alm.type.relay_tunnel_down': 'Mất đường hầm chuyển tiếp',
+    'alm.cause.relay_tunnel_down':
+      'Truy cập từ xa đang bật nhưng đường hầm tới máy chủ đám mây đã mất hơn 5 phút: không thể truy cập từ bên ngoài',
+    'alm.solution.relay_tunnel_down':
+      'Kiểm tra máy tính này có Internet và máy chủ đám mây còn chạy; xem trạng thái và lỗi trong Cài đặt → Truy cập từ xa. Đường hầm tự kết nối lại',
+    'alm.type.relay_cert_error': 'Không lấy được chứng chỉ chuyển tiếp',
+    'alm.cause.relay_cert_error':
+      'Việc cấp hoặc gia hạn chứng chỉ cho địa chỉ chuyển tiếp thất bại, hoặc chứng chỉ sẽ hết hạn trong vòng 7 ngày',
+    'alm.solution.relay_cert_error':
+      'Xem nguyên nhân trong Cài đặt → Truy cập từ xa. Nếu tổ chức cấp chứng chỉ không truy cập được, hãy kiểm tra đường hầm đang kết nối và bản ghi DNS *.relay của máy chủ đám mây (chỉ DNS, không proxy), rồi bấm "Lấy chứng chỉ ngay"',
+    'alm.type.relay_quota_warning': 'Sắp hết lưu lượng chuyển tiếp',
+    'alm.cause.relay_quota_warning':
+      'Lưu lượng qua máy chủ chuyển tiếp tháng này đã đạt 80%, hoặc đã hết và đang bị giới hạn tốc độ',
+    'alm.solution.relay_quota_warning':
+      'Khi bị giới hạn, dữ liệu trực tiếp và cài đặt vẫn dùng được; biểu đồ lịch sử tải chậm hơn. Tốc độ trở lại vào ngày 1 tháng sau (UTC)',
+    'alm.type.relay_cert_unexpected': 'Chứng chỉ không do trang này yêu cầu',
+    'alm.cause.relay_cert_unexpected':
+      'Nhật ký minh bạch chứng chỉ có một chứng chỉ cho địa chỉ chuyển tiếp mà khóa không phải của máy tính này. Có thể ai đó đang giả mạo trang này',
+    'alm.solution.relay_cert_unexpected':
+      'Tạm thời đừng đăng nhập từ bên ngoài. Trên máy tính này, đổi địa chỉ trong Cài đặt → Truy cập từ xa và nhờ quản trị viên máy chủ đám mây kiểm tra. Chi tiết cảnh báo có mã chứng chỉ trên crt.sh',
     pb_title: 'Đầu dò mạng',
     pb_sub:
       'Kiểm tra chủ động theo chu kỳ từ mạng của máy chủ này. Cảnh báo được tạo sau 3 lần thất bại liên tiếp khi mọi ping công cộng đều thất bại, một ping LAN thất bại hoặc đầu dò DNS kép thất bại.',
@@ -5724,6 +5927,33 @@ const I18N = {
     'relay.rateLimited': 'Đăng ký quá nhiều lần; vui lòng thử lại sau',
     'relay.off': 'Chuyển tiếp đám mây đang tắt',
     'relay.badRequest': 'Yêu cầu không đúng định dạng',
+    ra_ev_relay_cert_issued: 'Đã cấp chứng chỉ',
+    ra_ev_relay_cert_failed: 'Lấy chứng chỉ thất bại',
+    ra_ev_relay_cert_unexpected: 'Phát hiện chứng chỉ lạ',
+    ra_ev_relay_tunnel_up: 'Đường hầm đã kết nối',
+    ra_ev_relay_tunnel_down: 'Đường hầm bị ngắt',
+    ra_relay_renew_at: 'Tự gia hạn vào {date}',
+    ra_relay_cert_busy: 'Đang lấy chứng chỉ…',
+    ra_relay_cert_failed: 'Lần trước thất bại: {detail}',
+    ra_relay_cert_retry: 'Tự thử lại lúc {time}',
+    ra_relay_cert_hint_validation:
+      'Tổ chức cấp chứng chỉ không truy cập được địa chỉ này. Hãy kiểm tra đường hầm đang kết nối và bản ghi DNS *.relay của máy chủ đám mây (chỉ DNS, không proxy).',
+    ra_relay_cert_hint_rateLimited:
+      'Tổ chức cấp chứng chỉ đang tạm giới hạn số lượng; sẽ thử tổ chức còn lại hoặc thử lại sau.',
+    ra_relay_cert_now: 'Lấy chứng chỉ ngay',
+    ra_relay_usage: 'Tháng này',
+    ra_relay_throttled: 'Bị giới hạn',
+    ra_relay_throttled_hint:
+      'Đã dùng hết lưu lượng chuyển tiếp tháng này: tốc độ giới hạn 256 kbit/s đến ngày 1 tháng sau (UTC). Dữ liệu trực tiếp và cài đặt vẫn dùng được; biểu đồ lịch sử tải chậm.',
+    ra_relay_ct: 'Giám sát chứng chỉ',
+    ra_relay_ct_ok: 'Đã kiểm tra {date}: không có chứng chỉ lạ',
+    ra_relay_ct_pending: 'Chưa kiểm tra',
+    ra_relay_ct_error: 'Lần kiểm tra trước thất bại; sẽ thử lại',
+    ra_relay_ct_bad: 'Có {n} chứng chỉ không do trang này yêu cầu: xem cảnh báo',
+    'relay.notRegistered': 'Chưa đăng ký với máy chủ đám mây',
+    'relay.offline':
+      'Đường hầm chưa kết nối: tổ chức cấp chứng chỉ không truy cập được máy tính này',
+    'relay.certFailed': 'Lấy chứng chỉ thất bại; nguyên nhân hiển thị ở trên',
     NETWORK: 'Không thể kết nối tới dịch vụ giám sát',
     notify_preset_applied: 'Đã áp dụng mẫu định tuyến',
     retention_days: 'Thời gian lưu dữ liệu (ngày)',
@@ -6652,6 +6882,26 @@ const I18N = {
       'Les connexions depuis l’extérieur ont échoué de nombreuses fois d’affilée : la connexion à distance est bloquée un moment',
     'alm.solution.remote_login_failed_burst':
       'Si ce n’était pas vous, quelqu’un essaie de deviner le mot de passe. Consultez le journal des connexions dans Réglages → Accès à distance et choisissez un mot de passe plus fort si besoin. La connexion sur cet ordinateur et le réseau local n’est pas bloquée',
+    'alm.type.relay_tunnel_down': 'Tunnel du relais coupé',
+    'alm.cause.relay_tunnel_down':
+      "L'accès à distance est activé, mais le tunnel vers le serveur cloud est coupé depuis plus de 5 minutes : le site est injoignable de l'extérieur",
+    'alm.solution.relay_tunnel_down':
+      "Vérifiez que cet ordinateur a accès à Internet et que le serveur cloud fonctionne ; Paramètres → Accès à distance indique l'état et l'erreur. Le tunnel se reconnecte tout seul",
+    'alm.type.relay_cert_error': 'Échec du certificat du relais',
+    'alm.cause.relay_cert_error':
+      "L'obtention ou le renouvellement du certificat de l'adresse du relais a échoué, ou le certificat expire dans moins de 7 jours",
+    'alm.solution.relay_cert_error':
+      "Voyez la cause dans Paramètres → Accès à distance. Si l'autorité n'a pas pu joindre le site, vérifiez que le tunnel est connecté et que les enregistrements DNS *.relay du serveur cloud répondent (DNS seul, sans proxy), puis cliquez sur « Obtenir le certificat »",
+    'alm.type.relay_quota_warning': 'Trafic du relais presque épuisé',
+    'alm.cause.relay_quota_warning':
+      'Le trafic du mois via le relais a atteint 80 %, ou il est épuisé et bridé',
+    'alm.solution.relay_quota_warning':
+      "Une fois bridé, les données en direct et les paramètres fonctionnent toujours ; les graphiques d'historique se chargent plus lentement. La vitesse revient le 1er du mois suivant (UTC)",
+    'alm.type.relay_cert_unexpected': 'Certificat non demandé par ce site',
+    'alm.cause.relay_cert_unexpected':
+      "Les journaux de transparence des certificats contiennent un certificat pour l'adresse du relais dont la clé n'est pas celle de cet ordinateur. Quelqu'un se fait peut-être passer pour ce site",
+    'alm.solution.relay_cert_unexpected':
+      "Ne vous connectez pas de l'extérieur pour l'instant. Sur cet ordinateur, changez l'adresse dans Paramètres → Accès à distance et demandez à l'administrateur du serveur cloud de vérifier. Le détail de l'alerte donne le numéro du certificat sur crt.sh",
     pb_title: 'Sondes réseau',
     pb_sub:
       "Tests actifs envoyés à intervalle régulier depuis le réseau de ce serveur. Une alerte est déclenchée après 3 échecs consécutifs lorsque tous les pings publics échouent, qu'un ping LAN échoue ou qu'une sonde DNS double échoue.",
@@ -6942,6 +7192,33 @@ const I18N = {
     'relay.rateLimited': 'Trop d’enregistrements ; réessayez plus tard',
     'relay.off': 'Le relais cloud est désactivé',
     'relay.badRequest': 'Requête mal formée',
+    ra_ev_relay_cert_issued: 'Certificat délivré',
+    ra_ev_relay_cert_failed: 'Échec du certificat',
+    ra_ev_relay_cert_unexpected: 'Certificat inattendu détecté',
+    ra_ev_relay_tunnel_up: 'Tunnel connecté',
+    ra_ev_relay_tunnel_down: 'Tunnel coupé',
+    ra_relay_renew_at: 'Renouvelé automatiquement le {date}',
+    ra_relay_cert_busy: 'Obtention du certificat…',
+    ra_relay_cert_failed: 'Dernière demande échouée : {detail}',
+    ra_relay_cert_retry: 'Nouvel essai automatique à {time}',
+    ra_relay_cert_hint_validation:
+      "L'autorité de certification n'a pas pu joindre cette adresse. Vérifiez que le tunnel est connecté et que les enregistrements DNS *.relay du serveur cloud répondent (DNS seul, sans proxy).",
+    ra_relay_cert_hint_rateLimited:
+      "L'autorité de certification limite les émissions pour le moment ; l'autre est essayée, ou un nouvel essai aura lieu plus tard.",
+    ra_relay_cert_now: 'Obtenir le certificat',
+    ra_relay_usage: 'Ce mois-ci',
+    ra_relay_throttled: 'Bridé',
+    ra_relay_throttled_hint:
+      "Le trafic du relais de ce mois est épuisé : la vitesse est limitée à 256 kbit/s jusqu'au 1er du mois suivant (UTC). Les données en direct et les paramètres fonctionnent ; les graphiques d'historique se chargent lentement.",
+    ra_relay_ct: 'Surveillance des certificats',
+    ra_relay_ct_ok: 'Vérifié le {date} : aucun certificat inattendu',
+    ra_relay_ct_pending: 'Pas encore vérifié',
+    ra_relay_ct_error: 'La dernière vérification a échoué ; nouvel essai plus tard',
+    ra_relay_ct_bad: '{n} certificat(s) non demandé(s) par ce site : voir les alertes',
+    'relay.notRegistered': 'Pas encore enregistré auprès du serveur cloud',
+    'relay.offline':
+      "Le tunnel n'est pas connecté : l'autorité de certification ne peut pas joindre cet ordinateur",
+    'relay.certFailed': 'La demande de certificat a échoué ; la cause est indiquée plus haut',
     NETWORK: 'Impossible de joindre le service de surveillance',
     notify_preset_applied: 'Préréglage de routage appliqué',
     retention_days: 'Conservation des données (jours)',
@@ -7869,6 +8146,26 @@ const I18N = {
       'Anmeldungen von außerhalb sind mehrmals hintereinander fehlgeschlagen, daher ist die Fernanmeldung eine Zeit lang gesperrt',
     'alm.solution.remote_login_failed_burst':
       'Falls Sie es nicht waren, versucht jemand das Passwort zu erraten. Prüfen Sie das Anmeldeprotokoll unter Einstellungen → Fernzugriff und wählen Sie bei Bedarf ein stärkeres Passwort. Die Anmeldung an diesem Rechner und im LAN ist nicht gesperrt',
+    'alm.type.relay_tunnel_down': 'Relay-Tunnel getrennt',
+    'alm.cause.relay_tunnel_down':
+      'Fernzugriff ist eingeschaltet, aber der Tunnel zum Cloud-Server ist seit über 5 Minuten getrennt: Die Seite ist von außen nicht erreichbar',
+    'alm.solution.relay_tunnel_down':
+      'Prüfen Sie, ob dieser Rechner online ist und der Cloud-Server läuft; Einstellungen → Fernzugriff zeigt Status und Fehler. Der Tunnel verbindet sich selbst neu',
+    'alm.type.relay_cert_error': 'Relay-Zertifikat fehlgeschlagen',
+    'alm.cause.relay_cert_error':
+      'Das Zertifikat für die Relay-Adresse konnte nicht ausgestellt oder erneuert werden, oder es läuft in weniger als 7 Tagen ab',
+    'alm.solution.relay_cert_error':
+      'Den Grund zeigt Einstellungen → Fernzugriff. Konnte die Zertifizierungsstelle die Seite nicht erreichen, prüfen Sie, ob der Tunnel verbunden ist und die *.relay-DNS-Einträge des Cloud-Servers auflösen (nur DNS, kein Proxy), und klicken Sie dann auf „Zertifikat jetzt holen“',
+    'alm.type.relay_quota_warning': 'Relay-Volumen fast aufgebraucht',
+    'alm.cause.relay_quota_warning':
+      'Das Datenvolumen über das Relay hat diesen Monat 80 % erreicht oder ist aufgebraucht und gedrosselt',
+    'alm.solution.relay_quota_warning':
+      'Auch gedrosselt funktionieren Live-Daten und Einstellungen; Verlaufsdiagramme laden langsamer. Volle Geschwindigkeit ab dem 1. des nächsten Monats (UTC)',
+    'alm.type.relay_cert_unexpected': 'Zertifikat, das diese Seite nicht angefordert hat',
+    'alm.cause.relay_cert_unexpected':
+      'In den Certificate-Transparency-Logs steht ein Zertifikat für die Relay-Adresse, dessen Schlüssel nicht von diesem Rechner stammt. Jemand gibt sich möglicherweise als diese Seite aus',
+    'alm.solution.relay_cert_unexpected':
+      'Melden Sie sich vorerst nicht von außen an. Ändern Sie an diesem Rechner die Adresse unter Einstellungen → Fernzugriff und bitten Sie den Administrator des Cloud-Servers um Prüfung. Die Alarmdetails nennen die Zertifikatsnummer auf crt.sh',
     pb_title: 'Netzwerksonden',
     pb_sub:
       'Aktive Prüfungen in festen Abständen aus dem Netzwerk dieses Servers. Ein Alarm wird nach 3 Fehlschlägen in Folge ausgelöst, wenn alle öffentlichen Pings fehlschlagen, ein LAN-Ping fehlschlägt oder eine Dual-DNS-Sonde fehlschlägt.',
@@ -8153,6 +8450,33 @@ const I18N = {
     'relay.rateLimited': 'Zu viele Registrierungen; später erneut versuchen',
     'relay.off': 'Das Cloud-Relay ist aus',
     'relay.badRequest': 'Fehlerhafte Anfrage',
+    ra_ev_relay_cert_issued: 'Zertifikat ausgestellt',
+    ra_ev_relay_cert_failed: 'Zertifikat fehlgeschlagen',
+    ra_ev_relay_cert_unexpected: 'Unerwartetes Zertifikat gefunden',
+    ra_ev_relay_tunnel_up: 'Tunnel verbunden',
+    ra_ev_relay_tunnel_down: 'Tunnel getrennt',
+    ra_relay_renew_at: 'Wird am {date} automatisch erneuert',
+    ra_relay_cert_busy: 'Zertifikat wird geholt…',
+    ra_relay_cert_failed: 'Letzte Anfrage fehlgeschlagen: {detail}',
+    ra_relay_cert_retry: 'Neuer Versuch automatisch um {time}',
+    ra_relay_cert_hint_validation:
+      'Die Zertifizierungsstelle konnte diese Adresse nicht erreichen. Prüfen Sie, ob der Tunnel verbunden ist und die *.relay-DNS-Einträge des Cloud-Servers auflösen (nur DNS, kein Proxy).',
+    ra_relay_cert_hint_rateLimited:
+      'Die Zertifizierungsstelle begrenzt gerade neue Zertifikate; die andere wird versucht oder es wird später erneut versucht.',
+    ra_relay_cert_now: 'Zertifikat jetzt holen',
+    ra_relay_usage: 'Diesen Monat',
+    ra_relay_throttled: 'Gedrosselt',
+    ra_relay_throttled_hint:
+      'Das Relay-Volumen dieses Monats ist aufgebraucht: bis zum 1. des nächsten Monats (UTC) auf 256 kbit/s begrenzt. Live-Daten und Einstellungen funktionieren; Verlaufsdiagramme laden langsam.',
+    ra_relay_ct: 'Zertifikats\u00ADüberwachung',
+    ra_relay_ct_ok: 'Geprüft am {date}: keine unerwarteten Zertifikate',
+    ra_relay_ct_pending: 'Noch nicht geprüft',
+    ra_relay_ct_error: 'Die letzte Prüfung ist fehlgeschlagen; sie wird wiederholt',
+    ra_relay_ct_bad: '{n} Zertifikat(e), die diese Seite nicht angefordert hat: siehe Alarme',
+    'relay.notRegistered': 'Noch nicht beim Cloud-Server registriert',
+    'relay.offline':
+      'Der Tunnel ist nicht verbunden: Die Zertifizierungsstelle kann diesen Rechner nicht erreichen',
+    'relay.certFailed': 'Die Zertifikatsanfrage ist fehlgeschlagen; der Grund steht oben',
     NETWORK: 'Überwachungsdienst nicht erreichbar',
     notify_preset_applied: 'Weiterleitungsvorlage angewendet',
     retention_days: 'Datenaufbewahrung (Tage)',

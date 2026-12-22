@@ -573,6 +573,28 @@ CREATE INDEX IF NOT EXISTS idx_auth_log_ts ON auth_log(ts);
 - **Caddy**：`caddy:2.11.9` + `caddy-l4 v0.1.3`（`Dockerfile.caddy`）。⚠️ builder 镜像自带 `CADDY_VERSION` 环境变量，会盖过同名的构建参数，所以参数叫 `CADDY_TAG`。`docker-compose.yml` 里 `node` 和 `relay` 共用镜像 `slcloud-node:local`。
 - **验证**：站点端单元测试 13 个（帧、隧道、TLS 入口、区域和 Host、流控 1.5 MB、HTTP-01、重连、未知身份）；云端 `ops/relay-selftest.mjs` 28 项（已加入 `ops/selftest.sh`）；Docker 端到端 14 项：真实 Caddy（caddy-l4，内部 CA）→ relay 容器 → 隧道 → 站点。访客看到的是站点自己的证书（Caddy 没有解密），Caddy 访问日志里没有中继域名的记录；通过中继登录（密码 + TOTP）、读取、WebSocket 都正常，从中继关闭中继被拒绝（`local`）；云服务器自己的 HTTPS 站点和 80 → 443 跳转不受影响。
 
+**3b 的实现说明（2026-12-21 完成）**：
+
+- **ACME 客户端不用 `acme-client`**（改动 §6.1）：`acme-client` 5.4.0 会带进 axios、node-forge、@peculiar/x509，而且不把 CA 的问题类型和 `Retry-After` 交给调用方，§6.1.1 的规则又要用到这两样。所以在 `relay/acme-protocol.ts` 用 `node:crypto` 写了一个只做这件事的 RFC 8555 客户端：ES256 账户密钥、EAB（HS256）、HTTP-01、手写 DER 的 CSR（EC 和 RSA）、过期 nonce 重试。没有新增依赖。
+- **选 CA 的规则**都在 `relay/acme.ts`，和 §6.1.1 一致。补充两点：
+  - 被限额的 CA 记下 `blockedUntil`（至少 1 小时，或者按 `Retry-After`），到期前排到后面；
+  - 验证失败或者两家都失败才告警（`relay_cert_error`）；只试了 Let's Encrypt 的前两次失败只退避，不告警。
+- **申请时机**：隧道在线时才申请，因为 CA 要经隧道访问应答。时机有四个：每 5 分钟检查一次；隧道上线时；更换别名后（清掉旧名字的退避）；本机点"立即申请证书"（`POST /api/relay/cert`，`local`）。
+- **证书文件**：`cert.pem` 写新文件后改名替换，`tls.key` 不存在时生成 P-256。账户密钥是 `acme-letsencrypt.key` 和 `acme-zerossl.key`。账户 URL 和状态存在 `app_config.relay_acme`。
+- **EAB 接口**的请求体和注册接口一样用信封加密，所以也有防重放。签名内容是 `dw-relay-eab-v1|timestamp|pubkey`。
+- **证书透明度**：除了自己的域名，还查 `*.relay.<域名>` 的泛域名证书。本站从不申请泛域名证书，所以查到的都不是本站的，也会告警。`relay_cert_unexpected` 是一次性事件（pointInTime），每张证书只告警一次，因为这种情况不会自己消失。开机 5 分钟后第一次检查，之后每天一次，失败后 1 小时重试。
+- **流量配额**：
+  - relay 每次连上、每 5 分钟、跨过 80% 和 100% 时，在隧道上推送 `{type:'usage', month, used, limit, throttled}`。
+  - 限速同时作用在两个方向，共用一个令牌桶：访客 → 站点方向暂停读取访客数据；站点 → 访客方向按节奏写给访客，写完才把窗口还给站点。只延迟窗口不够：站点手里最多还有 256 KiB 窗口，端到端测试里第一版就没限住。
+  - GB 按 10^9 字节计。
+- **管理接口**放在 `node` 容器（和 `ADMIN_TOKEN` 的设备管理接口在一起），直接改 `relay.db`。relay 每 15 秒检查一次在线隧道的别名，被禁用或删除的就断开。删除后站点会自动重新注册，拿到新别名；要让站点进不来，用禁用。`relay_sites` 新增 `online` 列：旧库自动补上，relay 启动时全部清零。
+- **fail2ban**：没有新增规则。relay 进程自己按 IP 封禁（认证失败 10 次封 15 分钟），和现有 API 限流的做法一样（`ops/fail2ban-jail.local` 的说明）。
+- **未做**：`relay_pin_mismatch` 留到第四阶段（本地客户端）。服务器时间偏差检测仍未做。
+- **验证**：
+  - 站点端单元测试新增 20 个：CSR；ACME 协议对一个假 CA；选 CA 和退避的 8 种情况；证书透明度 3 个；流量通知。
+  - 云端自检从 28 项增加到 54 项。
+  - Docker 端到端 18 项：限额的假 Let's Encrypt，加上带 EAB 的 Pebble 当 ZeroSSL，证书经隧道签发，访客用 Pebble 根证书校验通过；超出配额后被限速；换地址后用同一家 CA、同一把私钥。
+
 **第四阶段：本地客户端接入和远程配置**（本仓库）
 
 1. 配对接口、API key（`read` 和 `admin` 两种范围）、key 的二次验证。

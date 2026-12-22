@@ -201,9 +201,60 @@ function remoteAuth() {
       if (!c) return '';
       if (c.ok) {
         const until = c.notAfter ? new Date(c.notAfter).toLocaleDateString() : '';
-        return tf('ra_relay_cert_ok', { date: until });
+        const ca = { letsencrypt: "Let's Encrypt", zerossl: 'ZeroSSL' }[this.relay?.acme?.ca];
+        return tf('ra_relay_cert_ok', { date: until }) + (ca ? ' · ' + ca : '');
       }
       return t('ra_relay_cert_' + (c.problem || 'missing'));
+    },
+
+    /** Get a certificate now, without waiting out the backoff (this computer only). */
+    async renewRelayCert() {
+      if (this.relayBusy) return;
+      this.relayBusy = true;
+      if (this.relay?.acme)
+        this.relay = { ...this.relay, acme: { ...this.relay.acme, busy: true } };
+      const r = await API.raw('POST', '/api/relay/cert');
+      this.relayBusy = false;
+      if (r.data) this.relay = r.data;
+      else await this._loadRelay();
+      if (r.error) raToast('error', errText(r.error));
+    },
+
+    relayDate(ts) {
+      return ts ? new Date(ts).toLocaleDateString() : '';
+    },
+
+    relayTime(ts) {
+      return ts ? new Date(ts).toLocaleString() : '';
+    },
+
+    relayCertError() {
+      const e = this.relay?.acme?.lastError;
+      if (!e) return '';
+      const ca = { letsencrypt: "Let's Encrypt", zerossl: 'ZeroSSL' }[e.ca] || '';
+      return (ca ? ca + ': ' : '') + (e.detail || e.type || '');
+    },
+
+    relayCertHint() {
+      const kind = this.relay?.acme?.lastError?.kind;
+      return kind === 'validation' || kind === 'rateLimited' ? t('ra_relay_cert_hint_' + kind) : '';
+    },
+
+    relayUsageText() {
+      const u = this.relay?.usage;
+      if (!u) return '';
+      const gb = (n) =>
+        n >= 1e9 ? (n / 1e9).toFixed(n >= 1e10 ? 0 : 1) + ' GB' : (n / 1e6).toFixed(0) + ' MB';
+      return gb(u.used) + ' / ' + gb(u.limit);
+    },
+
+    relayCtText() {
+      const c = this.relay?.ct;
+      if (!c) return '';
+      if (c.unexpected) return tf('ra_relay_ct_bad', { n: c.unexpected });
+      if (c.lastError && !c.lastOkAt) return t('ra_relay_ct_error');
+      if (!c.lastOkAt) return t('ra_relay_ct_pending');
+      return tf('ra_relay_ct_ok', { date: this.relayDate(c.lastOkAt) });
     },
 
     /** Sessions and the audit log: admin level, so from outside only after a step-up. */

@@ -34,6 +34,8 @@ export interface TunnelOptions {
   /** Called when the relay refuses our key: registration is needed. */
   onUnknownIdentity?: () => void;
   onState?: (s: TunnelStatus) => void;
+  /** A JSON message from the relay after login (usage, quota). */
+  onNotice?: (msg: Record<string, unknown>) => void;
   pingMs?: number;
   /** Pings in a row without a PONG before the tunnel is given up. */
   maxMissedPings?: number;
@@ -196,7 +198,16 @@ export class Tunnel {
         }
         return this.fail('unexpected login message');
       }
-      if (!isBinary) return; // notices from the relay (usage, quota): phase 3b
+      if (!isBinary) {
+        // Notices from the relay (monthly usage, quota). Never fatal.
+        try {
+          const msg = JSON.parse(data.toString('utf8')) as unknown;
+          if (msg && typeof msg === 'object') this.opts.onNotice?.(msg as Record<string, unknown>);
+        } catch {
+          /* not for us */
+        }
+        return;
+      }
       const f = decodeFrame(data);
       if (!f) return this.fail('malformed frame');
       if (f.type === FRAME.PING) return this.sendFrame(encodeFrame(FRAME.PONG, 0, f.payload));
