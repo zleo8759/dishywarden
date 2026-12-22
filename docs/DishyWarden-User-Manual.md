@@ -617,6 +617,15 @@ A central console can collect from a site that has remote access through the clo
 - **Connection test** tells apart a certificate that is not trusted, a changed key, a revoked pairing and a site that is not connected to the cloud server.
 - The agent token is not accepted through the cloud server.
 
+**Changing a site's settings from the console**
+
+On the console's _Settings_ page, pick the site under **Settings of**. The page then shows the site's alert rules, probes, notifications, cloud monitoring and data retention, and saving changes them on the site. A banner says which site you are changing. The device connection, remote access, position, service and update settings stay this computer's and are hidden.
+
+- The first change asks for a code from the **site's** Google Authenticator; after that, changes need no code for 10 minutes. Pairing counts as one code.
+- A site paired without _Allow changing the site's settings from this computer_ can be viewed but not changed. Pair it again to allow changes.
+- Leaving the settings page goes back to this computer's settings.
+- Every change made from outside the local network, whether by a console or by the administrator signed in through a browser, is written to the site's sign-in log: which settings, and by which client. Values such as passwords are never logged. The site also raises a **Settings changed from the internet** alert, at most once every 10 minutes for the same person or console.
+
 ---
 
 ## 16. Configuration File Reference

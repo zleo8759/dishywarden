@@ -31,6 +31,7 @@ import { registerStatic } from './static.js';
 import { checkConnectionOrigin, hostName, parseAllowedHosts } from './auth/request-origin.js';
 import { startRelay, stopRelay } from './relay/index.js';
 import { installAccessControl } from './auth/access.js';
+import { installRemoteChangeAudit } from './auth/config-audit.js';
 import { trustedProxies } from './auth/proxies.js';
 import { secretKey } from './auth/secret-key.js';
 import { startProbes, stopProbes } from './probes/index.js';
@@ -68,6 +69,8 @@ async function main(): Promise<void> {
   });
   // Before any route: the access hook only sees routes registered after it.
   installAccessControl(app);
+  // Settings changed from outside: audit log + remote_config_changed.
+  installRemoteChangeAudit(app);
   // Shutting down (stopped from the settings page, or by a signal): a browser
   // that reloads in these last moments gets the "service is not running" page
   // (the same one the service worker shows once nothing answers at all); API

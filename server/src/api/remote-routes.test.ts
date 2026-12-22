@@ -24,6 +24,8 @@ const { closeDb, getDb } = await import('../db/connection.js');
 const { base32Decode, totpAt } = await import('../auth/totp.js');
 const { parseKeyToken } = await import('../auth/api-keys.js');
 const remoteAuth = await import('../auth/remote-auth.js');
+const { installRemoteChangeAudit, resetRemoteChangeAlerts } =
+  await import('../auth/config-audit.js');
 
 after(() => {
   closeDb();
@@ -47,10 +49,19 @@ async function buildApp() {
     isTrustedProxy: proxy,
     onUndeclared: () => {},
   });
+  installRemoteChangeAudit(app);
   registerAuthRoutes(app);
   registerRemoteRoutes(app);
   app.get('/api/data', { config: { access: 'read' } }, async () => ({ data: 'data' }));
   app.put('/api/setting', { config: { access: 'admin' } }, async () => ({ data: 'saved' }));
+  app.put('/api/config/thing/:id', { config: { access: 'admin' } }, async () => ({ data: 'ok' }));
+  app.put('/api/config/refused', { config: { access: 'admin' } }, async () => ({
+    data: null,
+    error: 'validation.bad',
+  }));
+  app.post('/api/notifications/test', { config: { access: 'admin' } }, async () => ({
+    data: { ok: true },
+  }));
   await app.ready();
   return app;
 }
@@ -299,5 +310,56 @@ test('pairing counts toward the login limits', async () => {
   assert.equal(limited.json().error, 'auth.rateLimited');
   const noName = await pair(nextOutside(), ['read'], { clientName: '' });
   assert.equal(noName.json().error, 'auth.badClientName');
+  await app.close();
+});
+
+test('settings changed from outside: audit log with field names, one alert per series', async () => {
+  await setUp();
+  resetRemoteChangeAlerts();
+  getDb().prepare('DELETE FROM auth_log').run();
+  getDb().prepare("DELETE FROM alert_event WHERE type = 'remote_config_changed'").run();
+  const ip = nextOutside();
+  const { token, keyId } = (await pair(ip, ['read', 'admin'])).json().data;
+  const body = { smtpPassword: 'hunter2-secret', enabled: true };
+  for (let i = 0; i < 2; i++) {
+    const r = await from(app, ip, 'PUT', '/api/config/thing/p1', body, { key: token });
+    assert.equal(r.statusCode, 200, r.body);
+  }
+  // Not changes: refused by the route, a test push, a read, from the LAN or this computer.
+  await from(app, ip, 'PUT', '/api/config/refused', body, { key: token });
+  await from(app, ip, 'POST', '/api/notifications/test', {}, { key: token });
+  await from(app, ip, 'GET', '/api/data', undefined, { key: token });
+  await from(app, LAN, 'PUT', '/api/config/thing/p1', body, { key: token });
+  await from(app, LOCAL, 'PUT', '/api/config/thing/p1', body);
+
+  const rows = getDb()
+    .prepare("SELECT subject, zone, detail FROM auth_log WHERE event = 'config_changed'")
+    .all() as { subject: string; zone: string; detail: string }[];
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].subject, keyId);
+  assert.equal(rows[0].zone, 'remote');
+  assert.deepEqual(JSON.parse(rows[0].detail), {
+    route: 'PUT /api/config/thing/:id',
+    fields: ['smtpPassword', 'enabled'],
+    target: 'p1',
+    client: 'Office',
+  });
+  const alerts = () =>
+    getDb()
+      .prepare("SELECT payload_json FROM alert_event WHERE type = 'remote_config_changed'")
+      .all() as { payload_json: string }[];
+  assert.equal(alerts().length, 1);
+  const payload = JSON.parse(alerts()[0].payload_json);
+  assert.equal(payload.client, 'Office');
+  assert.equal(payload.ip, ip);
+  // Never a value.
+  assert.ok(
+    !JSON.stringify(rows).includes('hunter2') && !JSON.stringify(alerts()).includes('hunter2'),
+  );
+
+  // After the quiet period the next change alerts again.
+  resetRemoteChangeAlerts();
+  await from(app, ip, 'PUT', '/api/config/thing/p1', body, { key: token });
+  assert.equal(alerts().length, 2);
   await app.close();
 });
