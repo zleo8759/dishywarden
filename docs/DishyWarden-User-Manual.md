@@ -493,6 +493,13 @@ If the whole site loses power or internet, it cannot tell you so itself. With he
 
 The status shows _Report OK_, _Report failed_ or _No data yet_.
 
+_Refused: device secret mismatch_ means the heartbeat server already knows this dish under another install's secret. The server binds the first install that reports a dish to it, and refuses any other. This happens when another computer also runs DishyWarden for this dish, or when this computer was reinstalled or its data folder was deleted. The card shows the refused device ID:
+
+- If another install reports the same dish, keep only one of them.
+- If the old install is gone, give the device ID to the heartbeat server's operator and ask them to clear its binding.
+
+DishyWarden tries again every 30 minutes; saving the settings tries at once.
+
 ### 13.5 Software Online Update
 
 Shows the current version and when updates were last checked.
@@ -665,6 +672,7 @@ All settings are optional. To customise, copy `server/.env.example` (included in
 | "SSH authentication failed" / "SSH handshake failed"                 | Check host, port, user and credentials; make sure an SSH server is listening and is not blocking you (fail2ban, hosts.deny).                                                                                |
 | Satellites page is empty                                             | Set and lock your location in _Settings › General_. "Orbit data is not available yet" — wait and retry; the built-in snapshot is used until online data arrives.                                            |
 | Route trace is disabled                                              | Add and enable a **Traceroute** probe in _Settings › Alerting_.                                                                                                                                             |
+| Cloud heartbeat: _Refused: device secret mismatch_                   | Another install reports the same dish, or this one was reinstalled. Keep one install per dish, or ask the heartbeat server's operator to clear the device ID shown in the card (§13.4).                     |
 | Notifications are not received                                       | Check that outbound push is enabled, the channel is enabled, the severity floors and DND window allow it (see the **Effective matrix**), and that the alert type is not snoozed. Use **Test this channel**. |
 | New labels show as raw keys (e.g. `notify_delivery`) after an update | Reload the page (Ctrl+F5 / Cmd+Shift+R).                                                                                                                                                                    |
 | npm install: `node-gyp rebuild` failed                               | Reinstall with `--ignore-scripts`.                                                                                                                                                                          |

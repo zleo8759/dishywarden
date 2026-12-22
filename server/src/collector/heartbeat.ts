@@ -23,6 +23,7 @@ import {
   heartbeatIntervalS,
 } from '../heartbeat/payload.js';
 import { dishIdOf, onDishIdChange } from '../heartbeat/dish-identity.js';
+import { AuthLocks, isAuthRejection, type AuthLockInfo } from '../heartbeat/auth-lock.js';
 
 /**
  * Encrypted heartbeat reporting to the heartbeat server
@@ -76,6 +77,9 @@ let running = false;
 const registeredFp = new Map<string, string>();
 /** Server-suggested interval from the register response (seconds). */
 let serverIntervalS: number | null = null;
+/** Device IDs the server refused with 401 "device authentication failed":
+ *  tried again only every AUTH_RETRY_MS (see heartbeat/auth-lock.ts). */
+const authLocks = new AuthLocks();
 
 export interface HeartbeatStatus {
   registered: boolean;
@@ -98,8 +102,18 @@ export interface HeartbeatStatus {
     status: number | null;
     error: string | null;
   } | null;
+  /** The server refuses an active device's ID because its device secret does
+   *  not match the one bound to that ID: the same dish is reported by another
+   *  install, or this install lost its secret. null when no ID is refused. */
+  authLocked: AuthLockInfo | null;
 }
-const status: HeartbeatStatus = { registered: false, lastOkTs: null, report: null, reach: null };
+const status: HeartbeatStatus = {
+  registered: false,
+  lastOkTs: null,
+  report: null,
+  reach: null,
+  authLocked: null,
+};
 
 const NOT_CONNECTED = 'waiting for a successful gRPC connection to the dish';
 
@@ -125,6 +139,10 @@ function notConnectedReport(): void {
 }
 
 export function getHeartbeatStatus(): HeartbeatStatus {
+  const codes = connectedGroupIds()
+    .map((id) => runWithDevice(id, () => getActiveDevice()?.code ?? null))
+    .filter((c): c is string => !!c);
+  status.authLocked = authLocks.info(codes);
   return status;
 }
 
@@ -342,6 +360,8 @@ async function ensureRegistered(base: string): Promise<boolean> {
   if (reg.fingerprint === registeredFp.get(device.groupId)) return true;
   const r = await post(endpoint(base, REGISTER_PATH), reg.body, base);
   record('register', r);
+  if (isAuthRejection(r)) authLocks.reject(device.code, Date.now());
+  else if (r.ok) authLocks.accept(device.code);
   // A server that cannot open our message may have a new key: ask again, so
   // the next attempt uses it.
   if (r.status === 400 || r.status === 401 || r.status === 403) {
@@ -364,11 +384,33 @@ async function sendHeartbeat(base: string): Promise<PostResult> {
     forgetRegistration();
     lastRunTs = 0;
   }
+  // Our secret no longer matches the one bound to this device ID (the
+  // operator cleared it and another install bound first): register again
+  // later, which tells whether the ID is still refused.
+  const code = getActiveDevice()?.code;
+  if (isAuthRejection(r) && code) {
+    authLocks.reject(code, Date.now());
+    forgetRegistration();
+  }
   return r;
 }
 
 /** One reporting cycle of the current device: register when needed, then heartbeat. */
 async function runCycle(base: string): Promise<PostResult | null> {
+  // A refused device ID waits AUTH_RETRY_MS between attempts: retrying every
+  // interval cannot fix it (only the server operator can) and floods the
+  // server. The last report (the 401) stays as the status.
+  const code = getActiveDevice()?.code;
+  if (code && authLocks.blocked(code, Date.now())) {
+    status.report = {
+      ts: Date.now(),
+      ok: false,
+      kind: 'register',
+      status: 401,
+      error: 'device authentication failed',
+    };
+    return null;
+  }
   if (!(await ensureRegistered(base))) return null;
   return sendHeartbeat(base);
 }
@@ -398,6 +440,8 @@ export async function registerNow(): Promise<{
   error: string | null;
 }> {
   forgetRegistration();
+  // Saving the settings is the user's way to try a refused device ID now.
+  authLocks.retryNow(Date.now());
   // Groups whose dish has not answered yet register by themselves once it does.
   const ids = connectedGroupIds();
   if (!ids.length) {
@@ -540,4 +584,5 @@ export function stopHeartbeatMonitor(): void {
   }
   stopDishListener?.();
   stopDishListener = null;
+  authLocks.clear();
 }

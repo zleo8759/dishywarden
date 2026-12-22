@@ -560,6 +560,9 @@ const I18N = {
     hb_stat_ok: '上报正常',
     hb_stat_fail: '上报失败',
     hb_stat_registered: '已注册',
+    hb_stat_locked: '上报被拒：设备密钥不符',
+    cm_auth_locked:
+      '云端拒绝了设备 {id}：这台天线已由另一个 DishyWarden 安装上报，或者本机重装后设备密钥变了。请只保留一个上报这台天线的安装；如果原来的安装已经不在了，请联系云服务器运维解除这个设备的绑定。每 30 分钟自动重试一次（下次 {t}），保存推送设置可立即重试。',
 
     /* ---- geo ---- */
     geo_prompt: '需要精准定位以渲染卫星雷达',
@@ -1818,6 +1821,9 @@ const I18N = {
     hb_stat_ok: 'Report OK',
     hb_stat_fail: 'Report failed',
     hb_stat_registered: 'registered',
+    hb_stat_locked: 'Refused: device secret mismatch',
+    cm_auth_locked:
+      "The cloud server refuses device {id}: this dish is already reported by another DishyWarden install, or this install was reinstalled and its device secret changed. Keep only one install reporting this dish; if the old install is gone, ask the cloud server operator to clear this device's binding. Retried every 30 minutes (next at {t}); save the push settings to retry now.",
     geo_prompt: 'Precise location is required to render the satellite radar',
     geo_grant: 'Click to authorize current location',
     geo_loading: 'Getting location…',
@@ -2693,6 +2699,9 @@ const I18N = {
     hb_nokey:
       'クラウドから公開鍵をまだ取得できていないため、報告できません。公開鍵は自動で取得されます。ネットワークを確認してもう一度お試しください。',
     hb_stat_registered: '登録済み',
+    hb_stat_locked: '拒否：デバイスシークレット不一致',
+    cm_auth_locked:
+      'クラウドサーバーがデバイス {id} を拒否しています。このディッシュは別の DishyWarden インストールから報告されているか、再インストールでデバイスシークレットが変わりました。このディッシュを報告するインストールを 1 つだけにしてください。元のインストールがもう無い場合は、クラウドサーバーの運用者にこのデバイスの紐付け解除を依頼してください。30 分ごとに再試行します（次回 {t}）。プッシュ設定を保存すると今すぐ再試行します。',
     'validation.hbUrl': 'ハートビートサーバーの URL は https:// で始まる必要があります',
     more_controls: 'その他の操作',
     open_navigation: 'ナビゲーションを開く',
@@ -4011,6 +4020,9 @@ const I18N = {
     hb_nokey:
       '클라우드에서 공개 키를 아직 받지 못해 보고할 수 없습니다. 공개 키는 자동으로 받아옵니다. 네트워크를 확인한 뒤 다시 시도하세요.',
     hb_stat_registered: '등록됨',
+    hb_stat_locked: '거부됨: 기기 비밀값 불일치',
+    cm_auth_locked:
+      '클라우드 서버가 기기 {id}을(를) 거부합니다. 이 디시는 다른 DishyWarden 설치에서 이미 보고하고 있거나, 재설치로 기기 비밀값이 바뀌었습니다. 이 디시를 보고하는 설치는 하나만 남기세요. 이전 설치가 더 이상 없다면 클라우드 서버 운영자에게 이 기기의 연결 해제를 요청하세요. 30분마다 다시 시도합니다(다음 {t}). 푸시 설정을 저장하면 바로 다시 시도합니다.',
     'validation.hbUrl': '하트비트 서버 URL은 https:// 로 시작해야 합니다',
     more_controls: '기타 컨트롤',
     open_navigation: '탐색 메뉴 열기',
@@ -5320,6 +5332,9 @@ const I18N = {
     hb_nokey:
       'Chưa lấy được khóa công khai từ đám mây nên chưa thể báo cáo. Khóa được lấy tự động; hãy kiểm tra mạng rồi thử lại.',
     hb_stat_registered: 'đã đăng ký',
+    hb_stat_locked: 'Bị từ chối: khóa bí mật thiết bị không khớp',
+    cm_auth_locked:
+      'Máy chủ đám mây từ chối thiết bị {id}: chảo này đã được một bản cài DishyWarden khác báo cáo, hoặc bản cài này đã được cài lại nên khóa bí mật thiết bị đã đổi. Chỉ giữ một bản cài báo cáo chảo này; nếu bản cài cũ không còn, hãy nhờ người vận hành máy chủ đám mây gỡ liên kết của thiết bị này. Tự thử lại mỗi 30 phút (lần tới {t}); lưu cài đặt đẩy để thử lại ngay.',
     'validation.hbUrl': 'URL máy chủ nhịp tim phải bắt đầu bằng https://',
     more_controls: 'Thêm điều khiển',
     open_navigation: 'Mở điều hướng',
@@ -6645,6 +6660,9 @@ const I18N = {
     hb_nokey:
       'La clé publique n’a pas encore été obtenue auprès du cloud ; rien ne peut être envoyé. Elle est récupérée automatiquement : vérifiez le réseau et réessayez.',
     hb_stat_registered: 'enregistré',
+    hb_stat_locked: "Refusé : secret de l'appareil différent",
+    cm_auth_locked:
+      "Le serveur cloud refuse l'appareil {id} : cette parabole est déjà signalée par une autre installation de DishyWarden, ou cette installation a été réinstallée et son secret a changé. Ne gardez qu'une installation qui signale cette parabole ; si l'ancienne n'existe plus, demandez à l'opérateur du serveur cloud de supprimer l'association de cet appareil. Nouvel essai toutes les 30 minutes (prochain à {t}) ; enregistrez les réglages de notification pour réessayer tout de suite.",
     'validation.hbUrl': 'L’URL du serveur de battements doit commencer par https://',
     more_controls: 'Plus de commandes',
     open_navigation: 'Ouvrir la navigation',
@@ -8025,6 +8043,9 @@ const I18N = {
     hb_nokey:
       'Der öffentliche Schlüssel wurde noch nicht aus der Cloud abgerufen, daher kann nichts gemeldet werden. Er wird automatisch abgerufen; prüfen Sie das Netzwerk und versuchen Sie es erneut.',
     hb_stat_registered: 'registriert',
+    hb_stat_locked: 'Abgelehnt: Geräte-Secret passt nicht',
+    cm_auth_locked:
+      'Der Cloud-Server lehnt das Gerät {id} ab: Diese Schüssel wird bereits von einer anderen DishyWarden-Installation gemeldet, oder diese Installation wurde neu installiert und ihr Geräte-Secret hat sich geändert. Lassen Sie nur eine Installation diese Schüssel melden; gibt es die alte Installation nicht mehr, bitten Sie den Betreiber des Cloud-Servers, die Bindung dieses Geräts aufzuheben. Neuer Versuch alle 30 Minuten (nächster um {t}); Speichern der Push-Einstellungen versucht es sofort.',
     'validation.hbUrl': 'Die URL des Heartbeat-Servers muss mit https:// beginnen',
     more_controls: 'Weitere Bedienelemente',
     open_navigation: 'Navigation öffnen',
