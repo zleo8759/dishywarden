@@ -4,6 +4,37 @@
 
 ## Recently completed
 
+### Remote access phase 4b: the settings of a paired site, and `remote_config_changed`
+
+Phase 4b of `docs/superpowers/plans/2026-12-18-remote-access.md`. The plan's 4b notes have the details and deviations.
+
+- **Site settings view** (client):
+  - A "Settings of" picker on the settings page lists this computer and every site paired through the relay.
+  - With a site picked, the existing forms send their requests to `/api/agent/remote/<group>/site/<path>` (`api/site-routes.ts`). This server sends them on with the pairing's key over the pinned connection, and passes the reply back.
+  - The forwarded settings are alert rules, probes, notifications, the cloud heartbeat and retention. The sections that belong to this computer are hidden: device connection, remote access, observer position, service and updates.
+  - A banner names the site and shows how long its code is valid; it says "view only" for a read-only pairing. If the site cannot be reached it shows why, with a Retry button, and the forms are hidden.
+  - Leaving the settings page goes back to this computer.
+- **Route allow list**: `SITE_ROUTES` exists in `core/api.js` and in `site-routes.ts`, and a unit test keeps the two equal. Any other route gets 403 `site.notAllowed` and is never sent.
+- **The site's step-up**: the site's `auth.stepUpRequired` is passed on as `site.stepUpRequired`. The step-up dialog then asks for the SITE's code and names the site; the code goes to the site's `/api/auth/step-up`, and the change is retried.
+- **`remote_config_changed`** (site, `auth/config-audit.ts`): every successful remote-zone `admin` change, by a signed-in administrator or a paired key, is written to the audit log as `config_changed`. The entry records the route, the top-level field names (never values), the `:id` and the client name. An info alert is raised once per person or client per 10 minutes. Tests and "run now" actions do not count. The sign-in log shows the area changed and by which client.
+- Strings in 7 languages; alert texts regenerated.
+- **Verification**:
+  - `npm run check`: 384/384 (4 new tests):
+    - the page and server route lists match;
+    - allowed and refused routes;
+    - the proxy against a fake site (key, query string, the site's errors passed on, step-up renamed, unlisted routes never sent, unknown group);
+    - the audit and alert (field names only; refused, test, LAN and local requests not logged; one alert per series).
+
+    `audit-markup` and `audit-frontend` pass.
+
+  - Docker end to end, 29/29: the 4a run plus 9 site-settings steps through the real relay:
+    - the site's alert rules read and changed;
+    - a step-up expired to 11 minutes, so the site asks for its code; a wrong code is refused and the right one lets the change through;
+    - an unlisted route is refused;
+    - the site's audit log has the two changes with field names and client name, and one `remote_config_changed`;
+    - a read-only pairing can view but not change.
+  - UI checked in zh/en/de screenshots: picker, banners (normal, read-only, unreachable) and the site step-up dialog. The scripted checks confirmed the save was retried after the code and sent to the site, that the local sections were hidden and nothing about the observer position was sent, and that leaving the page returns to this computer.
+
 ### Remote access phase 4a: pairing a client with a site through the relay
 
 Phase 4a of `docs/superpowers/plans/2026-12-18-remote-access.md` (implementation notes and deviations are in the plan). 4b adds the "site settings" view and `remote_config_changed`.

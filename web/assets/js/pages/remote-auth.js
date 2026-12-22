@@ -41,12 +41,13 @@ function remoteAuth() {
     stepUpCode: '',
     stepUpErr: null,
     stepUpBusy: false,
+    stepUpSite: '', // the code is for this paired site (site settings view), '' = this server
     _stepUpResolve: null,
 
     /* ---- who is looking ---- */
 
     async _initAuth() {
-      API.setStepUpHandler(() => this.askStepUpCode());
+      API.setStepUpHandler((site) => this.askStepUpCode(site));
       await this._loadAuthState();
     },
 
@@ -54,6 +55,13 @@ function remoteAuth() {
       const r = await API.raw('GET', '/api/auth/state');
       if (!r.error) this.auth = r.data;
       return this.auth;
+    },
+
+    /** The step-up dialog's hint: this server, or which site the code is for. */
+    stepUpHint() {
+      if (!this.stepUpSite) return t('ra_stepup_hint');
+      const g = (this.deviceGroups || []).find((x) => x.id === this.stepUpSite);
+      return tf('site_stepup_hint', { name: g ? g.name : this.stepUpSite });
     },
 
     /** Signed in with a session (only then is there anything to sign out of). */
@@ -68,7 +76,8 @@ function remoteAuth() {
 
     /* ---- step-up ---- */
 
-    askStepUpCode() {
+    askStepUpCode(site) {
+      this.stepUpSite = site || '';
       this.stepUpCode = '';
       this.stepUpErr = null;
       this.stepUpOpen = true;
@@ -82,7 +91,9 @@ function remoteAuth() {
       if (this.stepUpBusy) return;
       this.stepUpBusy = true;
       this.stepUpErr = null;
-      const r = await API.raw('POST', '/api/auth/step-up', { code: this.stepUpCode }, true);
+      const site = this.stepUpSite;
+      const path = site ? API.sitePath(site, '/api/auth/step-up') : '/api/auth/step-up';
+      const r = await API.raw('POST', path, { code: this.stepUpCode }, true);
       this.stepUpBusy = false;
       if (r.error) {
         this.stepUpErr = r.error;
@@ -90,7 +101,8 @@ function remoteAuth() {
         return;
       }
       this.stepUpOpen = false;
-      this._loadAuthState();
+      if (site) this._loadSiteKey?.();
+      else this._loadAuthState();
       this._stepUpResolve?.(true);
       this._stepUpResolve = null;
     },
@@ -400,7 +412,27 @@ function remoteAuth() {
     authEventText(e) {
       const key = 'ra_ev_' + e.event;
       const s = t(key);
-      return s === key ? e.event : s;
+      const text = s === key ? e.event : s;
+      const d = e.detail;
+      if (e.event !== 'config_changed' || !d || !d.route) return text;
+      const who = d.client ? ' (' + d.client + ')' : '';
+      return text + ': ' + this.configAreaText(d.route) + who;
+    },
+
+    /** "PUT /api/config/alert-rules" → the settings section it belongs to. */
+    configAreaText(route) {
+      const path = String(route).split(' ')[1] || '';
+      const areas = [
+        ['/api/config/alert-rules', 'ar_title'],
+        ['/api/notifications', 'notify_title'],
+        ['/api/probes', 'pb_title'],
+        ['/api/config/heartbeat', 'cm_title'],
+        ['/api/config/retention', 'mod_global'],
+        ['/api/devices', 'conn_groups'],
+        ['/api/alerts', 'nav_alerts'],
+      ];
+      const hit = areas.find(([p]) => path.startsWith(p));
+      return hit ? t(hit[1]) : route;
     },
 
     authZoneText(z) {

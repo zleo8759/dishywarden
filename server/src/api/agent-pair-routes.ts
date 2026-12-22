@@ -16,10 +16,12 @@ import {
   probeCertificate,
   type ProbedCert,
 } from '../grpc/agent-transport.js';
+import { unseal } from '../auth/seal.js';
+import type { DeviceGroup } from '../db/schema.js';
 
 /**
  * Pairing this server with a site through the cloud relay (remote-access
- * design §5.4 steps 1–3, §11 "添加远程站点"), as the device group form does it:
+ * design §5.4 steps 1–3, §11, "Add a remote site"), as the device group form does it:
  *
  * 1. `POST /api/agent/remote/probe { url }` — connect, check the certificate
  *    against the public CAs, and show its key fingerprint for the person to
@@ -56,6 +58,13 @@ export function takePairing(id: unknown): Pairing | null {
   return p && Date.now() - p.createdAt < PAIRING_TTL_MS ? p : null;
 }
 
+/** The relay spec of a stored group (its key unsealed), or null when it is not paired. */
+export function storedRelaySpec(g: DeviceGroup | undefined): AgentSpec | null {
+  if (!g?.agentUrl || !g.agentKey) return null;
+  const key = unseal(g.agentKey);
+  return key ? { name: g.name, url: g.agentUrl, key, pin: g.agentPin } : null;
+}
+
 /** Give a key back to the site, best effort (a deleted or re-paired group). */
 export async function unpairQuietly(spec: AgentSpec): Promise<void> {
   if (!spec.url || !spec.key) return;
@@ -80,7 +89,7 @@ function sweep(): void {
 }
 
 /** The reply for a failed step: the site's own error key when it gave one. */
-function failure(e: unknown) {
+export function failure(e: unknown) {
   if (e instanceof PinMismatchError)
     return { data: null, error: 'pair.pinChanged', errorParams: { actual: e.actual } };
   if (e instanceof AgentReplyError) return { data: null, error: e.key };

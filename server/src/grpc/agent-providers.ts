@@ -222,6 +222,32 @@ export function agentPost<T>(
   return agentCall<T>(s, 'POST', path, { remoteId, body: body ?? {} });
 }
 
+/**
+ * A call whose reply is passed on as it is (the site settings view,
+ * api/site-routes.ts): the status and body come back unparsed. Failing to
+ * reach the site, or a changed certificate key, still throws.
+ */
+export async function agentForward(
+  s: AgentSpec,
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<HttpResult> {
+  try {
+    const res = await httpRequest(new URL(baseUrl(s) + path), {
+      method,
+      headers: agentHeaders(s),
+      body,
+      pin: s.url ? s.pin : undefined,
+    });
+    notePin(s, null);
+    return res;
+  } catch (e) {
+    notePin(s, e);
+    throw e;
+  }
+}
+
 /** Any call, for the pairing and unpairing routes. */
 export function agentRequest<T>(
   s: AgentSpec,

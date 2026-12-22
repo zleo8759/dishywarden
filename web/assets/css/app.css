@@ -3056,6 +3056,41 @@ input[type='range'] {
   flex: 0 0 110px;
 }
 
+/* Settings page: whose settings (this server or a paired site). */
+.site-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--sl-text-dim);
+}
+
+.site-picker select {
+  max-width: 420px;
+}
+
+.site-banner {
+  border: 1px solid var(--sl-warn);
+  background: rgba(245, 158, 11, 0.08);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.site-banner-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.site-banner-title i {
+  color: var(--sl-warn);
+}
+
 .pair-check {
   display: flex;
   gap: 8px;

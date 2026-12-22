@@ -148,6 +148,11 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       '已开启远程访问，但与云服务器的隧道已断开超过 5 分钟，从外部暂时无法访问',
       '检查这台电脑能否上网、云服务器是否正常；在设置 → 远程访问中查看连接状态和错误信息。隧道会自动重连',
     ],
+    remote_config_changed: [
+      '外网修改了设置',
+      '有人从外网（登录的管理员或配对的客户端）修改了本机的设置',
+      '如果不是你本人或你配对的电脑改的，请在设置 → 远程访问查看审计日志，吊销对应的客户端或退出所有设备，并修改管理员密码。',
+    ],
     remote_login: [
       '外网登录',
       '有人从外网用管理员账户登录了本机',
@@ -385,6 +390,11 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'Cloud relay tunnel down',
       'Remote access is on, but the tunnel to the cloud server has been down for more than 5 minutes: the site cannot be reached from outside',
       'Check that this computer is online and the cloud server is up; Settings → Remote access shows the state and the error. The tunnel reconnects by itself',
+    ],
+    remote_config_changed: [
+      'Settings changed from the internet',
+      'Someone outside the local network (the signed-in administrator or a paired client) changed the settings of this computer',
+      'If it was not you or a computer you paired, check the audit log under Settings › Remote access, sign out the client or every device, and change the administrator password.',
     ],
     remote_login: [
       'Sign-in from the internet',
@@ -660,6 +670,11 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'リモートアクセスはオンですが、クラウドサーバーとのトンネルが 5 分以上切れています。外部からアクセスできません',
       'このコンピューターがインターネットにつながっているか、クラウドサーバーが動いているか確認してください。設定 → リモートアクセスで状態とエラーを確認できます。トンネルは自動で再接続します',
     ],
+    remote_config_changed: [
+      '外部から設定が変更されました',
+      'ローカルネットワークの外から（ログインした管理者またはペアリングしたクライアントが）このコンピューターの設定を変更しました',
+      '自分やペアリングしたコンピューターによる変更でない場合は、設定 › リモートアクセスで監査ログを確認し、該当クライアントまたはすべてのデバイスをサインアウトして、管理者パスワードを変更してください。',
+    ],
     remote_login: [
       'インターネットからのログイン',
       'ローカルネットワーク外から管理者アカウントにログインがありました',
@@ -929,6 +944,11 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       '클라우드 중계 터널 끊김',
       '원격 접속이 켜져 있지만 클라우드 서버와의 터널이 5분 넘게 끊겨 외부에서 접속할 수 없습니다',
       '이 컴퓨터가 인터넷에 연결되어 있는지, 클라우드 서버가 정상인지 확인하세요. 설정 → 원격 접속에서 상태와 오류를 볼 수 있습니다. 터널은 자동으로 다시 연결됩니다',
+    ],
+    remote_config_changed: [
+      '외부에서 설정이 변경됨',
+      '로컬 네트워크 밖에서(로그인한 관리자 또는 페어링된 클라이언트가) 이 컴퓨터의 설정을 변경했습니다',
+      '본인이나 페어링한 컴퓨터가 변경한 것이 아니라면 설정 › 원격 접근에서 감사 로그를 확인하고, 해당 클라이언트 또는 모든 기기를 로그아웃한 뒤 관리자 비밀번호를 변경하세요.',
     ],
     remote_login: [
       '인터넷에서 로그인',
@@ -1208,6 +1228,11 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'Truy cập từ xa đang bật nhưng đường hầm tới máy chủ đám mây đã mất hơn 5 phút: không thể truy cập từ bên ngoài',
       'Kiểm tra máy tính này có Internet và máy chủ đám mây còn chạy; xem trạng thái và lỗi trong Cài đặt → Truy cập từ xa. Đường hầm tự kết nối lại',
     ],
+    remote_config_changed: [
+      'Cài đặt bị thay đổi từ internet',
+      'Có người ở ngoài mạng nội bộ (quản trị viên đã đăng nhập hoặc một máy khách đã ghép nối) đã thay đổi cài đặt của máy này',
+      'Nếu không phải bạn hoặc máy bạn đã ghép nối, hãy xem nhật ký kiểm tra ở Cài đặt › Truy cập từ xa, đăng xuất máy khách đó hoặc mọi thiết bị, rồi đổi mật khẩu quản trị.',
+    ],
     remote_login: [
       'Đăng nhập từ Internet',
       'Có người đăng nhập tài khoản quản trị từ bên ngoài mạng cục bộ',
@@ -1486,6 +1511,11 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       "L'accès à distance est activé, mais le tunnel vers le serveur cloud est coupé depuis plus de 5 minutes : le site est injoignable de l'extérieur",
       "Vérifiez que cet ordinateur a accès à Internet et que le serveur cloud fonctionne ; Paramètres → Accès à distance indique l'état et l'erreur. Le tunnel se reconnecte tout seul",
     ],
+    remote_config_changed: [
+      'Paramètres modifiés depuis Internet',
+      "Quelqu'un hors du réseau local (l'administrateur connecté ou un client appairé) a modifié les paramètres de cet ordinateur",
+      "Si ce n'était ni vous ni un ordinateur que vous avez appairé, consultez le journal d'audit sous Paramètres › Accès à distance, déconnectez ce client ou tous les appareils, et changez le mot de passe administrateur.",
+    ],
     remote_login: [
       'Connexion depuis Internet',
       'Quelqu’un s’est connecté au compte administrateur depuis l’extérieur du réseau local',
@@ -1763,6 +1793,11 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'Relay-Tunnel getrennt',
       'Fernzugriff ist eingeschaltet, aber der Tunnel zum Cloud-Server ist seit über 5 Minuten getrennt: Die Seite ist von außen nicht erreichbar',
       'Prüfen Sie, ob dieser Rechner online ist und der Cloud-Server läuft; Einstellungen → Fernzugriff zeigt Status und Fehler. Der Tunnel verbindet sich selbst neu',
+    ],
+    remote_config_changed: [
+      'Einstellungen aus dem Internet geändert',
+      'Jemand außerhalb des lokalen Netzes (der angemeldete Administrator oder ein gekoppelter Client) hat die Einstellungen dieses Computers geändert',
+      'Wenn weder Sie noch ein gekoppelter Computer das waren: Prüfen Sie das Audit-Protokoll unter Einstellungen › Fernzugriff, melden Sie den Client oder alle Geräte ab und ändern Sie das Administratorpasswort.',
     ],
     remote_login: [
       'Anmeldung aus dem Internet',

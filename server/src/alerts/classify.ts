@@ -398,6 +398,16 @@ const LOOKUP: Record<string, AlertMeta> = {
     causeKey: 'alm.cause.relay_pin_mismatch',
     solutionKey: 'alm.solution.relay_pin_mismatch',
   },
+  // Settings changed from outside (auth/config-audit.ts): once per series of
+  // changes by the same administrator or paired client.
+  remote_config_changed: {
+    module: 'system',
+    level: 'info',
+    typeKey: 'alm.type.remote_config_changed',
+    causeKey: 'alm.cause.remote_config_changed',
+    solutionKey: 'alm.solution.remote_config_changed',
+    pointInTime: true,
+  },
   // relay (relay/index.ts): remote access through the cloud relay
   relay_tunnel_down: {
     module: 'system',

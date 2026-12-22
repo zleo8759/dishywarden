@@ -143,7 +143,6 @@ import {
   agentPost,
   clearAgentPinMismatch,
   ensureRemoteGroupActive,
-  type AgentSpec,
 } from '../grpc/agent-providers.js';
 import { generateAgentToken } from '../auth/agent-access.js';
 import { fetchStarlinkTle } from '../tle/fetcher.js';
@@ -157,10 +156,16 @@ import type { DeviceGroup } from '../db/schema.js';
 import { registerAuthRoutes } from './auth-routes.js';
 import { registerRelayRoutes } from './relay-routes.js';
 import { registerRemoteRoutes } from './remote-routes.js';
-import { registerAgentPairRoutes, takePairing, unpairQuietly } from './agent-pair-routes.js';
+import {
+  registerAgentPairRoutes,
+  storedRelaySpec,
+  takePairing,
+  unpairQuietly,
+} from './agent-pair-routes.js';
+import { registerSiteRoutes } from './site-routes.js';
 import { PinMismatchError, normalizeSiteUrl, probeCertificate } from '../grpc/agent-transport.js';
 import { closeLive, liveState } from '../grpc/agent-live.js';
-import { seal, unseal } from '../auth/seal.js';
+import { seal } from '../auth/seal.js';
 
 const obstructionProvider = createObstructionMapProvider();
 // historyProvider + routerStatusProvider are the shared TTL-cached singletons
@@ -409,13 +414,6 @@ function resolveRelayFields(
   return { ok: true, fields: none };
 }
 
-/** The relay spec of a stored group, for giving its key back. */
-function storedRelaySpec(g: DeviceGroup | undefined): AgentSpec | null {
-  if (!g?.agentUrl || !g.agentKey) return null;
-  const key = unseal(g.agentKey);
-  return key ? { name: g.name, url: g.agentUrl, key, pin: g.agentPin } : null;
-}
-
 /** A device group with secrets stripped and replaced by presence flags, for the
  *  GET /api/devices response. The edit form reads the flags to show "saved; leave
  *  blank to keep" without ever receiving the saved password / private key / agent token. */
@@ -529,6 +527,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   registerRelayRoutes(app);
   registerRemoteRoutes(app);
   registerAgentPairRoutes(app);
+  // The settings of a paired site, through this server (api/site-routes.ts).
+  registerSiteRoutes(app);
 
   app.get('/api/version', { config: { access: 'public' } }, async () => ({
     data: { version: appVersion },

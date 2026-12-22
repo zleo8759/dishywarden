@@ -135,11 +135,12 @@ export function audit(
   }
 }
 
-/** A point-in-time server alert (remote_login, remote_login_failed_burst). */
-function alertEvent(
+/** A point-in-time server alert (remote_login, remote_login_failed_burst,
+ *  remote_config_changed). */
+export function alertEvent(
   type: string,
   severity: 'info' | 'warning',
-  ctx: AuthContext,
+  ctx: Pick<AuthContext, 'ip' | 'now'>,
   extra: object,
 ): void {
   try {

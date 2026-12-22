@@ -26,6 +26,7 @@
     <script defer src="assets/js/pages/alert-tools.js"></script>
     <script defer src="assets/js/pages/remote-auth.js"></script>
     <script defer src="assets/js/pages/agent-pair.js"></script>
+    <script defer src="assets/js/pages/site-settings.js"></script>
     <script defer src="assets/vendor/qrcode.js"></script>
     <!-- alpinejs MUST stay LAST, after every dependency above.
      The vendored CDN build ends with `queueMicrotask(() => Alpine.start())`, so
@@ -1430,14 +1431,67 @@
               ></button>
             </div>
 
+            <!-- Whose settings: this server, or a site paired through the cloud relay
+                 (assets/js/pages/site-settings.js). -->
+            <div class="site-picker mb-16" x-show="siteChoices().length">
+              <label for="settings-site" x-text="t('site_picker')"></label>
+              <select
+                id="settings-site"
+                :value="settingsSite"
+                @change="selectSettingsSite($event.target.value)"
+              >
+                <option value="" x-text="t('site_this')"></option>
+                <template x-for="g in siteChoices()" :key="g.id">
+                  <option
+                    :value="g.id"
+                    :selected="g.id === settingsSite"
+                    x-text="tf('site_option', { name: g.name, host: relayHost(g) })"
+                  ></option>
+                </template>
+              </select>
+            </div>
+            <div class="site-banner mb-16" x-show="settingsSite">
+              <div class="site-banner-title">
+                <i class="fa-solid fa-satellite-dish"></i>
+                <span
+                  x-text="tf(siteKey && !siteCanWrite() ? 'site_banner_ro' : 'site_banner', { name: settingsSiteGroup()?.name || '', host: settingsSiteGroup() ? relayHost(settingsSiteGroup()) : '' })"
+                ></span>
+              </div>
+              <div class="text-xs text-muted" x-show="siteLoading" x-text="t('site_loading')"></div>
+              <template x-if="siteErr">
+                <div class="text-sm text-danger">
+                  <span x-text="siteErr"></span>
+                  <button
+                    type="button"
+                    class="btn btn-xs btn-secondary"
+                    @click="siteRetry()"
+                    x-text="t('site_retry')"
+                  ></button>
+                </div>
+              </template>
+              <template x-if="siteKey">
+                <div class="text-xs text-muted">
+                  <span
+                    x-show="siteCanWrite()"
+                    x-text="t('site_note') + ' ' + siteStepUpText()"
+                  ></span>
+                  <span
+                    x-show="!siteCanWrite()"
+                    class="text-warn"
+                    x-text="t('site_read_only')"
+                  ></span>
+                </div>
+              </template>
+            </div>
+
             <!-- ===== Tab 1: general ===== -->
-            <div x-show="setTab==='general'">
+            <div x-show="setTab==='general' && !siteBlocked()">
               <div class="text-xs text-muted mb-16" x-text="t('settings_note')"></div>
 
               <!-- Device connection (device groups: local gRPC / SSH tunnel / remote Agent).
                    First on the page: nothing else works until a device is connected. It
                    saves through its own dialogs, not the Save button below. -->
-              <div class="settings-section">
+              <div class="settings-section" x-show="!settingsSite">
                 <div class="section-title">
                   <i class="fa-solid fa-plug"></i><span x-text="t('conn_title')"></span>
                 </div>
@@ -1629,7 +1683,7 @@
               <!-- Remote access: the administrator account + Google Authenticator,
                    sessions and the login log (assets/js/pages/remote-auth.js). The
                    account and authenticator can only be changed on this computer. -->
-              <div class="settings-section" id="remote-access">
+              <div class="settings-section" id="remote-access" x-show="!settingsSite">
                 <div class="section-title">
                   <i class="fa-solid fa-user-shield"></i><span x-text="t('ra_title')"></span>
                 </div>
@@ -2158,7 +2212,7 @@
               </div>
 
               <!-- Observer Location -->
-              <div class="settings-section">
+              <div class="settings-section" x-show="!settingsSite">
                 <div class="section-title">
                   <i class="fa-solid fa-location-dot"></i><span x-text="t('geo_coords')"></span>
                 </div>
@@ -2223,9 +2277,9 @@
             <!-- /general -->
 
             <!-- ===== Tab 3: notifications & maintenance ===== -->
-            <div x-show="setTab==='ops'">
+            <div x-show="setTab==='ops' && !siteBlocked()">
               <!-- Backend service (stop) sits first on the tab, above the overview. -->
-              <div class="settings-section" id="ops-service">
+              <div class="settings-section" id="ops-service" x-show="!settingsSite">
                 <div class="section-title">
                   <i class="fa-solid fa-power-off"></i><span x-text="t('svc_title')"></span>
                 </div>
@@ -2254,7 +2308,12 @@
                   </span>
                   <span class="ops-chip-val" x-text="opsSummary('notify')"></span>
                 </button>
-                <button type="button" class="ops-chip" @click="opsJump('ops-update')">
+                <button
+                  type="button"
+                  class="ops-chip"
+                  x-show="!settingsSite"
+                  @click="opsJump('ops-update')"
+                >
                   <span class="ops-chip-head">
                     <span class="ops-dot" :class="opsDot('update')"></span>
                     <span x-text="t('upd_title')"></span>
@@ -2800,7 +2859,7 @@
                   </div>
                 </div>
               </div>
-              <div class="settings-section" id="ops-update">
+              <div class="settings-section" id="ops-update" x-show="!settingsSite">
                 <div class="section-title">
                   <i class="fa-solid fa-cloud-arrow-down"></i><span x-text="t('upd_title')"></span>
                 </div>
@@ -2902,8 +2961,8 @@
             <!-- Self-contained: its own state and save buttons (alert-tools.js), separate
                  from the notifications & maintenance tab's unsaved-changes tracking. -->
             <div
-              x-show="setTab==='alerting'"
-              x-effect="if (page==='settings' && setTab==='alerting') loadAlertingTab()"
+              x-show="setTab==='alerting' && !siteBlocked()"
+              x-effect="if (page==='settings' && setTab==='alerting' && !siteBlocked()) loadAlertingTab()"
             >
               <!-- Alert rules -->
               <div class="settings-section">
@@ -3657,7 +3716,7 @@
     >
       <div class="modal-box" style="max-width: 380px">
         <div class="modal-title" x-text="t('ra_stepup_title')"></div>
-        <p class="text-sm text-muted mb-12" x-text="t('ra_stepup_hint')"></p>
+        <p class="text-sm text-muted mb-12" x-text="stepUpHint()"></p>
         <form @submit.prevent="submitStepUp()">
           <input
             id="step-up-code"
@@ -3719,6 +3778,8 @@
           ...remoteAuth(),
           /* pairing an agent group through the cloud relay (assets/js/pages/agent-pair.js) */
           ...agentPair(),
+          /* the settings of a paired site (assets/js/pages/site-settings.js) */
+          ...siteSettings(),
           /* overview band / metric cards / status strip (assets/js/pages/dashboard.js) */
           ...dashboardTools(),
           /* ---- state ---- */
@@ -3974,6 +4035,7 @@
 
           navigate(p) {
             if (this.page === 'settings' && p !== 'settings' && !this._confirmLeaveOps()) return;
+            if (p !== 'settings') this.leaveSiteSettings();
             this.page = p;
             this.navOpen = false;
             this.controlsOpen = false;
@@ -5603,7 +5665,9 @@
 
           async saveSettings() {
             try {
-              if (this.obsLat != null && this.obsLon != null) {
+              // The site settings view does not show the position (it is this
+              // computer's, and the dashboard uses it).
+              if (!this.settingsSite && this.obsLat != null && this.obsLon != null) {
                 await API.put('/api/config/observer', { lat: this.obsLat, lon: this.obsLon });
               }
               // The endpoint takes { retentionDays } — the old {raw_days,archive_years}

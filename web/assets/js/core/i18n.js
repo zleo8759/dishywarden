@@ -735,6 +735,10 @@ const I18N = {
       '通过云中继接入的站点出示的证书公钥，和配对时记录的不一致。为防止被冒充，已停止连接这个站点',
     'alm.solution.relay_pin_mismatch':
       '先到站点本机的设置 → 远程访问查看现在的公钥指纹。和设备组列表里显示的新指纹一致（例如站点重装过），再点"核对并重新信任"；不一致就不要信任，联系站点的管理员',
+    'alm.type.remote_config_changed': '外网修改了设置',
+    'alm.cause.remote_config_changed': '有人从外网（登录的管理员或配对的客户端）修改了本机的设置',
+    'alm.solution.remote_config_changed':
+      '如果不是你本人或你配对的电脑改的，请在设置 → 远程访问查看审计日志，吊销对应的客户端或退出所有设备，并修改管理员密码。',
     pb_title: '网络探针',
     pb_sub:
       '从本服务器所在的网络按间隔主动探测。公网 Ping 全部失败、局域网 Ping 失败或双路 DNS 失败，连续 3 次即产生告警。',
@@ -1098,6 +1102,23 @@ const I18N = {
     pair_trusted: '已重新信任',
     pair_live_on: '实时推送：已连接',
     pair_live_off: '实时推送：未连接（改用轮询）',
+    site_picker: '设置对象',
+    site_this: '本机',
+    site_option: '站点 {name}（{host}）',
+    site_banner: '正在查看和修改站点「{name}」（{host}）的设置',
+    site_banner_ro: '正在查看站点「{name}」（{host}）的设置',
+    site_loading: '正在连接站点…',
+    site_retry: '重试',
+    site_note: '保存后立即在站点上生效，每次修改都会记入站点的审计日志。',
+    site_stepup_until: '站点的动态码验证有效至 {time}。',
+    site_stepup_needed: '修改前需要输入站点身份验证器的动态码，验证后 10 分钟内有效。',
+    site_read_only:
+      '这个配对只能查看，不能修改站点的设置。如需修改，请在设备组里重新配对，并勾选"允许从这台电脑修改站点的配置"。',
+    site_stepup_hint: '输入站点「{name}」的管理员身份验证器上的 6 位动态码。',
+    'site.notAllowed': '站点端设置视图不能修改这一项',
+    'site.notPaired': '这个设备组没有通过云中继配对站点',
+    'site.stepUpRequired': '站点要求输入动态码',
+    ra_ev_config_changed: '远程修改设置',
     NETWORK: '无法连接监控服务',
     notify_preset_applied: '已套用规则预设',
     retention_days: '数据保留天数',
@@ -1998,6 +2019,11 @@ const I18N = {
       'The site reached through the cloud relay presented a certificate key other than the one recorded when it was paired. To avoid an impostor, this server stopped connecting to it',
     'alm.solution.relay_pin_mismatch':
       'On the site itself, look up the current key fingerprint in Settings → Remote access. Only if it matches the new fingerprint shown in the device group list (the site was reinstalled, say) click "Check and trust"; otherwise do not trust it and contact the site\'s administrator',
+    'alm.type.remote_config_changed': 'Settings changed from the internet',
+    'alm.cause.remote_config_changed':
+      'Someone outside the local network (the signed-in administrator or a paired client) changed the settings of this computer',
+    'alm.solution.remote_config_changed':
+      'If it was not you or a computer you paired, check the audit log under Settings › Remote access, sign out the client or every device, and change the administrator password.',
     pb_title: 'Network probes',
     pb_sub:
       "Active checks sent on an interval from this server's network. An alert is raised after 3 failures in a row when every public ping fails, a LAN ping fails, or a dual DNS probe fails.",
@@ -2389,6 +2415,26 @@ const I18N = {
     pair_trusted: 'Trusted',
     pair_live_on: 'Live updates: connected',
     pair_live_off: 'Live updates: not connected (polling instead)',
+    site_picker: 'Settings of',
+    site_this: 'This computer',
+    site_option: 'Site {name} ({host})',
+    site_banner: 'Viewing and changing the settings of site "{name}" ({host})',
+    site_banner_ro: 'Viewing the settings of site "{name}" ({host})',
+    site_loading: 'Connecting to the site…',
+    site_retry: 'Retry',
+    site_note:
+      "Changes take effect on the site as soon as they are saved, and each one is written to the site's audit log.",
+    site_stepup_until: "The site's code is valid until {time}.",
+    site_stepup_needed:
+      "Changing a setting asks for a code from the site's authenticator; it is then valid for 10 minutes.",
+    site_read_only:
+      'This pairing can only view the site\'s settings. To change them, pair the device group again with "Allow changing the site\'s settings from this computer" ticked.',
+    site_stepup_hint:
+      'Enter the 6-digit code from the authenticator of the administrator of site "{name}".',
+    'site.notAllowed': 'This cannot be changed from the site settings view',
+    'site.notPaired': 'This device group is not paired with a site through the cloud relay',
+    'site.stepUpRequired': 'The site asks for a code',
+    ra_ev_config_changed: 'Settings changed from outside',
     NETWORK: 'Cannot reach the monitor service',
     notify_preset_applied: 'Routing preset applied',
     retention_days: 'Data retention (days)',
@@ -3400,6 +3446,11 @@ const I18N = {
       'クラウド中継経由のサイトが、ペアリング時に記録したものと違う証明書の鍵を提示しました。なりすまし防止のため、このサイトへの接続を止めました',
     'alm.solution.relay_pin_mismatch':
       'サイト本体の 設定 → リモートアクセス で現在の鍵のフィンガープリントを確認してください。デバイスグループ一覧に表示された新しいフィンガープリントと一致する場合（サイトを再インストールした等）だけ「確認して信頼」を押してください。一致しなければ信頼せず、サイトの管理者に連絡してください',
+    'alm.type.remote_config_changed': '外部から設定が変更されました',
+    'alm.cause.remote_config_changed':
+      'ローカルネットワークの外から（ログインした管理者またはペアリングしたクライアントが）このコンピューターの設定を変更しました',
+    'alm.solution.remote_config_changed':
+      '自分やペアリングしたコンピューターによる変更でない場合は、設定 › リモートアクセスで監査ログを確認し、該当クライアントまたはすべてのデバイスをサインアウトして、管理者パスワードを変更してください。',
     pb_title: 'ネットワークプローブ',
     pb_sub:
       'このサーバーのネットワークから一定間隔で能動的に検査します。公開 Ping がすべて失敗、LAN Ping が失敗、またはデュアル DNS が失敗し、3 回連続するとアラートを発生させます。',
@@ -3782,6 +3833,24 @@ const I18N = {
     pair_trusted: '信頼し直しました',
     pair_live_on: 'ライブ更新：接続中',
     pair_live_off: 'ライブ更新：未接続（ポーリングで取得）',
+    site_picker: '設定の対象',
+    site_this: 'このコンピューター',
+    site_option: 'サイト {name}（{host}）',
+    site_banner: 'サイト「{name}」（{host}）の設定を表示・変更しています',
+    site_banner_ro: 'サイト「{name}」（{host}）の設定を表示しています',
+    site_loading: 'サイトに接続しています…',
+    site_retry: '再試行',
+    site_note: '保存するとすぐにサイトに反映され、変更ごとにサイトの監査ログに記録されます。',
+    site_stepup_until: 'サイトのコード認証は {time} まで有効です。',
+    site_stepup_needed: '変更にはサイトの認証アプリのコードが必要です。認証後 10 分間有効です。',
+    site_read_only:
+      'このペアリングは表示のみで、サイトの設定は変更できません。変更するには、「このコンピューターからサイトの設定変更を許可する」にチェックを入れてデバイスグループを再ペアリングしてください。',
+    site_stepup_hint:
+      'サイト「{name}」の管理者の認証アプリに表示される 6 桁のコードを入力してください。',
+    'site.notAllowed': 'サイト設定ビューからは変更できない項目です',
+    'site.notPaired': 'このデバイスグループはクラウドリレー経由でサイトとペアリングされていません',
+    'site.stepUpRequired': 'サイトがコードを求めています',
+    ra_ev_config_changed: '外部から設定を変更',
     NETWORK: '監視サービスに接続できません',
     notify_preset_applied: 'ルーティングプリセットを適用しました',
     retention_days: 'データ保持期間（日）',
@@ -4694,6 +4763,11 @@ const I18N = {
       '클라우드 중계로 연결한 사이트가 페어링 때 기록한 것과 다른 인증서 키를 제시했습니다. 사칭을 막기 위해 이 사이트에 연결하지 않습니다',
     'alm.solution.relay_pin_mismatch':
       '사이트 컴퓨터의 설정 → 원격 접속에서 현재 키 지문을 확인하세요. 장치 그룹 목록에 표시된 새 지문과 같을 때만(사이트를 다시 설치한 경우 등) "확인 후 신뢰"를 누르세요. 다르면 신뢰하지 말고 사이트 관리자에게 연락하세요',
+    'alm.type.remote_config_changed': '외부에서 설정이 변경됨',
+    'alm.cause.remote_config_changed':
+      '로컬 네트워크 밖에서(로그인한 관리자 또는 페어링된 클라이언트가) 이 컴퓨터의 설정을 변경했습니다',
+    'alm.solution.remote_config_changed':
+      '본인이나 페어링한 컴퓨터가 변경한 것이 아니라면 설정 › 원격 접근에서 감사 로그를 확인하고, 해당 클라이언트 또는 모든 기기를 로그아웃한 뒤 관리자 비밀번호를 변경하세요.',
     pb_title: '네트워크 프로브',
     pb_sub:
       '이 서버의 네트워크에서 일정 간격으로 능동 검사를 수행합니다. 공용 Ping이 모두 실패하거나, LAN Ping 또는 이중 DNS가 3회 연속 실패하면 알림이 발생합니다.',
@@ -5069,6 +5143,24 @@ const I18N = {
     pair_trusted: '다시 신뢰했습니다',
     pair_live_on: '실시간 업데이트: 연결됨',
     pair_live_off: '실시간 업데이트: 연결 안 됨(폴링으로 대체)',
+    site_picker: '설정 대상',
+    site_this: '이 컴퓨터',
+    site_option: '사이트 {name}({host})',
+    site_banner: '사이트 "{name}"({host})의 설정을 보고 변경하는 중',
+    site_banner_ro: '사이트 "{name}"({host})의 설정을 보는 중',
+    site_loading: '사이트에 연결하는 중…',
+    site_retry: '다시 시도',
+    site_note: '저장하면 즉시 사이트에 적용되며, 변경할 때마다 사이트의 감사 로그에 기록됩니다.',
+    site_stepup_until: '사이트 코드 인증은 {time}까지 유효합니다.',
+    site_stepup_needed:
+      '설정을 변경하려면 사이트 인증 앱의 코드가 필요합니다. 인증 후 10분 동안 유효합니다.',
+    site_read_only:
+      '이 페어링은 보기 전용이라 사이트 설정을 변경할 수 없습니다. 변경하려면 "이 컴퓨터에서 사이트 설정 변경 허용"을 선택하고 장치 그룹을 다시 페어링하세요.',
+    site_stepup_hint: '사이트 "{name}" 관리자의 인증 앱에 표시된 6자리 코드를 입력하세요.',
+    'site.notAllowed': '사이트 설정 화면에서는 변경할 수 없는 항목입니다',
+    'site.notPaired': '이 장치 그룹은 클라우드 릴레이를 통해 사이트와 페어링되지 않았습니다',
+    'site.stepUpRequired': '사이트에서 코드를 요구합니다',
+    ra_ev_config_changed: '외부에서 설정 변경',
     NETWORK: '모니터 서비스에 연결할 수 없습니다',
     notify_preset_applied: '라우팅 프리셋을 적용했습니다',
     retention_days: '데이터 보존 기간(일)',
@@ -5993,6 +6085,11 @@ const I18N = {
       'Trạm kết nối qua máy chủ chuyển tiếp đám mây đưa ra khóa chứng chỉ khác với khóa đã ghi lại khi ghép nối. Để tránh bị giả mạo, máy chủ này đã ngừng kết nối tới trạm đó',
     'alm.solution.relay_pin_mismatch':
       'Trên chính máy của trạm, xem dấu vân tay khóa hiện tại trong Cài đặt → Truy cập từ xa. Chỉ khi nó trùng với dấu vân tay mới hiển thị trong danh sách nhóm thiết bị (ví dụ trạm vừa cài lại) mới bấm "Kiểm tra và tin cậy"; nếu không trùng thì đừng tin cậy và liên hệ người quản trị trạm',
+    'alm.type.remote_config_changed': 'Cài đặt bị thay đổi từ internet',
+    'alm.cause.remote_config_changed':
+      'Có người ở ngoài mạng nội bộ (quản trị viên đã đăng nhập hoặc một máy khách đã ghép nối) đã thay đổi cài đặt của máy này',
+    'alm.solution.remote_config_changed':
+      'Nếu không phải bạn hoặc máy bạn đã ghép nối, hãy xem nhật ký kiểm tra ở Cài đặt › Truy cập từ xa, đăng xuất máy khách đó hoặc mọi thiết bị, rồi đổi mật khẩu quản trị.',
     pb_title: 'Đầu dò mạng',
     pb_sub:
       'Kiểm tra chủ động theo chu kỳ từ mạng của máy chủ này. Cảnh báo được tạo sau 3 lần thất bại liên tiếp khi mọi ping công cộng đều thất bại, một ping LAN thất bại hoặc đầu dò DNS kép thất bại.',
@@ -6369,6 +6466,25 @@ const I18N = {
     pair_trusted: 'Đã tin cậy lại',
     pair_live_on: 'Cập nhật trực tiếp: đã kết nối',
     pair_live_off: 'Cập nhật trực tiếp: chưa kết nối (đang hỏi định kỳ)',
+    site_picker: 'Cài đặt của',
+    site_this: 'Máy này',
+    site_option: 'Trạm {name} ({host})',
+    site_banner: 'Đang xem và thay đổi cài đặt của trạm "{name}" ({host})',
+    site_banner_ro: 'Đang xem cài đặt của trạm "{name}" ({host})',
+    site_loading: 'Đang kết nối tới trạm…',
+    site_retry: 'Thử lại',
+    site_note:
+      'Thay đổi có hiệu lực trên trạm ngay khi lưu, và mỗi lần đều được ghi vào nhật ký kiểm tra của trạm.',
+    site_stepup_until: 'Mã của trạm còn hiệu lực đến {time}.',
+    site_stepup_needed:
+      'Đổi cài đặt cần mã từ ứng dụng xác thực của trạm; sau đó có hiệu lực trong 10 phút.',
+    site_read_only:
+      'Ghép nối này chỉ xem được cài đặt của trạm. Để thay đổi, hãy ghép nối lại nhóm thiết bị và chọn "Cho phép đổi cài đặt của trạm từ máy này".',
+    site_stepup_hint: 'Nhập mã 6 số trên ứng dụng xác thực của quản trị viên trạm "{name}".',
+    'site.notAllowed': 'Mục này không thể đổi từ chế độ cài đặt trạm',
+    'site.notPaired': 'Nhóm thiết bị này chưa được ghép nối với trạm qua relay đám mây',
+    'site.stepUpRequired': 'Trạm yêu cầu nhập mã',
+    ra_ev_config_changed: 'Đổi cài đặt từ bên ngoài',
     NETWORK: 'Không thể kết nối tới dịch vụ giám sát',
     notify_preset_applied: 'Đã áp dụng mẫu định tuyến',
     retention_days: 'Thời gian lưu dữ liệu (ngày)',
@@ -7322,6 +7438,11 @@ const I18N = {
       "Le site joint par le relais cloud a présenté une clé de certificat différente de celle enregistrée lors de l'appairage. Pour éviter une usurpation, ce serveur a cessé de s'y connecter",
     'alm.solution.relay_pin_mismatch':
       "Sur le site lui-même, relevez l'empreinte actuelle de la clé dans Paramètres → Accès à distance. Seulement si elle correspond à la nouvelle empreinte affichée dans la liste des groupes d'appareils (site réinstallé, par exemple), cliquez sur « Vérifier et faire confiance » ; sinon, ne lui faites pas confiance et contactez l'administrateur du site",
+    'alm.type.remote_config_changed': 'Paramètres modifiés depuis Internet',
+    'alm.cause.remote_config_changed':
+      "Quelqu'un hors du réseau local (l'administrateur connecté ou un client appairé) a modifié les paramètres de cet ordinateur",
+    'alm.solution.remote_config_changed':
+      "Si ce n'était ni vous ni un ordinateur que vous avez appairé, consultez le journal d'audit sous Paramètres › Accès à distance, déconnectez ce client ou tous les appareils, et changez le mot de passe administrateur.",
     pb_title: 'Sondes réseau',
     pb_sub:
       "Tests actifs envoyés à intervalle régulier depuis le réseau de ce serveur. Une alerte est déclenchée après 3 échecs consécutifs lorsque tous les pings publics échouent, qu'un ping LAN échoue ou qu'une sonde DNS double échoue.",
@@ -7721,6 +7842,26 @@ const I18N = {
     pair_trusted: 'Clé acceptée',
     pair_live_on: 'Mises à jour en direct : connectées',
     pair_live_off: 'Mises à jour en direct : non connectées (interrogation à la place)',
+    site_picker: 'Paramètres de',
+    site_this: 'Cet ordinateur',
+    site_option: 'Site {name} ({host})',
+    site_banner: 'Consultation et modification des paramètres du site « {name} » ({host})',
+    site_banner_ro: 'Consultation des paramètres du site « {name} » ({host})',
+    site_loading: 'Connexion au site…',
+    site_retry: 'Réessayer',
+    site_note:
+      "Les modifications s'appliquent au site dès l'enregistrement, et chacune est inscrite dans le journal d'audit du site.",
+    site_stepup_until: "Le code du site est valable jusqu'à {time}.",
+    site_stepup_needed:
+      "Modifier un paramètre demande un code de l'authentificateur du site ; il reste ensuite valable 10 minutes.",
+    site_read_only:
+      "Cet appairage permet seulement de consulter les paramètres du site. Pour les modifier, appairez de nouveau le groupe d'appareils en cochant « Autoriser la modification des paramètres du site depuis cet ordinateur ».",
+    site_stepup_hint:
+      "Saisissez le code à 6 chiffres de l'authentificateur de l'administrateur du site « {name} ».",
+    'site.notAllowed': 'Ce paramètre ne peut pas être modifié depuis la vue des paramètres du site',
+    'site.notPaired': "Ce groupe d'appareils n'est pas appairé à un site via le relais cloud",
+    'site.stepUpRequired': 'Le site demande un code',
+    ra_ev_config_changed: "Paramètres modifiés depuis l'extérieur",
     NETWORK: 'Impossible de joindre le service de surveillance',
     notify_preset_applied: 'Préréglage de routage appliqué',
     retention_days: 'Conservation des données (jours)',
@@ -8673,6 +8814,11 @@ const I18N = {
       'Der über das Cloud-Relay erreichte Standort hat einen anderen Zertifikatsschlüssel vorgelegt als beim Koppeln gespeichert. Um eine Fälschung auszuschließen, verbindet sich dieser Server nicht mehr mit ihm',
     'alm.solution.relay_pin_mismatch':
       'Prüfen Sie am Standort selbst unter Einstellungen → Fernzugriff den aktuellen Schlüssel-Fingerabdruck. Nur wenn er mit dem neuen Fingerabdruck in der Gerätegruppenliste übereinstimmt (z. B. nach einer Neuinstallation), auf „Prüfen und vertrauen“ klicken; sonst nicht vertrauen und den Administrator des Standorts kontaktieren',
+    'alm.type.remote_config_changed': 'Einstellungen aus dem Internet geändert',
+    'alm.cause.remote_config_changed':
+      'Jemand außerhalb des lokalen Netzes (der angemeldete Administrator oder ein gekoppelter Client) hat die Einstellungen dieses Computers geändert',
+    'alm.solution.remote_config_changed':
+      'Wenn weder Sie noch ein gekoppelter Computer das waren: Prüfen Sie das Audit-Protokoll unter Einstellungen › Fernzugriff, melden Sie den Client oder alle Geräte ab und ändern Sie das Administratorpasswort.',
     pb_title: 'Netzwerksonden',
     pb_sub:
       'Aktive Prüfungen in festen Abständen aus dem Netzwerk dieses Servers. Ein Alarm wird nach 3 Fehlschlägen in Folge ausgelöst, wenn alle öffentlichen Pings fehlschlagen, ein LAN-Ping fehlschlägt oder eine Dual-DNS-Sonde fehlschlägt.',
@@ -9067,6 +9213,27 @@ const I18N = {
     pair_trusted: 'Vertraut',
     pair_live_on: 'Live-Updates: verbunden',
     pair_live_off: 'Live-Updates: nicht verbunden (stattdessen Abfrage)',
+    site_picker: 'Einstellungen von',
+    site_this: 'Dieser Computer',
+    site_option: 'Standort {name} ({host})',
+    site_banner: 'Einstellungen des Standorts „{name}“ ({host}) anzeigen und ändern',
+    site_banner_ro: 'Einstellungen des Standorts „{name}“ ({host}) anzeigen',
+    site_loading: 'Verbindung zum Standort wird hergestellt…',
+    site_retry: 'Erneut versuchen',
+    site_note:
+      'Änderungen gelten auf dem Standort sofort nach dem Speichern, und jede wird im Audit-Protokoll des Standorts vermerkt.',
+    site_stepup_until: 'Der Code des Standorts gilt bis {time}.',
+    site_stepup_needed:
+      'Eine Änderung fragt nach einem Code aus der Authenticator-App des Standorts; danach gilt er 10 Minuten.',
+    site_read_only:
+      'Diese Kopplung kann die Einstellungen des Standorts nur anzeigen. Um sie zu ändern, koppeln Sie die Gerätegruppe erneut und setzen den Haken bei „Ändern der Standort-Einstellungen von diesem Computer erlauben“.',
+    site_stepup_hint:
+      'Geben Sie den 6-stelligen Code aus der Authenticator-App des Administrators von Standort „{name}“ ein.',
+    'site.notAllowed': 'Dies lässt sich in der Standort-Einstellungsansicht nicht ändern',
+    'site.notPaired':
+      'Diese Gerätegruppe ist nicht über das Cloud-Relay mit einem Standort gekoppelt',
+    'site.stepUpRequired': 'Der Standort verlangt einen Code',
+    ra_ev_config_changed: 'Einstellungen von außen geändert',
     NETWORK: 'Überwachungsdienst nicht erreichbar',
     notify_preset_applied: 'Weiterleitungsvorlage angewendet',
     retention_days: 'Datenaufbewahrung (Tage)',
