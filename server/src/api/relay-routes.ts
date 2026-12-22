@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import type { FastifyInstance } from 'fastify';
-import { relayStatus, rotateRelayAlias, setRelayEnabled } from '../relay/index.js';
+import { relayStatus, renewRelayCert, rotateRelayAlias, setRelayEnabled } from '../relay/index.js';
 import { audit } from '../auth/remote-auth.js';
 
 /**
@@ -41,6 +41,17 @@ export function registerRelayRoutes(app: FastifyInstance): void {
       { zone: req.zone, ip: req.ip ?? null, userAgent: null },
       relayStatus().alias,
     );
+    return { data: relayStatus(), error: null };
+  });
+
+  // "Try now" after a failed certificate request (a DNS record fixed, say),
+  // without waiting out the backoff. Local, like the switch.
+  app.post('/api/relay/cert', { config: { access: 'local' } }, async (_req, reply) => {
+    const r = await renewRelayCert();
+    if (!r.ok) {
+      const code = r.error === 'relay.certFailed' ? 502 : 409;
+      return reply.code(code).send({ data: relayStatus(), error: r.error });
+    }
     return { data: relayStatus(), error: null };
   });
 }

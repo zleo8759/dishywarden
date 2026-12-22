@@ -54,6 +54,7 @@ test('every /api route declares an access level', async () => {
     'GET /api/auth/account',
     'POST /api/auth/totp/confirm',
     'POST /api/auth/totp/enroll',
+    'POST /api/relay/cert',
     'POST /api/relay/rotate',
     'POST /api/service/stop',
     'POST /api/update/apply',

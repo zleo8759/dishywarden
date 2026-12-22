@@ -37,6 +37,13 @@ tags:
     description: Heartbeat reporting
   - name: Health Check
     description: Service health status
+  - name: Relay
+    description: |
+      Remote access through the cloud relay (DishyWarden remote-access design §6). The relay passes the
+      visitor's TLS through to the site by SNI and never decrypts it. Registration and the ZeroSSL EAB
+      endpoint run in the `node` container (they need the envelope key and, for EAB, `ZEROSSL_API_KEY`);
+      the tunnel endpoint is the separate `relay` container. All relay endpoints answer 404 while
+      `RELAY_DOMAIN` is not set.
 
 paths:
   /api/v1/devices/register:
@@ -239,8 +246,275 @@ paths:
                 status: "postgres unhealthy"
                 error: "connection refused"
 
+  /api/v1/relay/register:
+    post:
+      tags: [Relay]
+      summary: Register a site for the relay (get its alias)
+      description: |
+        Binds the site's Ed25519 identity key to a device and returns the site's alias and hostname.
+        The same key registering again gets the same alias; `rotate: true` gives a new alias and the
+        old one stops working. The same `device_code` with a new key (a reinstall) keeps its alias.
+
+        Device authentication: if the heartbeat store has a secret for `device_code`, `device_secret`
+        must match it; otherwise the relay store's own secret hash; otherwise this request binds it.
+        `sig` proves the caller holds the identity key:
+        `Ed25519("dw-relay-register-v1|" + device_code + "|" + timestamp + "|" + identity_pubkey)`.
+
+        **Encryption required**: the plaintext is `RelayRegisterRequest`. At most 5 requests an hour
+        per client address (IPv4 address or IPv6 /64).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EncryptedPayload"
+      responses:
+        "200":
+          description: Registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RelayRegisterResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: Wrong device secret, bad signature, or timestamp outside the clock-skew window
+        "404":
+          description: The relay is not enabled on this server
+        "409":
+          description: Replay of an accepted envelope, or the identity key belongs to another device
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          description: The relay site limit (`RELAY_MAX_SITES`) is reached
+
+  /api/v1/relay/acme-eab:
+    post:
+      tags: [Relay]
+      summary: One-time ZeroSSL external account binding for a registered site
+      description: |
+        ZeroSSL's ACME server needs an external account binding. The cloud server asks ZeroSSL for one
+        with its own API key, so the site does not hand its user's e-mail address to a third party. The
+        certificate key stays on the site. `sig` is
+        `Ed25519("dw-relay-eab-v1|" + timestamp + "|" + identity_pubkey)`.
+
+        **Encryption required**: the plaintext is `RelayEabRequest`. At most 3 a day per alias
+        (`RELAY_EAB_PER_ALIAS_DAY`) and 20 an hour per client address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EncryptedPayload"
+      responses:
+        "200":
+          description: Credentials for one ACME account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RelayEabResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: Bad signature or timestamp outside the clock-skew window
+        "403":
+          description: The site's alias is disabled
+        "404":
+          description: Unknown identity key, or the relay is not enabled
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "502":
+          description: ZeroSSL did not issue credentials
+        "503":
+          description: "`ZEROSSL_API_KEY` is not configured"
+
+  /api/v1/relay/connect:
+    get:
+      tags: [Relay]
+      summary: The site's tunnel (WebSocket)
+      description: |
+        Served by the `relay` container (Caddy forwards this path to it). Login, all text messages:
+        1. relay → site `{ "type": "challenge", "challenge", "server_time" }`
+        2. site → relay `{ "type": "auth", "version": 1, "identity_pubkey", "sig" }`, where
+           `sig = Ed25519("dw-relay-v1|" + challenge + "|" + identity_pubkey)`
+        3. relay → site `{ "type": "ready", "alias", "hostname" }`, or
+           `{ "type": "error", "error": "unknown_identity" | "bad_signature" | "disabled" | ... }` and close 4401.
+           A site told `unknown_identity` registers again.
+
+        After login, binary messages carry frames `| type u8 | stream_id u32 | length u32 | payload |`:
+        OPEN=1 (payload `{ kind: "tls" | "acme-http", clientIp, clientPort }`), DATA=2 (≤16 KiB),
+        CLOSE=3 (half-close), RESET=4, WINDOW=5 (u32 credit; initial window 256 KiB), PING=6, PONG=7.
+        The relay opens every stream (odd ids), at most 64 at a time. One tunnel per alias: a new
+        login replaces the old one.
+
+        Text messages after login are notices. `{ "type": "usage", "month", "used", "limit",
+        "throttled" }` is sent at login, every 5 minutes, and when usage crosses 80 % or the limit.
+        Past `RELAY_MONTHLY_GB` (default 20, both directions, UTC calendar month) the alias is
+        throttled to `RELAY_THROTTLE_KBIT` (default 256) until the 1st; `acme-http` streams are neither
+        counted nor throttled. A disabled or deleted alias is disconnected within 15 seconds.
+      responses:
+        "101":
+          description: WebSocket upgrade
+        "429":
+          description: Too many tunnel connections from this address (30 a minute), or banned after repeated login failures
+
+  /api/v1/relay/sites:
+    get:
+      tags: [Relay]
+      summary: List relay sites (admin)
+      description: "Requires `Authorization: Bearer <ADMIN_TOKEN>` over HTTPS, like the device admin endpoints. Newest first."
+      parameters:
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Sites with this month's usage
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: { type: integer }
+                  sites:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RelaySite"
+        "401":
+          description: Missing or wrong admin token
+
+  /api/v1/relay/sites/{alias}:
+    parameters:
+      - name: alias
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[a-z2-7]{16}$" }
+    get:
+      tags: [Relay]
+      summary: One relay site (admin)
+      responses:
+        "200":
+          description: The site
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RelaySite"
+        "400":
+          description: Not an alias
+        "404":
+          description: No such alias
+    delete:
+      tags: [Relay]
+      summary: Delete a relay site (admin)
+      description: |
+        Removes the alias and its usage records and disconnects the tunnel. The site registers again by
+        itself and gets a new alias. To keep a site out, disable it instead.
+      responses:
+        "200":
+          description: Deleted
+        "404":
+          description: No such alias
+
+  /api/v1/relay/sites/{alias}/disable:
+    parameters:
+      - name: alias
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[a-z2-7]{16}$" }
+    post:
+      tags: [Relay]
+      summary: Disable a relay site (admin)
+      description: Disconnects the tunnel within 15 seconds; logins and EAB requests are refused until it is enabled again.
+      responses:
+        "200":
+          description: The site, now disabled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RelaySite"
+        "404":
+          description: No such alias
+
+  /api/v1/relay/sites/{alias}/enable:
+    parameters:
+      - name: alias
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[a-z2-7]{16}$" }
+    post:
+      tags: [Relay]
+      summary: Enable a disabled relay site (admin)
+      responses:
+        "200":
+          description: The site, enabled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RelaySite"
+        "404":
+          description: No such alias
+
 components:
   schemas:
+    RelayRegisterRequest:
+      type: object
+      description: Plaintext of the encrypted `/api/v1/relay/register` body
+      required: [device_code, device_secret, timestamp, identity_pubkey, sig]
+      properties:
+        device_code: { type: string, pattern: "^[A-Za-z0-9._:-]{1,128}$" }
+        device_secret: { type: string, pattern: "^[A-Za-z0-9_-]{32,128}$" }
+        timestamp: { type: integer, description: Unix seconds }
+        identity_pubkey: { type: string, description: "Raw 32-byte Ed25519 public key, base64url (43 characters)" }
+        sig: { type: string, description: Ed25519 signature, base64url }
+        rotate: { type: boolean, default: false }
+
+    RelayRegisterResponse:
+      type: object
+      properties:
+        alias: { type: string, example: "k3v9abcdefgh2345" }
+        hostname: { type: string, example: "k3v9abcdefgh2345.relay.cloud.dishywarden.com" }
+
+    RelayEabRequest:
+      type: object
+      description: Plaintext of the encrypted `/api/v1/relay/acme-eab` body
+      required: [identity_pubkey, timestamp, sig]
+      properties:
+        identity_pubkey: { type: string }
+        timestamp: { type: integer }
+        sig: { type: string }
+
+    RelayEabResponse:
+      type: object
+      properties:
+        eab_kid: { type: string }
+        eab_hmac_key: { type: string, description: base64url }
+
+    RelaySite:
+      type: object
+      properties:
+        alias: { type: string }
+        hostname: { type: string }
+        device_code: { type: string }
+        identity_pubkey: { type: string }
+        online: { type: boolean }
+        disabled: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        last_connected_at: { type: string, format: date-time, nullable: true }
+        last_ip: { type: string, nullable: true }
+        usage:
+          type: object
+          properties:
+            month: { type: string, example: "2026-12" }
+            bytes_in: { type: integer }
+            bytes_out: { type: integer }
+            total: { type: integer }
+            limit: { type: integer }
+            throttled: { type: boolean }
+
     EncryptedPayload:
       type: object
       required: [encrypted_key, encrypted_data, nonce]

@@ -8,7 +8,8 @@ import { paths, restrictToOwner } from '../paths.js';
 import { getConfig, setConfig } from '../db/dao.js';
 import { postToCloud } from '../collector/heartbeat.js';
 import { getActiveDevice, deviceSecretFor } from '../heartbeat/payload.js';
-import { registerMessage } from './frames.js';
+import { eabMessage, registerMessage } from './frames.js';
+import type { ExternalAccountBinding } from './acme-protocol.js';
 
 /**
  * The site's identity on the relay (remote-access design §6.3): an Ed25519 key
@@ -24,6 +25,7 @@ import { registerMessage } from './frames.js';
 export const RELAY_DIR = join(paths.root, 'relay');
 export const IDENTITY_FILE = join(RELAY_DIR, 'identity.key');
 const REGISTER_PATH = '/api/v1/relay/register';
+const EAB_PATH = '/api/v1/relay/acme-eab';
 
 export interface Identity {
   privateKey: crypto.KeyObject;
@@ -141,4 +143,26 @@ export async function register(
   const reg: Registration = { alias, hostname, publicKey: id.publicKey, ts: Date.now() };
   setConfig('relay_registration', JSON.stringify(reg));
   return { ok: true, reg };
+}
+
+/**
+ * One-time ZeroSSL account credentials, from the cloud server (design
+ * §6.1.1). ZeroSSL needs an external account binding, and asking for one in
+ * our own name would mean handing the user's e-mail address to a third party.
+ * So the cloud server asks with its own ZeroSSL key, for registered sites only.
+ */
+export async function requestEab(): Promise<ExternalAccountBinding> {
+  const id = identity();
+  const timestamp = Math.floor(Date.now() / 1000);
+  const r = await postToCloud(EAB_PATH, {
+    identity_pubkey: id.publicKey,
+    timestamp,
+    sig: sign(id, eabMessage(timestamp, id.publicKey)),
+  });
+  const kid = r.json?.eab_kid;
+  const hmacKey = r.json?.eab_hmac_key;
+  if (!r.ok || typeof kid !== 'string' || typeof hmacKey !== 'string' || !kid || !hmacKey) {
+    throw new Error(`ZeroSSL credentials from the cloud server: ${r.error ?? 'unexpected reply'}`);
+  }
+  return { kid, hmacKey };
 }

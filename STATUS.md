@@ -4,6 +4,21 @@
 
 ## Recently completed
 
+### Remote access phase 3b: certificates, certificate watch, alerts, quota and relay admin
+
+Phase 3b of `docs/superpowers/plans/2026-12-18-remote-access.md` (implementation notes and deviations are in the plan). The cloud side is in `../CloudServer`.
+
+- **Certificates** (`relay/acme-protocol.ts`, `relay/acme.ts`): a small RFC 8555 client on `node:crypto` (no npm dependency) gets the relay hostname's certificate over HTTP-01 through the tunnel. Let's Encrypt first; ZeroSSL when Let's Encrypt says `rateLimited` or after 3 other failures in a row; renewals go to the last CA, then the other; a validation failure does not switch. Retry-After is honoured; otherwise 1 h / 6 h / 24 h, at most 6 h within 7 days of expiry. Renews 30 days ahead with the same `tls.key`. ZeroSSL's EAB comes from the cloud server (`POST /api/v1/relay/acme-eab`, sealed and signed). `RELAY_ACME_LE_URL` / `RELAY_ACME_ZEROSSL_URL` point elsewhere for tests; `RELAY_ACME=off` disables it.
+- **Certificate watch** (`relay/ct.ts`): daily crt.sh lookup of the hostname and the relay wildcard; a certificate whose key is not one of ours raises `relay_cert_unexpected` (critical, once per certificate). `RELAY_CT_URL`, `RELAY_CT_CHECK=off`.
+- **Alerts** (server scope): `relay_tunnel_down` (down 5 min while on), `relay_cert_error`, `relay_quota_warning`, `relay_cert_unexpected`. Audit events `relay_cert_issued`, `relay_cert_failed`, `relay_cert_unexpected`, `relay_tunnel_up`, `relay_tunnel_down`.
+- **Quota**: the relay sends `{type:'usage'}` notices on the tunnel; the status shows this month's use. `POST /api/relay/cert` (local) asks for a certificate now.
+- **Frontend**: the relay card shows the CA, renewal date, last failure with a hint and a "get certificate now" button, monthly traffic (throttled badge) and the certificate watch. Strings in 7 languages; alert texts regenerated.
+- **Cloud**: `relay.js` counts usage per alias and month, notifies at 80 %/100 %, throttles past `RELAY_MONTHLY_GB` to `RELAY_THROTTLE_KBIT` by pacing writes and window credit (HTTP-01 not counted), and disconnects disabled or deleted aliases within 15 s. `relay-register.js` adds the EAB endpoint (`ZEROSSL_API_KEY`, 3 a day per alias) and admin endpoints under `ADMIN_TOKEN` (`/api/v1/relay/sites`, disable, enable, delete). `preflight.sh` checks the relay files, Caddy layer4 rule, wildcard DNS (grey cloud), CAA, `ZEROSSL_API_KEY`, the relay health and that Caddy does not answer TLS for relay names. `api.yaml` has a Relay section.
+- **Verification**:
+  - `npm run check` in `node:22-bookworm-slim`: 370/370 tests (new: CSR signatures (EC, RSA), the ACME client against a stand-in CA (EAB HMAC, ES256 signatures, stale nonce, known account, rateLimited with Retry-After, validation failure, unreachable CA), 8 CA-choice and backoff cases, 3 CT cases, usage notices and the quota alert). `audit-markup` and `audit-frontend` pass.
+  - Cloud self-test 54/54 (26 new): usage notices at login/80 %/100 %, throttled window credit, data intact, HTTP-01 unaffected while throttled; EAB (signature, unknown, clock, 3 a day); admin list, disable/enable/delete disconnect a live tunnel, disabled login and EAB refused, re-registration gets a new alias.
+  - Docker end to end, 18/18: Caddy (caddy-l4) → relay → tunnel → built site; a mock "Let's Encrypt" that rate-limits, Pebble with EAB as "ZeroSSL", the cloud's EAB endpoint against a mock ZeroSSL API. The site gets its certificate from "ZeroSSL" through the tunnel; the visitor verifies it against Pebble's root, with the site's own key. A 520 KB download over a 300 KB quota arrives whole in 7.6 s (throttled), the site shows the throttle and raises `relay_quota_warning`. After a change of address the new name gets a certificate from the same CA with the same key, the old name is gone, one EAB credential served the whole run, and the ZeroSSL key never appears in the logs.
+
 ### Remote access phase 3a: reaching the site through the cloud relay
 
 Phase 3a of `docs/superpowers/plans/2026-12-18-remote-access.md` (scope, deviations and the 3b remainder are in the plan). The cloud side is in `../CloudServer`, which is now a git repository.

@@ -595,7 +595,9 @@ Without a public IP address or port forwarding (as on most Starlink connections)
 3. The card shows the address, `https://<random name>.relay.cloud.dishywarden.com/`, and whether the connection is up. Open it from any browser and sign in.
 
 - **The cloud server cannot read your data.** The browser's encrypted connection is passed through to this computer, which holds the only copy of the certificate's key.
-- **Certificate**: the address works once the site has a certificate for it. Until then the card shows _No certificate yet_.
+- **Certificate**: DishyWarden gets one by itself, from Let's Encrypt, or from ZeroSSL when Let's Encrypt is busy. It takes about a minute after switching on, and is renewed 30 days before it expires. The certificate's key is made on this computer and stays there; it is the same key after every renewal and after a change of address. The card shows who issued the certificate, when it is renewed, and why the last request failed if it did. If the authority could not reach the address (the connection was down, say), fix that and click **Get certificate now**. Until there is a certificate the card shows _No certificate yet_ and the address cannot be opened.
+- **Certificate watch**: once a day DishyWarden looks in the public certificate-transparency logs for certificates issued for its address. One whose key is not this computer's raises a critical alert: someone may be posing as your site. Do not sign in from outside until you have changed the address and the cloud server's operator has checked.
+- **Monthly traffic**: each address may move 20 GB a month through the cloud server (both directions). The card shows this month's use. Past 80 % an alert is raised; past 100 % the connection is slowed to 256 kbit/s until the 1st of next month (UTC). Live data and settings still work; history charts load slowly. Certificate renewals are not affected.
 - **Change address** gives a new random address; the old one stops working at once.
 - Only this computer can switch it on or off. Switching off closes the connection at once.
 
@@ -686,10 +688,14 @@ All settings are optional. To customise, copy `server/.env.example` (included in
 
 #### Remote access alerts
 
-| Alert                                      | Severity | Raised when                                                                                 |
-| ------------------------------------------ | -------- | ------------------------------------------------------------------------------------------- |
-| Sign-in from the internet                  | Info     | Someone signed in to the administrator account from outside the local network               |
-| Repeated failed sign-ins from the internet | Warning  | Ten sign-ins from outside failed in a row and remote sign-in was locked for a while (§15.1) |
+| Alert                                      | Severity | Raised when                                                                                          |
+| ------------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------- |
+| Sign-in from the internet                  | Info     | Someone signed in to the administrator account from outside the local network                        |
+| Repeated failed sign-ins from the internet | Warning  | Ten sign-ins from outside failed in a row and remote sign-in was locked for a while (§15.1)          |
+| Cloud relay tunnel down                    | Warning  | Remote access through the cloud server is on, but the connection has been down for 5 minutes (§15.2) |
+| Relay certificate request failed           | Warning  | The certificate could not be obtained or renewed, or it expires within 7 days                        |
+| Relay traffic nearly used up               | Warning  | This month's relay traffic passed 80 %, or is used up and slowed down                                |
+| A certificate this site did not request    | Critical | The certificate-transparency logs list a certificate for the relay address with another key          |
 
 ### 18.3 Alerts from dish status flags (always on)
 
