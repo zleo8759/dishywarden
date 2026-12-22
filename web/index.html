@@ -2663,6 +2663,11 @@
                         x-text="hbContactMissing()?t('cm_nocontact_warn'):t('cm_contacts_hint')"
                       ></div>
                     </div>
+                    <!-- The cloud server refuses this dish's device ID (401: device secret
+                         mismatch): say why and what to do; retried every 30 min. -->
+                    <div class="cm-group" x-show="cfg.hbNotifyOffline && hbAuthLocked()">
+                      <div class="form-hint text-danger" x-text="hbAuthLockedText()"></div>
+                    </div>
                   </div>
 
                   <div class="card mb-16">
@@ -3934,7 +3939,7 @@
           },
           /* The backend's latest report result (status from GET /api/config/heartbeat),
        so the settings page shows liveness without a manual test. */
-          hbStatus: { registered: false, lastOkTs: null, report: null },
+          hbStatus: { registered: false, lastOkTs: null, report: null, authLocked: null },
           hbHasKey: true,
           hbKeyCheck: null,
           hbDeviceId: '',
@@ -5140,7 +5145,12 @@
             this.hbEffContacts = { email: ec.email || '', webhookUrl: ec.webhookUrl || '' };
             this.hbHasKey = hb.hasKey !== false;
             this.hbKeyCheck = hb.keyCheck || null;
-            this.hbStatus = hb.status || { registered: false, lastOkTs: null, report: null };
+            this.hbStatus = hb.status || {
+              registered: false,
+              lastOkTs: null,
+              report: null,
+              authLocked: null,
+            };
           },
 
           /* ---- device / connection groups ---- */
@@ -5888,8 +5898,19 @@
             if (!this.hbHasKey) return t('ops_hb_nokey');
             const rep = this.hbStatus && this.hbStatus.report;
             if (!rep) return t('hb_stat_none');
+            if (this.hbAuthLocked()) return t('hb_stat_locked');
             if (!rep.ok) return t('hb_stat_fail');
             return this.hbStatus.registered ? t('hb_stat_registered') : t('hb_stat_ok');
+          },
+
+          /** The cloud server refuses the active dish's device ID (device secret
+           *  mismatch); see heartbeat/auth-lock.ts. */
+          hbAuthLocked() {
+            return (this.hbStatus && this.hbStatus.authLocked) || null;
+          },
+          hbAuthLockedText() {
+            const l = this.hbAuthLocked();
+            return l ? tf('cm_auth_locked', { id: l.deviceId, t: this.fmtTime(l.retryAt) }) : '';
           },
 
           /* ---- agent access token ---- */

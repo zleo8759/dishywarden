@@ -4,6 +4,26 @@
 
 ## Recently completed
 
+### Cloud heartbeat: a refused device ID backs off and says why
+
+The cloud server binds the first device secret it sees to a device ID. Since 0.10.0 the device ID follows the dish. So when a second install reports the same dish, or an install is reinstalled, its secret no longer matches and every register gets 401 "device authentication failed". The live cloud server had thousands of these from a few clients since 2026-12-10. Those clients retried every interval, and the page only said "Report failed".
+
+- **Client** (`heartbeat/auth-lock.ts`, `collector/heartbeat.ts`):
+  - A device ID refused with that 401 (on register or heartbeat) is tried again only every 30 minutes; other device groups keep reporting. Saving the push settings (`PUT /api/config/heartbeat`, which calls `registerNow`) tries at once. Other 401s (e.g. a clock out of range) are not held back.
+  - `GET /api/config/heartbeat` returns `status.authLocked` = `{ deviceId, since, retryAt }`.
+  - The cloud card explains the refusal and what to do: keep one install per dish, or ask the operator to clear the binding. The settings summary says "Refused: device secret mismatch". Strings in 7 languages.
+- **Cloud** (`../CloudServer`, `server/heartbeat.js`, `server/server.js`): the `heartbeat_rejected` log line for a secret mismatch now carries `device_code` and `had_secret`, so the operator can tell which device to clear. The response is unchanged. RUNBOOK explains how to read the line and when clearing helps.
+- Docs: user manual §13.4 and a troubleshooting row.
+- **Verification**:
+  - `npm run check`: 387/387 (3 new tests for the lock). `audit-markup` and `audit-frontend` pass.
+  - Cloud self-test 139/139 (3 new): the 401 log names the device and whether a secret was sent; the response has only `error`.
+  - End to end, 14/14: the real cloud server, a mock dish and two built installs on the same dish.
+    - A binds the ID. B, with a fresh database, is refused, shows the device ID and a retry in 30 minutes, and the cloud log names the ID.
+    - Over 40 s with a 10 s interval, B tried once.
+    - Saving tried at once and reported the 401.
+    - After the operator cleared the binding, saving bound B, the refusal disappeared and B's heartbeats were accepted.
+  - The card was not looked at in a browser.
+
 ### Remote access: cloud server deployed, relay still off (rollout step 1 of 2)
 
 The CloudServer work of phases 3a/3b is live on `cloud.dishywarden.com` (2026-12-22), in two steps so the new Caddy runs on its own first.
