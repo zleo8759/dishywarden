@@ -3,7 +3,7 @@
 
 /**
  * Pairing a device group with a site through the cloud relay (remote-access
- * design §5.4, §11 "添加远程站点"), in the device group form:
+ * design §5.4, §11, "Add a remote site"), in the device group form:
  *
  *   1. the site's address → this server connects and shows the certificate's
  *      key fingerprint, to compare with the one on the site's settings page;

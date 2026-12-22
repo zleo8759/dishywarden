@@ -21,7 +21,7 @@ import type { DeviceGroup } from '../db/schema.js';
 
 /**
  * Pairing this server with a site through the cloud relay (remote-access
- * design §5.4 steps 1–3, §11 "添加远程站点"), as the device group form does it:
+ * design §5.4 steps 1–3, §11, "Add a remote site"), as the device group form does it:
  *
  * 1. `POST /api/agent/remote/probe { url }` — connect, check the certificate
  *    against the public CAs, and show its key fingerprint for the person to
