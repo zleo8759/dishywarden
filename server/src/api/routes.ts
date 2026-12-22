@@ -122,7 +122,7 @@ import {
   stopCollectingDevice,
   reloadAlertRuleConfig,
 } from '../collector/index.js';
-import { closeDeviceAlerts, SERVER_SCOPE } from '../alerts/lifecycle.js';
+import { closeDeviceAlerts, resolveAlert, SERVER_SCOPE } from '../alerts/lifecycle.js';
 import { PROBE_ALERT_TYPES } from '../probes/alerts.js';
 import { buildSnooze, snoozeKey } from '../alerts/snooze.js';
 import { getProbeStates, reloadProbes, runProbeNow } from '../probes/index.js';
@@ -139,8 +139,11 @@ import { deviceRegistry } from '../config/devices.js';
 import {
   REMOTE_REPORTED,
   agentFetch,
+  agentPinMismatch,
   agentPost,
+  clearAgentPinMismatch,
   ensureRemoteGroupActive,
+  type AgentSpec,
 } from '../grpc/agent-providers.js';
 import { generateAgentToken } from '../auth/agent-access.js';
 import { fetchStarlinkTle } from '../tle/fetcher.js';
@@ -153,6 +156,11 @@ import { computeCalibrationPlan } from '../dish/calibration.js';
 import type { DeviceGroup } from '../db/schema.js';
 import { registerAuthRoutes } from './auth-routes.js';
 import { registerRelayRoutes } from './relay-routes.js';
+import { registerRemoteRoutes } from './remote-routes.js';
+import { registerAgentPairRoutes, takePairing, unpairQuietly } from './agent-pair-routes.js';
+import { PinMismatchError, normalizeSiteUrl, probeCertificate } from '../grpc/agent-transport.js';
+import { closeLive, liveState } from '../grpc/agent-live.js';
+import { seal, unseal } from '../auth/seal.js';
 
 const obstructionProvider = createObstructionMapProvider();
 // historyProvider + routerStatusProvider are the shared TTL-cached singletons
@@ -322,7 +330,18 @@ function validateDeviceGroup(
     }
   }
 
-  if (method === 'agent') {
+  if (method === 'agent' && input.agentUrl) {
+    // Through the cloud relay: the address, key and fingerprint come from a
+    // pairing (resolveRelayFields), never straight from the request.
+    const url = normalizeSiteUrl(input.agentUrl);
+    if (!url) return { ok: false, error: 'pair.badUrl' };
+    if (!input.agentKey || !input.agentPin) return { ok: false, error: 'pair.required' };
+    g.agentUrl = url;
+    g.agentKey = input.agentKey;
+    g.agentKeyId = input.agentKeyId;
+    g.agentKeyScopes = input.agentKeyScopes;
+    g.agentPin = input.agentPin;
+  } else if (method === 'agent') {
     // agentHost + agentPort only — the backend builds http://<host>:<port>.
     // The agent token is optional (only required if the remote agent has agent
     // mode on); stored as-is, masked in GET, edit-keep-on-blank like ssh creds.
@@ -347,17 +366,72 @@ function validateDeviceGroup(
   return { ok: true, group: g };
 }
 
+const RELAY_FIELDS = ['agentUrl', 'agentKey', 'agentKeyId', 'agentKeyScopes', 'agentPin'] as const;
+type RelayFields = Pick<DeviceGroup, (typeof RELAY_FIELDS)[number]>;
+
+/**
+ * The relay fields a saved group gets. They are never taken from the request
+ * itself: a new pairing (`agentPairing`, api/agent-pair-routes.ts) sets them,
+ * `agentMode: 'lan'` clears them, otherwise an edit keeps what was stored.
+ */
+function resolveRelayFields(
+  body: Record<string, unknown>,
+  existing: DeviceGroup | null,
+): { ok: true; fields: RelayFields } | { ok: false; error: string } {
+  const none: RelayFields = {
+    agentUrl: undefined,
+    agentKey: undefined,
+    agentKeyId: undefined,
+    agentKeyScopes: undefined,
+    agentPin: undefined,
+  };
+  const method = body.method ?? existing?.method;
+  if (method !== 'agent' || body.agentMode === 'lan') return { ok: true, fields: none };
+  if (body.agentPairing !== undefined) {
+    const p = takePairing(body.agentPairing);
+    if (!p) return { ok: false, error: 'pair.expired' };
+    return {
+      ok: true,
+      fields: {
+        agentUrl: p.url,
+        agentKey: seal(p.token),
+        agentKeyId: p.keyId,
+        agentKeyScopes: p.scopes,
+        agentPin: p.pin,
+      },
+    };
+  }
+  if (existing?.agentUrl) {
+    const kept = {} as RelayFields;
+    for (const f of RELAY_FIELDS) (kept as Record<string, unknown>)[f] = existing[f];
+    return { ok: true, fields: kept };
+  }
+  return { ok: true, fields: none };
+}
+
+/** The relay spec of a stored group, for giving its key back. */
+function storedRelaySpec(g: DeviceGroup | undefined): AgentSpec | null {
+  if (!g?.agentUrl || !g.agentKey) return null;
+  const key = unseal(g.agentKey);
+  return key ? { name: g.name, url: g.agentUrl, key, pin: g.agentPin } : null;
+}
+
 /** A device group with secrets stripped and replaced by presence flags, for the
  *  GET /api/devices response. The edit form reads the flags to show "saved; leave
  *  blank to keep" without ever receiving the saved password / private key / agent token. */
 type PublicDeviceGroup = Omit<
   DeviceGroup,
-  'sshPassword' | 'sshPrivateKey' | 'sshPassphrase' | 'agentToken'
+  'sshPassword' | 'sshPrivateKey' | 'sshPassphrase' | 'agentToken' | 'agentKey'
 > & {
   hasSshPassword: boolean;
   hasSshPrivateKey: boolean;
   hasSshPassphrase: boolean;
   hasAgentToken: boolean;
+  hasAgentKey: boolean;
+  /** The site showed another certificate key than the paired one. */
+  agentPinMismatch: { actual: string; ts: number } | null;
+  /** The site's live pushes (WebSocket), while the group is collected. */
+  agentLive: { open: boolean; lastError: string | null } | null;
 };
 
 /** Shape a device group for the GET /api/devices response. SSH secrets (password,
@@ -365,13 +439,16 @@ type PublicDeviceGroup = Omit<
  *  each is set, so the edit form can prompt "leave blank to keep". Returns a
  *  fresh object so the caller can't mutate the stored group. */
 function publicGroup(g: DeviceGroup): PublicDeviceGroup {
-  const { sshPassword, sshPrivateKey, sshPassphrase, agentToken, ...rest } = g;
+  const { sshPassword, sshPrivateKey, sshPassphrase, agentToken, agentKey, ...rest } = g;
   return {
     ...rest,
     hasSshPassword: !!sshPassword,
     hasSshPrivateKey: !!sshPrivateKey,
     hasSshPassphrase: !!sshPassphrase,
     hasAgentToken: !!agentToken,
+    hasAgentKey: !!agentKey,
+    agentPinMismatch: g.agentUrl ? agentPinMismatch(g.id) : null,
+    agentLive: g.agentUrl ? liveState(g.id) : null,
   };
 }
 
@@ -424,6 +501,13 @@ function dashboardSummary(now: number, intervalMs: number): WindowSummary {
   return summaryCache.value;
 }
 
+/** The current device's agent connection, for the on-demand agent routes. */
+function agentSpecOrThrow() {
+  const s = deviceRegistry.getAgentSpec();
+  if (!s) throw new Error('[agent] the device group has no agent address');
+  return s;
+}
+
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // Which device a request is about. A browser looking at one of several
   // active devices names it in the x-device-id header (or ?device=); the
@@ -443,6 +527,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // Login, step-up and the administrator account (api/auth-routes.ts).
   registerAuthRoutes(app);
   registerRelayRoutes(app);
+  registerRemoteRoutes(app);
+  registerAgentPairRoutes(app);
 
   app.get('/api/version', { config: { access: 'public' } }, async () => ({
     data: { version: appVersion },
@@ -542,8 +628,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
         if (spec.method === 'agent') {
           const s = deviceRegistry.getAgentSpec();
           if (s) {
-            await ensureRemoteGroupActive(s.host, s.port, s.name, s.token);
-            await agentPost(s.host, s.port, '/api/obstruction/clear', s.token);
+            await agentPost(s, '/api/obstruction/clear', await ensureRemoteGroupActive(s));
           }
         } else {
           const runner = deviceRegistry.getRunner('dish');
@@ -817,15 +902,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     if (!spec) return { data: null, error: 'errmock.wifiConfig' };
     if (spec.method === 'agent') {
       try {
-        await ensureRemoteGroupActive(spec.agentHost!, spec.agentPort!, spec.name, spec.agentToken);
-        return {
-          data: await agentFetch(
-            spec.agentHost!,
-            spec.agentPort!,
-            '/api/wifi/config',
-            spec.agentToken,
-          ),
-        };
+        const s = agentSpecOrThrow();
+        return { data: await agentFetch(s, '/api/wifi/config', await ensureRemoteGroupActive(s)) };
       } catch (e) {
         return { data: null, error: (e as Error).message };
       }
@@ -867,15 +945,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     if (!spec) return { data: null, error: 'errmock.queue' };
     if (spec.method === 'agent') {
       try {
-        await ensureRemoteGroupActive(spec.agentHost!, spec.agentPort!, spec.name, spec.agentToken);
-        return {
-          data: await agentFetch(
-            spec.agentHost!,
-            spec.agentPort!,
-            '/api/router/queue',
-            spec.agentToken,
-          ),
-        };
+        const s = agentSpecOrThrow();
+        return { data: await agentFetch(s, '/api/router/queue', await ensureRemoteGroupActive(s)) };
       } catch (e) {
         return { data: null, error: (e as Error).message };
       }
@@ -936,11 +1007,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       out.note = 'errmock.raw';
     } else if (spec.method === 'agent') {
       try {
-        await ensureRemoteGroupActive(spec.agentHost!, spec.agentPort!, spec.name, spec.agentToken);
-        Object.assign(
-          out,
-          await agentFetch(spec.agentHost!, spec.agentPort!, '/api/raw', spec.agentToken),
-        );
+        const s = agentSpecOrThrow();
+        Object.assign(out, await agentFetch(s, '/api/raw', await ensureRemoteGroupActive(s)));
       } catch (e) {
         out.error = (e as Error).message;
       }
@@ -1769,8 +1837,13 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
 
   app.post('/api/devices', { config: { access: 'admin' } }, async (req) => {
     const groups = getDeviceGroups();
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const relay = resolveRelayFields(body, null);
+    if (!relay.ok) return { data: null, error: relay.error };
+    const input = { ...body } as Partial<DeviceGroup>;
+    for (const f of RELAY_FIELDS) delete input[f];
     const v = validateDeviceGroup(
-      (req.body ?? {}) as Partial<DeviceGroup>,
+      { ...input, ...relay.fields },
       generateGroupId(new Set(groups.map((g) => g.id))),
       groups,
     );
@@ -1797,7 +1870,11 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       return { data: null, error: 'group.deactivateFirst' };
     }
     const existing = groups[idx];
-    const input = (req.body ?? {}) as Partial<DeviceGroup>;
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const relay = resolveRelayFields(body, existing);
+    if (!relay.ok) return { data: null, error: relay.error };
+    const input = { ...body } as Partial<DeviceGroup>;
+    for (const f of RELAY_FIELDS) delete input[f];
     // Secrets are masked in GET, so the edit form sends a secret only when the
     // user typed a new one. Merge: keep the stored password/key/passphrase when
     // the edit omits them (an edit touching only host:port must not wipe the
@@ -1834,11 +1911,19 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
         typeof input.agentToken === 'string' && input.agentToken.trim()
           ? input.agentToken
           : existing.agentToken,
+      ...relay.fields,
     };
     const v = validateDeviceGroup(merged, id, groups);
     if (!v.ok) return { data: null, error: v.error };
     groups[idx] = v.group;
     setDeviceGroups(groups);
+    // Re-paired or switched to the LAN: the old key goes back to the site.
+    if (existing.agentKeyId && existing.agentKeyId !== v.group.agentKeyId) {
+      const old = storedRelaySpec(existing);
+      if (old) void unpairQuietly(old);
+      clearAgentPinMismatch(id);
+      closeLive(id);
+    }
     // Edit only PERSISTS the new config — no registry rebuild. If this group
     // is the active one, its live config stays as last activated until the user
     // re-activates (which verifies + applies). Prevents a half-edited/broken
@@ -1856,6 +1941,11 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     const wasActive = getActiveDeviceGroupIds().includes(id);
     if (wasActive) deactivateDeviceGroup(id);
     setDeviceGroups(next);
+    // A group paired through the relay gives its key back to the site.
+    const paired = storedRelaySpec(groups.find((g) => g.id === id));
+    if (paired) void unpairQuietly(paired);
+    clearAgentPinMismatch(id);
+    closeLive(id);
     deviceRegistry.rebuild();
     if (wasActive) {
       // The other active groups keep being collected.
@@ -1865,6 +1955,39 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       closeDeviceAlerts(id, 'device_deleted');
     }
     return { data: { ok: true } };
+  });
+
+  // Trust the site's new certificate key (relay_pin_mismatch): the person
+  // confirmed the fingerprint the site shows. The server looks again itself
+  // and takes the key only if the site presents exactly that one now.
+  app.post('/api/devices/:id/agent-pin', { config: { access: 'admin' } }, async (req) => {
+    const id = (req.params as { id: string }).id;
+    const pin = (req.body as { pin?: unknown } | undefined)?.pin;
+    const groups = getDeviceGroups();
+    const g = groups.find((x) => x.id === id);
+    if (!g) return { data: null, error: 'group.notFound' };
+    if (!g.agentUrl) return { data: null, error: 'pair.required' };
+    let seen: string;
+    try {
+      seen = (await probeCertificate(new URL(g.agentUrl))).spki;
+    } catch (e) {
+      return {
+        data: null,
+        error: 'pair.unreachable',
+        errorParams: { reason: (e as Error).message },
+      };
+    }
+    if (typeof pin !== 'string' || pin !== seen)
+      return { data: null, error: 'pair.pinNotSeen', errorParams: { actual: seen } };
+    g.agentPin = pin;
+    setDeviceGroups(groups);
+    deviceRegistry.rebuild();
+    clearAgentPinMismatch(id);
+    closeLive(id);
+    if (getActiveDeviceGroupIds().includes(id))
+      runWithDevice(id, () => resolveAlert('relay_pin_mismatch'));
+    console.log(`[agent] ${g.name}: now trusting the site's key ${pin}`);
+    return { data: publicGroup(g) };
   });
 
   // Test a device group's connection without activating it. Returns detailed
@@ -1898,7 +2021,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
             diagnostics.sshJumpHost = `${group.sshHost}:${group.sshPort || 22}`;
           }
         } else if (group.method === 'agent') {
-          diagnostics.agentTarget = `${group.agentHost}:${group.agentPort}`;
+          diagnostics.agentTarget = group.agentUrl ?? `${group.agentHost}:${group.agentPort}`;
         }
 
         // Test with a longer timeout (60s) to accommodate first-time gRPC reflection
@@ -1947,7 +2070,19 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
         // SshClient error carries an '[ssh]' prefix, so either would otherwise
         // swallow it and blame credentials for a failure that happened before any
         // credential was offered.
-        if (msg.includes('agent mode requires')) {
+        if (e instanceof PinMismatchError) {
+          category = 'agent_pin_mismatch';
+          suggestion = { key: 'connTest.sug.agentPinMismatch' };
+        } else if (msg.includes('auth.keyrevoked')) {
+          category = 'agent_key_revoked';
+          suggestion = { key: 'connTest.sug.agentKeyRevoked' };
+        } else if (msg.includes('not connected to it')) {
+          category = 'relay_site_offline';
+          suggestion = { key: 'connTest.sug.relaySiteOffline' };
+        } else if (msg.includes('certificate not trusted')) {
+          category = 'agent_cert_untrusted';
+          suggestion = { key: 'connTest.sug.agentCertUntrusted' };
+        } else if (msg.includes('agent mode requires')) {
           // Checked first: the message names the offending method ("ssh"), which
           // the ssh branches below would otherwise claim.
           category = 'agent_method';
@@ -1982,7 +2117,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
                 group.method === 'ssh'
                   ? `${group.sshHost ?? ''}:${group.sshPort ?? 22}`
                   : group.method === 'agent'
-                    ? `${group.agentHost ?? ''}:${group.agentPort ?? ''}`
+                    ? (group.agentUrl ?? `${group.agentHost ?? ''}:${group.agentPort ?? ''}`)
                     : `${group.dishHost}:${group.dishPort}`,
             },
           };

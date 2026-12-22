@@ -133,6 +133,11 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       '证书透明度日志里出现了一张中继地址的证书，它的公钥不是这台电脑的。有人可能在冒充本站',
       '暂时不要从外部登录。在本机的设置 → 远程访问中更换地址，并联系云服务器管理员检查。告警详情里有证书编号，可在 crt.sh 查看',
     ],
+    relay_pin_mismatch: [
+      '远程站点的证书公钥变了',
+      '通过云中继接入的站点出示的证书公钥，和配对时记录的不一致。为防止被冒充，已停止连接这个站点',
+      '先到站点本机的设置 → 远程访问查看现在的公钥指纹。和设备组列表里显示的新指纹一致（例如站点重装过），再点"核对并重新信任"；不一致就不要信任，联系站点的管理员',
+    ],
     relay_quota_warning: [
       '中继流量即将用完',
       '本月经云中继的流量已用到 80%，或者已经用完并被限速',
@@ -365,6 +370,11 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'A certificate this site did not request',
       "Certificate-transparency logs list a certificate for the relay address whose key is not this computer's. Someone may be posing as this site",
       "Do not sign in from outside for now. On this computer, change the address in Settings → Remote access and ask the cloud server's administrator to check. The alert details give the certificate's id on crt.sh",
+    ],
+    relay_pin_mismatch: [
+      "Remote site's certificate key changed",
+      'The site reached through the cloud relay presented a certificate key other than the one recorded when it was paired. To avoid an impostor, this server stopped connecting to it',
+      'On the site itself, look up the current key fingerprint in Settings → Remote access. Only if it matches the new fingerprint shown in the device group list (the site was reinstalled, say) click "Check and trust"; otherwise do not trust it and contact the site\'s administrator',
     ],
     relay_quota_warning: [
       'Relay traffic nearly used up',
@@ -635,6 +645,11 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       '証明書の透明性ログに、このコンピューターの鍵ではない中継アドレスの証明書が見つかりました。誰かがこのサイトになりすましている可能性があります',
       '当面は外部からログインしないでください。このコンピューターで設定 → リモートアクセスからアドレスを変更し、クラウドサーバーの管理者に確認を依頼してください。アラートの詳細に crt.sh の証明書番号があります',
     ],
+    relay_pin_mismatch: [
+      'リモートサイトの証明書の鍵が変わりました',
+      'クラウド中継経由のサイトが、ペアリング時に記録したものと違う証明書の鍵を提示しました。なりすまし防止のため、このサイトへの接続を止めました',
+      'サイト本体の 設定 → リモートアクセス で現在の鍵のフィンガープリントを確認してください。デバイスグループ一覧に表示された新しいフィンガープリントと一致する場合（サイトを再インストールした等）だけ「確認して信頼」を押してください。一致しなければ信頼せず、サイトの管理者に連絡してください',
+    ],
     relay_quota_warning: [
       '中継の通信量が上限に近い',
       '今月のクラウド中継の通信量が 80% に達したか、上限を超えて速度制限中です',
@@ -899,6 +914,11 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       '이 사이트가 요청하지 않은 인증서',
       '인증서 투명성 로그에 이 컴퓨터의 키가 아닌 중계 주소 인증서가 있습니다. 누군가 이 사이트를 사칭하고 있을 수 있습니다',
       '당분간 외부에서 로그인하지 마세요. 이 컴퓨터의 설정 → 원격 접속에서 주소를 바꾸고 클라우드 서버 관리자에게 확인을 요청하세요. 알림 상세에 crt.sh 인증서 번호가 있습니다',
+    ],
+    relay_pin_mismatch: [
+      '원격 사이트의 인증서 키가 바뀌었습니다',
+      '클라우드 중계로 연결한 사이트가 페어링 때 기록한 것과 다른 인증서 키를 제시했습니다. 사칭을 막기 위해 이 사이트에 연결하지 않습니다',
+      '사이트 컴퓨터의 설정 → 원격 접속에서 현재 키 지문을 확인하세요. 장치 그룹 목록에 표시된 새 지문과 같을 때만(사이트를 다시 설치한 경우 등) "확인 후 신뢰"를 누르세요. 다르면 신뢰하지 말고 사이트 관리자에게 연락하세요',
     ],
     relay_quota_warning: [
       '중계 트래픽 한도 임박',
@@ -1173,6 +1193,11 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'Nhật ký minh bạch chứng chỉ có một chứng chỉ cho địa chỉ chuyển tiếp mà khóa không phải của máy tính này. Có thể ai đó đang giả mạo trang này',
       'Tạm thời đừng đăng nhập từ bên ngoài. Trên máy tính này, đổi địa chỉ trong Cài đặt → Truy cập từ xa và nhờ quản trị viên máy chủ đám mây kiểm tra. Chi tiết cảnh báo có mã chứng chỉ trên crt.sh',
     ],
+    relay_pin_mismatch: [
+      'Khóa chứng chỉ của trạm từ xa đã thay đổi',
+      'Trạm kết nối qua máy chủ chuyển tiếp đám mây đưa ra khóa chứng chỉ khác với khóa đã ghi lại khi ghép nối. Để tránh bị giả mạo, máy chủ này đã ngừng kết nối tới trạm đó',
+      'Trên chính máy của trạm, xem dấu vân tay khóa hiện tại trong Cài đặt → Truy cập từ xa. Chỉ khi nó trùng với dấu vân tay mới hiển thị trong danh sách nhóm thiết bị (ví dụ trạm vừa cài lại) mới bấm "Kiểm tra và tin cậy"; nếu không trùng thì đừng tin cậy và liên hệ người quản trị trạm',
+    ],
     relay_quota_warning: [
       'Sắp hết lưu lượng chuyển tiếp',
       'Lưu lượng qua máy chủ chuyển tiếp tháng này đã đạt 80%, hoặc đã hết và đang bị giới hạn tốc độ',
@@ -1446,6 +1471,11 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       "Les journaux de transparence des certificats contiennent un certificat pour l'adresse du relais dont la clé n'est pas celle de cet ordinateur. Quelqu'un se fait peut-être passer pour ce site",
       "Ne vous connectez pas de l'extérieur pour l'instant. Sur cet ordinateur, changez l'adresse dans Paramètres → Accès à distance et demandez à l'administrateur du serveur cloud de vérifier. Le détail de l'alerte donne le numéro du certificat sur crt.sh",
     ],
+    relay_pin_mismatch: [
+      'La clé du certificat du site distant a changé',
+      "Le site joint par le relais cloud a présenté une clé de certificat différente de celle enregistrée lors de l'appairage. Pour éviter une usurpation, ce serveur a cessé de s'y connecter",
+      "Sur le site lui-même, relevez l'empreinte actuelle de la clé dans Paramètres → Accès à distance. Seulement si elle correspond à la nouvelle empreinte affichée dans la liste des groupes d'appareils (site réinstallé, par exemple), cliquez sur « Vérifier et faire confiance » ; sinon, ne lui faites pas confiance et contactez l'administrateur du site",
+    ],
     relay_quota_warning: [
       'Trafic du relais presque épuisé',
       'Le trafic du mois via le relais a atteint 80 %, ou il est épuisé et bridé',
@@ -1718,6 +1748,11 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
       'Zertifikat, das diese Seite nicht angefordert hat',
       'In den Certificate-Transparency-Logs steht ein Zertifikat für die Relay-Adresse, dessen Schlüssel nicht von diesem Rechner stammt. Jemand gibt sich möglicherweise als diese Seite aus',
       'Melden Sie sich vorerst nicht von außen an. Ändern Sie an diesem Rechner die Adresse unter Einstellungen → Fernzugriff und bitten Sie den Administrator des Cloud-Servers um Prüfung. Die Alarmdetails nennen die Zertifikatsnummer auf crt.sh',
+    ],
+    relay_pin_mismatch: [
+      'Zertifikatsschlüssel des entfernten Standorts geändert',
+      'Der über das Cloud-Relay erreichte Standort hat einen anderen Zertifikatsschlüssel vorgelegt als beim Koppeln gespeichert. Um eine Fälschung auszuschließen, verbindet sich dieser Server nicht mehr mit ihm',
+      'Prüfen Sie am Standort selbst unter Einstellungen → Fernzugriff den aktuellen Schlüssel-Fingerabdruck. Nur wenn er mit dem neuen Fingerabdruck in der Gerätegruppenliste übereinstimmt (z. B. nach einer Neuinstallation), auf „Prüfen und vertrauen“ klicken; sonst nicht vertrauen und den Administrator des Standorts kontaktieren',
     ],
     relay_quota_warning: [
       'Relay-Volumen fast aufgebraucht',

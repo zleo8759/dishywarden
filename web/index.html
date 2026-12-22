@@ -25,6 +25,7 @@
     <script defer src="assets/js/pages/diagnostics.js"></script>
     <script defer src="assets/js/pages/alert-tools.js"></script>
     <script defer src="assets/js/pages/remote-auth.js"></script>
+    <script defer src="assets/js/pages/agent-pair.js"></script>
     <script defer src="assets/vendor/qrcode.js"></script>
     <!-- alpinejs MUST stay LAST, after every dependency above.
      The vendored CDN build ends with `queueMicrotask(() => Alpine.start())`, so
@@ -1480,11 +1481,27 @@
                                  and two near-identical green badges on one row read
                                  as noise. row-serving still marks the row. -->
                             <span x-text="g.name"></span>
+                            <template x-if="g.agentPinMismatch">
+                              <div class="pair-mismatch">
+                                <span class="badge badge-red" x-text="t('pair_pin_changed')"></span>
+                                <button
+                                  class="btn btn-xs btn-secondary"
+                                  @click="trustNewPin(g)"
+                                  x-text="t('pair_trust')"
+                                ></button>
+                              </div>
+                            </template>
                           </td>
                           <td>
                             <span class="badge badge-blue" x-text="methodLabel(g.method)"></span>
                           </td>
-                          <td class="text-xs text-muted" x-text="targetSummary(g)"></td>
+                          <td class="text-xs text-muted">
+                            <span x-text="targetSummary(g)"></span>
+                            <div
+                              x-show="g.agentLive && isDeviceActive(g.id)"
+                              x-text="g.agentLive?.open ? t('pair_live_on') : t('pair_live_off')"
+                            ></div>
+                          </td>
                           <td>
                             <!-- Active group: status is a badge, not a disabled
                                  button that invites a click and does nothing, with
@@ -1863,6 +1880,12 @@
                           x-text="relayCertText()"
                         ></span>
                       </div>
+                      <div class="ra-relay-note" x-show="relay.hostname && relay.cert?.spkiSha256">
+                        <div class="text-xs text-muted">
+                          <span x-text="t('ra_relay_spki')"></span>
+                          <code class="ra-spki" x-text="relay.cert?.spkiSha256"></code>
+                        </div>
+                      </div>
                       <div class="ra-relay-note" x-show="relay.hostname && relay.acme?.enabled">
                         <div
                           class="text-xs text-muted"
@@ -1990,6 +2013,69 @@
                               <button
                                 class="btn btn-xs btn-secondary"
                                 @click="revokeAuthSession(s)"
+                                x-text="t('ra_revoke')"
+                              ></button>
+                            </td>
+                          </tr>
+                        </template>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- Paired clients: other DishyWarden servers reading this one
+                     with an API key (remote-access design §5.4). -->
+                <div class="card mb-16" x-show="authIsLocal() || auth?.stepUpUntil">
+                  <div class="card-header">
+                    <span class="card-title" x-text="t('ra_keys')"></span>
+                  </div>
+                  <div class="text-xs text-muted mb-8" x-text="t('ra_keys_hint')"></div>
+                  <div
+                    class="text-xs text-muted"
+                    x-show="!authKeys.length"
+                    x-text="t('ra_keys_empty')"
+                  ></div>
+                  <div class="table-scroll" x-show="authKeys.length">
+                    <table class="data-table">
+                      <thead>
+                        <tr>
+                          <th x-text="t('ra_col_client')"></th>
+                          <th x-text="t('ra_col_scope')"></th>
+                          <th x-text="t('ra_col_paired')"></th>
+                          <th x-text="t('ra_col_last_used')"></th>
+                          <th x-text="t('ra_col_expires')"></th>
+                          <th></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <template x-for="k in authKeys" :key="k.id">
+                          <tr :class="k.live ? '' : 'text-muted'">
+                            <td>
+                              <span x-text="k.name"></span>
+                              <span
+                                class="badge badge-gray"
+                                x-show="!k.live"
+                                x-text="k.revokedAt ? t('ra_key_revoked') : t('ra_key_expired')"
+                              ></span>
+                            </td>
+                            <td
+                              class="text-xs"
+                              x-text="k.scopes.includes('admin') ? t('ra_scope_admin') : t('ra_scope_read')"
+                            ></td>
+                            <td class="text-xs" x-text="relayDate(k.createdAt)"></td>
+                            <td class="text-xs">
+                              <span x-text="k.lastUsedAt ? fmtTime(k.lastUsedAt) : '—'"></span>
+                              <span class="text-mono" x-text="k.lastUsedIp || ''"></span>
+                            </td>
+                            <td
+                              class="text-xs"
+                              x-text="k.expiresAt ? relayDate(k.expiresAt) : t('ra_key_never')"
+                            ></td>
+                            <td>
+                              <button
+                                class="btn btn-xs btn-secondary"
+                                x-show="k.live"
+                                @click="revokeAuthKey(k)"
                                 x-text="t('ra_revoke')"
                               ></button>
                             </td>
@@ -3272,35 +3358,217 @@
           </div>
         </template>
 
-        <!-- Agent-specific -->
+        <!-- Agent-specific: on the LAN (host, port, agent token), or a site
+             paired through the cloud relay (assets/js/pages/agent-pair.js). -->
         <template x-if="deviceForm.method==='agent'">
           <div>
-            <div class="form-row mb-12">
-              <div>
-                <label class="form-label" x-text="t('conn_agent_host')"></label>
-                <input x-model="deviceForm.agentHost" placeholder="192.168.1.50" />
-              </div>
-              <div>
-                <label class="form-label" x-text="t('conn_agent_port')"></label>
-                <input
-                  type="number"
-                  x-model.number="deviceForm.agentPort"
-                  min="1"
-                  max="65535"
-                  style="width: 90px"
-                />
+            <div class="mb-12">
+              <label class="form-label" x-text="t('pair_mode')"></label>
+              <div class="btn-group">
+                <button
+                  type="button"
+                  :class="{active:deviceForm.agentMode==='lan'}"
+                  @click="deviceForm.agentMode='lan'"
+                  x-text="t('pair_mode_lan')"
+                ></button>
+                <button
+                  type="button"
+                  :class="{active:deviceForm.agentMode==='relay'}"
+                  @click="deviceForm.agentMode='relay'"
+                  x-text="t('pair_mode_relay')"
+                ></button>
               </div>
             </div>
-            <div class="mb-12">
-              <label class="form-label" x-text="t('conn_agent_token')"></label>
-              <input
-                type="password"
-                autocomplete="new-password"
-                x-model="deviceForm.agentToken"
-                :placeholder="editingDevice&&editingDevice.hasAgentToken?t('notify_secret_keep'):''"
-                style="width: 380px"
-              />
-              <div class="form-hint" x-text="t('conn_agent_token_hint')"></div>
+
+            <div x-show="deviceForm.agentMode==='lan'">
+              <div class="form-row mb-12">
+                <div>
+                  <label class="form-label" x-text="t('conn_agent_host')"></label>
+                  <input x-model="deviceForm.agentHost" placeholder="192.168.1.50" />
+                </div>
+                <div>
+                  <label class="form-label" x-text="t('conn_agent_port')"></label>
+                  <input
+                    type="number"
+                    x-model.number="deviceForm.agentPort"
+                    min="1"
+                    max="65535"
+                    style="width: 90px"
+                  />
+                </div>
+              </div>
+              <div class="mb-12">
+                <label class="form-label" x-text="t('conn_agent_token')"></label>
+                <input
+                  type="password"
+                  autocomplete="new-password"
+                  x-model="deviceForm.agentToken"
+                  :placeholder="editingDevice&&editingDevice.hasAgentToken?t('notify_secret_keep'):''"
+                  style="width: 380px"
+                />
+                <div class="form-hint" x-text="t('conn_agent_token_hint')"></div>
+              </div>
+            </div>
+
+            <div x-show="deviceForm.agentMode==='relay'" class="pair-box mb-12">
+              <!-- Already paired: what it is paired with, and a way to pair again. -->
+              <template x-if="pairKept()">
+                <div>
+                  <div class="pair-row">
+                    <span class="text-muted" x-text="t('pair_site')"></span>
+                    <span class="text-mono" x-text="editingDevice.agentUrl"></span>
+                  </div>
+                  <div class="pair-row">
+                    <span class="text-muted" x-text="t('pair_fingerprint')"></span>
+                    <code class="ra-spki" x-text="editingDevice.agentPin"></code>
+                  </div>
+                  <div class="pair-row">
+                    <span class="text-muted" x-text="t('pair_scope')"></span>
+                    <span
+                      x-text="(editingDevice.agentKeyScopes||[]).includes('admin') ? t('ra_scope_admin') : t('ra_scope_read')"
+                    ></span>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-xs btn-secondary"
+                    @click="startRepair()"
+                    x-text="t('pair_again')"
+                  ></button>
+                </div>
+              </template>
+
+              <template x-if="!pairKept() && pairForm">
+                <div>
+                  <div class="form-hint mb-8" x-text="t('pair_intro')"></div>
+                  <!-- 1. the address and the certificate -->
+                  <div class="mb-12">
+                    <label class="form-label" x-text="t('pair_url')"></label>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                      <input
+                        x-model="pairForm.url"
+                        placeholder="https://xxxxxxxxxxxxxxxx.relay.cloud.dishywarden.com"
+                        style="width: 420px; max-width: 100%"
+                        :disabled="pairForm.busy || !!pairForm.result"
+                        @keydown.enter.prevent="probeSite()"
+                      />
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-secondary"
+                        :disabled="pairForm.busy || !pairForm.url.trim() || !!pairForm.result"
+                        @click="probeSite()"
+                        x-text="t('pair_check')"
+                      ></button>
+                    </div>
+                  </div>
+                  <template x-if="pairForm.probe">
+                    <div class="mb-12">
+                      <div class="pair-row">
+                        <span class="text-muted" x-text="t('pair_issuer')"></span>
+                        <span class="text-xs" x-text="pairForm.probe.cert.issuer"></span>
+                      </div>
+                      <div class="pair-row">
+                        <span class="text-muted" x-text="t('pair_valid_to')"></span>
+                        <span
+                          class="text-xs"
+                          x-text="relayDate(pairForm.probe.cert.validTo)"
+                        ></span>
+                      </div>
+                      <div class="pair-row">
+                        <span class="text-muted" x-text="t('pair_fingerprint')"></span>
+                        <code class="ra-spki" x-text="pairForm.probe.cert.spki"></code>
+                      </div>
+                      <div
+                        class="text-xs text-danger mb-8"
+                        x-show="!pairForm.probe.enrolled"
+                        x-text="t('pair_not_enrolled')"
+                      ></div>
+                      <label class="pair-check">
+                        <input
+                          type="checkbox"
+                          x-model="pairForm.confirmed"
+                          :disabled="!!pairForm.result"
+                        />
+                        <span x-text="t('pair_confirm_pin')"></span>
+                      </label>
+                    </div>
+                  </template>
+
+                  <!-- 2. the administrator account on the site -->
+                  <template x-if="pairForm.probe && pairForm.confirmed && !pairForm.result">
+                    <div>
+                      <div class="form-row pair-login mb-12">
+                        <div>
+                          <label class="form-label" x-text="t('ra_username')"></label>
+                          <input x-model="pairForm.username" autocomplete="off" />
+                        </div>
+                        <div>
+                          <label class="form-label" x-text="t('ra_password')"></label>
+                          <input
+                            type="password"
+                            x-model="pairForm.password"
+                            autocomplete="new-password"
+                          />
+                        </div>
+                        <div class="pair-code">
+                          <label class="form-label" x-text="t('pair_code')"></label>
+                          <input
+                            x-model="pairForm.code"
+                            inputmode="numeric"
+                            autocomplete="one-time-code"
+                            maxlength="6"
+                            @keydown.enter.prevent="pairSite()"
+                          />
+                        </div>
+                      </div>
+                      <label class="pair-check">
+                        <input type="checkbox" x-model="pairForm.allowAdmin" />
+                        <span x-text="t('pair_allow_admin')"></span>
+                      </label>
+                      <label class="pair-check mb-12">
+                        <input type="checkbox" x-model="pairForm.noExpiry" />
+                        <span x-text="t('pair_no_expiry')"></span>
+                      </label>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-primary"
+                        :disabled="pairForm.busy || !pairForm.username.trim() || !pairForm.password || !pairForm.code.trim()"
+                        @click="pairSite()"
+                        x-text="t('pair_do')"
+                      ></button>
+                    </div>
+                  </template>
+
+                  <!-- 3. the site's device group -->
+                  <template x-if="pairForm.result">
+                    <div>
+                      <div class="text-xs text-accent mb-8" x-text="t('pair_done')"></div>
+                      <label class="form-label" x-text="t('pair_remote_group')"></label>
+                      <select
+                        :value="pairForm.remoteName"
+                        @change="pickRemoteGroup($event.target.value)"
+                        style="width: 280px"
+                      >
+                        <option value="" x-text="t('pair_pick_group')"></option>
+                        <template x-for="g in pairForm.result.groups" :key="g.id">
+                          <option
+                            :value="g.name"
+                            :disabled="g.method !== 'grpc'"
+                            :selected="g.name === pairForm.remoteName"
+                            x-text="pairGroupLabel(g)"
+                          ></option>
+                        </template>
+                      </select>
+                      <div class="form-hint" x-text="t('pair_group_hint')"></div>
+                    </div>
+                  </template>
+
+                  <div
+                    class="text-sm text-danger mt-8"
+                    x-show="pairForm.err"
+                    x-text="pairForm.err"
+                  ></div>
+                </div>
+              </template>
             </div>
           </div>
         </template>
@@ -3449,6 +3717,8 @@
           ...alertTools(),
           /* login, step-up, remote access settings (assets/js/pages/remote-auth.js) */
           ...remoteAuth(),
+          /* pairing an agent group through the cloud relay (assets/js/pages/agent-pair.js) */
+          ...agentPair(),
           /* overview band / metric cards / status strip (assets/js/pages/dashboard.js) */
           ...dashboardTools(),
           /* ---- state ---- */
@@ -3672,6 +3942,7 @@
             agentHost: '',
             agentPort: 8731,
             agentToken: '',
+            agentMode: 'lan',
           },
           deviceFormErr: null,
           testResultOpen: false,
@@ -4845,7 +5116,9 @@
               agentHost: '',
               agentPort: 8731,
               agentToken: '',
+              agentMode: 'lan',
             };
+            this._resetPairForm(null);
           },
 
           openDeviceModal(group) {
@@ -4869,7 +5142,9 @@
                 agentHost: group.agentHost || '',
                 agentPort: group.agentPort || 8731,
                 agentToken: '',
+                agentMode: group.agentUrl ? 'relay' : 'lan',
               };
+              this._resetPairForm(group);
             } else {
               this.editingDevice = null;
               this.resetDeviceForm();
@@ -4887,7 +5162,12 @@
             this.deviceFormErr = null;
             this.deviceBusy = true;
             try {
-              const body = { ...this.deviceForm };
+              const body = { ...this.deviceForm, ...this.pairSaveFields() };
+              if (body.agentMode === 'relay') {
+                delete body.agentHost;
+                delete body.agentPort;
+                delete body.agentToken;
+              }
               if (this.editingDevice) {
                 // On edit, only send secrets if user typed something
                 if (!body.sshPassword) delete body.sshPassword;
@@ -5061,6 +5341,8 @@
           },
 
           targetSummary(g) {
+            if (g.method === 'agent' && g.agentUrl)
+              return tf('pair_target', { host: this.relayHost(g) });
             if (g.method === 'agent') return g.agentHost + ':' + (g.agentPort || 8731);
             const parts = [];
             if (g.dishHost) parts.push('D:' + g.dishHost + ':' + (g.dishPort || 9200));

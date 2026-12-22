@@ -166,7 +166,8 @@ const API = (() => {
       const data = payload && payload.data !== undefined ? payload.data : payload;
       let error = (payload && payload.error) || null;
       if (!error && !res.ok) error = 'HTTP_' + res.status;
-      return { data, error, status: res.status };
+      // errorParams: the specifics behind an error key (a reason, a value).
+      return { data, error, status: res.status, params: (payload && payload.errorParams) || null };
     },
   };
 })();

@@ -16,6 +16,8 @@ import {
   listUnusedRecoveryCodes,
   setAuthFailures,
   setAuthTotp,
+  revokeAuthApiKey,
+  stepUpAuthApiKey,
   stepUpAuthSession,
   touchAuthSession,
   upsertAuthUser,
@@ -31,6 +33,13 @@ import {
   normalizeRecoveryCode,
   verifySecret,
 } from './password.js';
+import {
+  KEY_LIFETIME_MS,
+  createApiKey,
+  validClientName,
+  type ApiKey,
+  type KeyScope,
+} from './api-keys.js';
 import { seal, unseal } from './seal.js';
 import { base32Decode, newTotpSecret, otpauthUri, verifyTotp } from './totp.js';
 import type { Zone } from './zone.js';
@@ -80,7 +89,9 @@ export type AuthError =
   | 'auth.noAccount'
   | 'auth.badUsername'
   | 'auth.passwordTooShort'
-  | 'auth.enrollExpired';
+  | 'auth.enrollExpired'
+  | 'auth.badClientName'
+  | 'auth.keyScope';
 
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: AuthError; status: number };
 
@@ -495,6 +506,83 @@ export async function stepUp(
   stepUpAuthSession(session.id_hash, now);
   audit('step_up', ctx, u.username);
   return { ok: true, validUntil: now + STEP_UP_MS };
+}
+
+// ---------------------------------------------------------------- paired clients (API keys)
+
+export interface PairRequest {
+  username?: unknown;
+  password?: unknown;
+  code?: unknown;
+  clientName?: unknown;
+  scopes?: unknown;
+  /** Never expires (else one year). */
+  noExpiry?: unknown;
+}
+
+/**
+ * Pair a client (remote-access design §5.4): password and authenticator code,
+ * with the same limits and lockout as a login, give an API key. Recovery codes
+ * are not accepted here: they are for a person who lost the phone, not for
+ * handing out keys. The code just checked counts as a step-up for 10 minutes.
+ */
+export async function pairClient(
+  body: PairRequest,
+  ctx: AuthContext,
+): Promise<Result<{ keyId: string; token: string; scopes: KeyScope[]; expiresAt: number | null }>> {
+  const u = getAuthUser();
+  const pre = precheck(u, ctx);
+  if (pre) return fail(pre, statusOf(pre));
+  if (!validClientName(body.clientName)) return fail('auth.badClientName', 400);
+  const scopes: KeyScope[] =
+    Array.isArray(body.scopes) && body.scopes.includes('admin') ? ['read', 'admin'] : ['read'];
+  dummyHash ??= hashSecret(crypto.randomBytes(16).toString('hex'));
+  const pwOk = await verifySecret(String(body.password ?? ''), u?.pw_hash ?? (await dummyHash));
+  const nameOk = !!u && constantTimeEqual(String(body.username ?? ''), u.username);
+  const now = nowOf(ctx);
+  const codeOk =
+    !!u && pwOk && nameOk && (await checkCode(u, String(body.code ?? '').trim(), now, false));
+  if (!u || !codeOk) {
+    noteFailure(u, ctx, 'pair');
+    return fail('auth.invalidCredentials');
+  }
+  noteSuccess(u);
+  const expiresAt = body.noExpiry === true ? null : now + KEY_LIFETIME_MS;
+  const name = String(body.clientName).trim();
+  const key = createApiKey({ name, scopes, expiresAt, now, stepUp: true });
+  audit('paired', ctx, key.keyId, { name, scopes, expiresAt });
+  if (ctx.zone === 'remote')
+    alertEvent('remote_login', 'info', ctx, { username: u.username, client: name });
+  return { ok: true, ...key, scopes, expiresAt };
+}
+
+/** Step-up for an admin API key: the client relays a code its user typed. */
+export async function stepUpKey(
+  key: ApiKey,
+  code: unknown,
+  ctx: AuthContext,
+): Promise<Result<{ validUntil: number }>> {
+  if (!key.scopes.includes('admin')) return fail('auth.keyScope', 403);
+  const u = getAuthUser();
+  const pre = precheck(u, ctx);
+  if (pre) return fail(pre, statusOf(pre));
+  if (!u) return fail('auth.loginRequired');
+  const now = nowOf(ctx);
+  if (!(await checkCode(u, String(code ?? '').trim(), now, false))) {
+    noteFailure(u, ctx, 'step_up');
+    return fail('auth.invalidCredentials');
+  }
+  noteSuccess(u);
+  stepUpAuthApiKey(key.keyId, now);
+  audit('step_up', ctx, key.keyId);
+  return { ok: true, validUntil: now + STEP_UP_MS };
+}
+
+/** Revoke a key; `self` when the client gave up its own key (unpairing). */
+export function revokeKey(keyId: string, ctx: AuthContext, self = false): boolean {
+  const ok = revokeAuthApiKey(keyId, nowOf(ctx));
+  if (ok) audit('key_revoked', ctx, keyId, self ? { self: true } : null);
+  return ok;
 }
 
 export function logout(session: AuthSessionRow | null, ctx: AuthContext): void {

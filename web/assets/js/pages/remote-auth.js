@@ -31,6 +31,7 @@ function remoteAuth() {
     authRecovery: null, // recovery codes, shown once
     authSessions: [],
     authLog: [],
+    authKeys: [], // GET /api/remote/keys: paired clients
 
     relay: null, // GET /api/relay
     relayBusy: false,
@@ -260,12 +261,14 @@ function remoteAuth() {
     /** Sessions and the audit log: admin level, so from outside only after a step-up. */
     async _loadAuthActivity() {
       if (!this.authIsLocal() && !this.auth?.stepUpUntil) return;
-      const [s, l] = await Promise.all([
+      const [s, l, k] = await Promise.all([
         API.raw('GET', '/api/auth/sessions', null, true),
         API.raw('GET', '/api/auth/log?limit=' + AUTH_LOG_LIMIT, null, true),
+        API.raw('GET', '/api/remote/keys', null, true),
       ]);
       this.authSessions = s.error ? [] : s.data || [];
       this.authLog = l.error ? [] : l.data || [];
+      this.authKeys = k.error ? [] : k.data || [];
     },
 
     async saveAuthAccount() {
@@ -369,6 +372,17 @@ function remoteAuth() {
       }
       if (s.current) location.href = 'login.html';
       else this._loadAuthActivity();
+    },
+
+    async revokeAuthKey(k) {
+      if (!confirm(tf('ra_key_revoke_confirm', { name: k.name }))) return;
+      const r = await API.raw('DELETE', '/api/remote/keys/' + encodeURIComponent(k.id));
+      if (r.error) {
+        raToast('error', errText(r.error));
+        return;
+      }
+      raToast('success', t('ra_key_revoked_done'));
+      this._loadAuthActivity();
     },
 
     async revokeAllAuthSessions() {

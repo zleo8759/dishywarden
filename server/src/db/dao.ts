@@ -119,6 +119,41 @@ export function insertMetric(s: DishStatus): void {
   });
 }
 
+/**
+ * Store samples fetched from another server (a paired site's /api/history,
+ * filling a gap after the link was down). Same table and key as insertMetric,
+ * so a sample stored twice is stored once; group_id is this side's group.
+ */
+export function insertMetricRows(rows: MetricRow[]): number {
+  const stmt = insertMetricStmt();
+  const group = scope();
+  let n = 0;
+  getDb().transaction(() => {
+    for (const r of rows) {
+      if (!Number.isFinite(r?.ts)) continue;
+      stmt.run({
+        ts: r.ts,
+        device_id: r.device_id ?? null,
+        uptime_s: r.uptime_s ?? null,
+        downlink_bps: r.downlink_bps ?? null,
+        uplink_bps: r.uplink_bps ?? null,
+        pop_ping_latency_ms: r.pop_ping_latency_ms ?? null,
+        pop_ping_drop_rate: r.pop_ping_drop_rate ?? null,
+        currently_obstructed: r.currently_obstructed ? 1 : 0,
+        fraction_obstructed: r.fraction_obstructed ?? null,
+        snr: r.snr ?? null,
+        temperature: r.temperature ?? null,
+        power: r.power ?? null,
+        alerts_json: typeof r.alerts_json === 'string' ? r.alerts_json : null,
+        extra_json: typeof r.extra_json === 'string' ? r.extra_json : null,
+        group_id: group,
+      });
+      n++;
+    }
+  })();
+  return n;
+}
+
 /** Range query (raw rows, server-side row limit). */
 export function queryRange(startMs: number, endMs: number, limit = 5000): MetricRow[] {
   return getDb()
@@ -1424,6 +1459,8 @@ export function deleteAuthUser(): void {
     db.prepare('DELETE FROM auth_user').run();
     db.prepare('DELETE FROM auth_recovery_code').run();
     db.prepare('DELETE FROM auth_session').run();
+    // Paired clients were let in by this account; without it they have no owner.
+    db.prepare('UPDATE auth_api_key SET revoked_at = ? WHERE revoked_at IS NULL').run(Date.now());
   })();
 }
 
@@ -1532,6 +1569,66 @@ export function clearApiKeyStepUps(): void {
   getDb().prepare('UPDATE auth_api_key SET step_up_at = NULL').run();
 }
 
+export interface AuthApiKeyRow {
+  key_id: string;
+  secret_hash: string;
+  name: string;
+  /** JSON array: ["read"] or ["read","admin"]. */
+  scopes: string;
+  step_up_at: number | null;
+  created_at: number;
+  expires_at: number | null;
+  last_used_at: number | null;
+  last_used_ip: string | null;
+  revoked_at: number | null;
+}
+
+export function insertAuthApiKey(row: AuthApiKeyRow): void {
+  getDb()
+    .prepare(
+      `INSERT INTO auth_api_key (key_id, secret_hash, name, scopes, step_up_at, created_at, expires_at, last_used_at, last_used_ip, revoked_at)
+       VALUES (@key_id, @secret_hash, @name, @scopes, @step_up_at, @created_at, @expires_at, @last_used_at, @last_used_ip, @revoked_at)`,
+    )
+    .run(row);
+}
+
+export function getAuthApiKey(keyId: string): AuthApiKeyRow | null {
+  return (
+    (getDb().prepare('SELECT * FROM auth_api_key WHERE key_id = ?').get(keyId) as
+      AuthApiKeyRow | undefined) ?? null
+  );
+}
+
+/** Every key, newest first; revoked ones too, for the record. */
+export function listAuthApiKeys(): AuthApiKeyRow[] {
+  return getDb()
+    .prepare('SELECT * FROM auth_api_key ORDER BY revoked_at IS NOT NULL, created_at DESC')
+    .all() as AuthApiKeyRow[];
+}
+
+export function touchAuthApiKey(keyId: string, now: number, ip: string | null): void {
+  getDb()
+    .prepare(
+      'UPDATE auth_api_key SET last_used_at = ?, last_used_ip = COALESCE(?, last_used_ip) WHERE key_id = ?',
+    )
+    .run(now, ip, keyId);
+}
+
+export function stepUpAuthApiKey(keyId: string, now: number): void {
+  getDb().prepare('UPDATE auth_api_key SET step_up_at = ? WHERE key_id = ?').run(now, keyId);
+}
+
+/** Revoke a key. False when there is no such live key. */
+export function revokeAuthApiKey(keyId: string, now: number): boolean {
+  return (
+    getDb()
+      .prepare(
+        'UPDATE auth_api_key SET revoked_at = ?, step_up_at = NULL WHERE key_id = ? AND revoked_at IS NULL',
+      )
+      .run(now, keyId).changes > 0
+  );
+}
+
 export interface AuthLogRow {
   id?: number;
   ts: number;
@@ -1562,4 +1659,8 @@ export function pruneAuthData(logCutoffMs: number, now = Date.now()): void {
   const db = getDb();
   db.prepare('DELETE FROM auth_log WHERE ts < ?').run(logCutoffMs);
   db.prepare('DELETE FROM auth_session WHERE expires_at < ?').run(now);
+  // Revoked or expired keys stay listed as long as the audit log keeps them.
+  db.prepare('DELETE FROM auth_api_key WHERE COALESCE(revoked_at, expires_at) < ?').run(
+    logCutoffMs,
+  );
 }

@@ -4,6 +4,12 @@
 import { withDishState } from '../dish/state.js';
 import { deviceRegistry } from '../config/devices.js';
 import { withVersionedTtlCache, type VersionedTtlCache } from './ttl-cache.js';
+import { PinMismatchError, httpRequest, type HttpResult } from './agent-transport.js';
+import { liveStatus } from './agent-live.js';
+import { raiseAlert, resolveAlert } from '../alerts/lifecycle.js';
+import { broadcast } from '../realtime/ws.js';
+import { getActiveDeviceGroupIds, insertMetricRows, latestMetricTs } from '../db/dao.js';
+import type { MetricRow } from '../db/schema.js';
 import type {
   DishStatusProvider,
   DishHistoryProvider,
@@ -29,30 +35,49 @@ import type {
 // agent access token (when the agent has agent mode on) is sent as the
 // x-agent-token header on every call.
 
-/** Connection bits for the agent method: the agent's host + port, the local
- *  group's name (the remote-association key), and the agent access token. */
+/**
+ * Connection bits for the agent method: where the other instance is, the local
+ * group's id and name (the name is the remote-association key), and the
+ * credentials. Either `host` + `port` (LAN, plain HTTP, optional agent token)
+ * or `url` + `key` + `pin` (paired through the cloud relay: HTTPS pinned to
+ * the site's certificate key, an API key; remote-access design §5.4, §7).
+ */
 export interface AgentSpec {
-  host: string;
-  port: number;
+  groupId?: string;
   name: string;
+  host?: string;
+  port?: number;
   token?: string;
+  url?: string;
+  key?: string;
+  pin?: string;
 }
 
-/** Headers for an agent call — sends x-agent-token only when a token is set. */
-function agentHeaders(token?: string): Record<string, string> {
-  const h: Record<string, string> = { Accept: 'application/json' };
-  if (token) h['x-agent-token'] = token;
+/** Where the remote instance is, for messages. */
+export function agentTarget(s: AgentSpec): string {
+  if (s.url) {
+    try {
+      return new URL(s.url).host;
+    } catch {
+      return s.url;
+    }
+  }
+  return `${s.host ?? ''}:${s.port ?? ''}`;
+}
+
+/** Headers for an agent call: the credential the spec carries, and which
+ *  remote group the call is about (x-device-id, see api/routes.ts). */
+function agentHeaders(s: AgentSpec, remoteId?: string): Record<string, string> {
+  const h: Record<string, string> = {};
+  if (s.url) {
+    if (s.key) h.Authorization = `Bearer ${s.key}`;
+  } else if (s.token) h['x-agent-token'] = s.token;
+  if (remoteId) h['x-device-id'] = remoteId;
   return h;
 }
 
-/** Extract a readable reason from a fetch() throw — Node wraps the real cause
- *  (ECONNREFUSED, ETIMEDOUT, …) in error.cause; the top-level message is just
- *  "fetch failed", which is honest but opaque. */
-function fetchCause(e: unknown): string {
-  const cause = (e as { cause?: { code?: string; message?: string } })?.cause;
-  if (cause?.message) return cause.message;
-  if (cause?.code) return cause.code;
-  return (e as Error)?.message || 'fetch failed';
+function baseUrl(s: AgentSpec): string {
+  return s.url ? s.url.replace(/\/+$/, '') : `http://${s.host}:${s.port}`;
 }
 
 /** The envelope every route of the remote instance answers with. */
@@ -83,44 +108,128 @@ export function agentErrorText(j: AgentEnvelope<unknown>): string {
   return `${key}${rest}`;
 }
 
+/** An error envelope from the remote instance, with its key kept for callers. */
+export class AgentReplyError extends Error {
+  constructor(
+    message: string,
+    readonly key: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+// ---------------------------------------------------------------- pinning
+
+/** Groups whose site presented another certificate key, for the settings page. */
+const pinMismatches = new Map<string, { actual: string; ts: number }>();
+
+export function agentPinMismatch(groupId: string): { actual: string; ts: number } | null {
+  return pinMismatches.get(groupId) ?? null;
+}
+
+/** relay_pin_mismatch: raised while the site's key is not the paired one
+ *  (collected groups only), resolved when a call gets through again. */
+function notePin(s: AgentSpec, e: unknown): void {
+  if (!s.groupId || !s.url) return;
+  const collected = getActiveDeviceGroupIds().includes(s.groupId);
+  const now = Date.now();
+  if (e instanceof PinMismatchError) {
+    const first = !pinMismatches.has(s.groupId);
+    pinMismatches.set(s.groupId, { actual: e.actual, ts: now });
+    if (first) console.warn(e.message);
+    if (
+      collected &&
+      raiseAlert(
+        'relay_pin_mismatch',
+        'critical',
+        {
+          site: agentTarget(s),
+          expected: e.expected,
+          actual: e.actual,
+        },
+        now,
+      )
+    )
+      broadcast({ type: 'event', data: { kind: 'alert', flag: 'relay_pin_mismatch', ts: now } });
+  } else if (e === null && pinMismatches.delete(s.groupId) && collected) {
+    if (resolveAlert('relay_pin_mismatch', now))
+      broadcast({ type: 'event', data: { kind: 'resolved', flag: 'relay_pin_mismatch', ts: now } });
+  }
+}
+
+/** Forget a group's mismatch (re-trusted, re-paired or deleted). */
+export function clearAgentPinMismatch(groupId: string): void {
+  pinMismatches.delete(groupId);
+}
+
+// ---------------------------------------------------------------- calls
+
 /** One call to the agent's REST API, unwrapped from the { data } envelope (the
  *  agent responds with the same envelope as this server). Throws on a network
  *  failure, an HTTP error or an error envelope — honest, no fabricated
  *  fallback. */
 async function agentCall<T>(
-  method: 'GET' | 'POST',
-  host: string,
-  port: number,
+  s: AgentSpec,
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
-  token?: string,
+  opts: { remoteId?: string; body?: unknown; timeoutMs?: number } = {},
 ): Promise<T> {
-  let res: Response;
+  let res: HttpResult;
   try {
-    res = await fetch(`http://${host}:${port}` + path, { method, headers: agentHeaders(token) });
+    res = await httpRequest(new URL(baseUrl(s) + path), {
+      method,
+      headers: agentHeaders(s, opts.remoteId),
+      body: opts.body,
+      pin: s.url ? s.pin : undefined,
+      timeoutMs: opts.timeoutMs,
+    });
   } catch (e) {
-    throw new Error(`[agent] ${path}: ${fetchCause(e)} (remote ${host}:${port} unreachable)`);
+    notePin(s, e);
+    if (e instanceof PinMismatchError) throw e;
+    const where = s.url ? 'site' : 'remote';
+    throw new Error(
+      `[agent] ${path}: ${(e as Error).message} (${where} ${agentTarget(s)} unreachable)`,
+    );
   }
+  notePin(s, null);
   // An error status can still carry an envelope that says why.
-  const j = (await res.json().catch(() => null)) as AgentEnvelope<T> | null;
-  if (j && j.error) throw new Error(`[agent] ${path}: ${agentErrorText(j)}`);
-  if (!res.ok) throw new Error(`[agent] ${path}: HTTP ${res.status}`);
+  let j: AgentEnvelope<T> | null = null;
+  try {
+    j = JSON.parse(res.body.toString('utf8')) as AgentEnvelope<T>;
+  } catch {
+    j = null;
+  }
+  if (j && j.error)
+    throw new AgentReplyError(`[agent] ${path}: ${agentErrorText(j)}`, String(j.error), res.status);
+  if (res.status < 200 || res.status >= 300) throw new Error(`[agent] ${path}: HTTP ${res.status}`);
   if (!j || j.data === undefined) throw new Error(`[agent] ${path}: no data`);
   return j.data as T;
 }
 
 /** GET a JSON payload from the agent's REST API. */
-export function agentFetch<T>(
-  host: string,
-  port: number,
-  path: string,
-  token?: string,
-): Promise<T> {
-  return agentCall<T>('GET', host, port, path, token);
+export function agentFetch<T>(s: AgentSpec, path: string, remoteId?: string): Promise<T> {
+  return agentCall<T>(s, 'GET', path, { remoteId });
 }
 
-/** POST to the agent's REST API (the activate call). */
-export function agentPost<T>(host: string, port: number, path: string, token?: string): Promise<T> {
-  return agentCall<T>('POST', host, port, path, token);
+/** POST to the agent's REST API. */
+export function agentPost<T>(
+  s: AgentSpec,
+  path: string,
+  remoteId?: string,
+  body?: unknown,
+): Promise<T> {
+  return agentCall<T>(s, 'POST', path, { remoteId, body: body ?? {} });
+}
+
+/** Any call, for the pairing and unpairing routes. */
+export function agentRequest<T>(
+  s: AgentSpec,
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  return agentCall<T>(s, method, path, { body });
 }
 
 /** Resolve the active agent spec or throw — called only when method is agent. */
@@ -161,64 +270,135 @@ export function pickRemoteGroup(
   return remote;
 }
 
-// Cached "which remote group is active on the agent" so we don't list the
-// agent's groups every poll. Keyed by (host,port,name) + the registry version
-// (a hot-swap re-checks). 30 s TTL catches a remote-side switch within half a
-// minute. If the agent's active group already matches the name, the activate
-// POST is skipped (no-op).
-let remoteActiveCache: { key: string; remoteId: string; ver: number; ts: number } | null = null;
+// Cached "which remote group to read" so we don't list the agent's groups
+// every poll. Keyed by the target + name + the registry version (a hot-swap
+// re-checks). 30 s TTL catches a remote-side switch within half a minute.
+const remoteCache = new Map<string, { remoteId: string; ver: number; ts: number }>();
 
-/** Ensure the remote agent has the group named `name` active, so the agent's
- *  /api/status serves THAT group's data. Lists the agent's groups, finds the
- *  match, activates it if needed (side effect: switches the agent's active
- *  group — accepted). Throws honestly if no remote group has the name or the
- *  activate call fails. */
-export async function ensureRemoteGroupActive(
-  host: string,
-  port: number,
-  name: string,
-  token?: string,
-): Promise<string> {
+/**
+ * Find the remote group to read and make sure the remote instance serves it.
+ *
+ * - LAN (host/port): lists the agent's groups, finds the match, activates it
+ *   if needed (side effect: switches the agent's active group — accepted, the
+ *   name is the association key).
+ * - Through the relay: the group must already be active on the site, and is
+ *   named on every call with x-device-id. Activating is a settings change
+ *   (`admin`, a step-up from outside), which a collector polling every second
+ *   cannot do — and should not: it would switch what the site's own
+ *   dashboard shows.
+ *
+ * Throws honestly if no remote group has the name or it cannot be used.
+ */
+export async function ensureRemoteGroupActive(s: AgentSpec): Promise<string> {
   const ver = deviceRegistry.version();
-  const key = `${host}:${port}:${name}`;
+  const key = `${baseUrl(s)}|${s.name}`;
   const now = Date.now();
-  if (
-    remoteActiveCache &&
-    remoteActiveCache.key === key &&
-    remoteActiveCache.ver === ver &&
-    now - remoteActiveCache.ts < 30_000
-  ) {
-    return remoteActiveCache.remoteId;
-  }
-  const d = await agentFetch<{ groups: RemoteGroup[]; activeId: string | null }>(
-    host,
-    port,
-    '/api/devices',
-    token,
-  );
+  const hit = remoteCache.get(key);
+  if (hit && hit.ver === ver && now - hit.ts < 30_000) return hit.remoteId;
+  const d = await agentFetch<{
+    groups: RemoteGroup[];
+    activeId: string | null;
+    activeIds?: string[];
+  }>(s, '/api/devices');
   // Checked before the activate call: a group that is refused must not be made
   // the agent's active group on the way to refusing it.
-  const remote = pickRemoteGroup(d.groups, name, `${host}:${port}`);
-  if (d.activeId !== remote.id) {
+  const remote = pickRemoteGroup(d.groups, s.name, agentTarget(s));
+  const active = d.activeIds ?? (d.activeId ? [d.activeId] : []);
+  if (s.url) {
+    if (!active.includes(remote.id))
+      throw new Error(
+        `[agent] device group "${s.name}" is not active on ${agentTarget(s)}; ` +
+          `activate it on the site (${REMOTE_REPORTED})`,
+      );
+  } else if (d.activeId !== remote.id && !active.includes(remote.id)) {
     await agentPost<{ activeId: string }>(
-      host,
-      port,
+      s,
       `/api/devices/${encodeURIComponent(remote.id)}/activate`,
-      token,
     );
   }
-  remoteActiveCache = { key, remoteId: remote.id, ver, ts: now };
+  remoteCache.set(key, { remoteId: remote.id, ver, ts: now });
+  if (remoteCache.size > 64) remoteCache.delete(remoteCache.keys().next().value!);
   return remote.id;
 }
 
+// ---------------------------------------------------------------- gap filling
+
+/** Gap after which the samples in between are fetched from the remote instance. */
+export const BACKFILL_GAP_MS = 10_000;
+/** How far back a gap is filled. */
+export const BACKFILL_MAX_MS = 24 * 3_600_000;
+const BACKFILL_PAGE = 2_000;
+const lastSampleTs = new Map<string, number>();
+const filling = new Set<string>();
+
+/**
+ * Fetch the samples the remote instance recorded while this side could not
+ * reach it (GET /api/history), so the charts have no hole. Runs in the
+ * background, one at a time per group, in the scope of the caller's group.
+ */
+async function backfill(
+  s: AgentSpec,
+  remoteId: string,
+  fromTs: number,
+  toTs: number,
+): Promise<void> {
+  const gid = s.groupId ?? '';
+  if (filling.has(gid)) return;
+  filling.add(gid);
+  let from = Math.max(fromTs + 1, toTs - BACKFILL_MAX_MS);
+  let stored = 0;
+  try {
+    for (let page = 0; page < 100 && from < toTs; page++) {
+      const rows = await agentFetch<MetricRow[]>(
+        s,
+        `/api/history?from=${from}&to=${toTs - 1}&limit=${BACKFILL_PAGE}`,
+        remoteId,
+      );
+      if (!Array.isArray(rows) || !rows.length) break;
+      stored += insertMetricRows(rows);
+      if (rows.length < BACKFILL_PAGE) break;
+      from = rows[rows.length - 1]!.ts + 1;
+    }
+    if (stored) console.log(`[agent] ${agentTarget(s)}: filled a gap with ${stored} samples`);
+  } catch (e) {
+    console.warn(`[agent] ${agentTarget(s)}: could not fill the gap: ${(e as Error).message}`);
+  } finally {
+    filling.delete(gid);
+  }
+}
+
+/** Note a sample; start a backfill when it follows a gap. */
+function noteSample(s: AgentSpec, remoteId: string, ts: number): void {
+  if (!s.groupId) return;
+  const prev = lastSampleTs.get(s.groupId) ?? latestMetricTs();
+  lastSampleTs.set(s.groupId, Math.max(ts, prev ?? 0));
+  if (prev && ts - prev > BACKFILL_GAP_MS) void backfill(s, remoteId, prev, ts);
+}
+
+// ---------------------------------------------------------------- providers
+
+/** How old a pushed sample may be and still stand in for a poll. */
+const LIVE_MAX_AGE_MS = 3_000;
+
 /** Agent dish-status provider: GET <agent>/api/status. Not TTL-cached — the
  *  collector's own polling cadence caps the call rate, same as the grpc/ssh
- *  path (the agent's /api/status is already an in-memory latest value). */
+ *  path (the agent's /api/status is already an in-memory latest value).
+ *  Through the relay the site's WebSocket pushes stand in for the poll while
+ *  they arrive (grpc/agent-live.ts). */
 export const createAgentDishStatusProvider = (): DishStatusProvider => async () => {
   const s = spec();
-  await ensureRemoteGroupActive(s.host, s.port, s.name, s.token);
+  const remoteId = await ensureRemoteGroupActive(s);
+  let status: DishStatus | null = null;
+  if (s.url && s.groupId) {
+    status = liveStatus(
+      { groupId: s.groupId, url: s.url, key: s.key, pin: s.pin, remoteId },
+      LIVE_MAX_AGE_MS,
+    );
+  }
   // An agent on an older version sends no `state`; derive it from the sample.
-  return withDishState(await agentFetch<DishStatus>(s.host, s.port, '/api/status', s.token));
+  status ??= withDishState(await agentFetch<DishStatus>(s, '/api/status', remoteId));
+  if (s.url && status) noteSample(s, remoteId, status.ts);
+  return status;
 };
 
 /** Agent obstruction-map provider: GET <agent>/api/obstruction, 120s versioned
@@ -228,8 +408,7 @@ export const createAgentObstructionMapProvider = (): VersionedTtlCache<Obstructi
   withVersionedTtlCache(
     async () => {
       const s = spec();
-      await ensureRemoteGroupActive(s.host, s.port, s.name, s.token);
-      return agentFetch<ObstructionMap>(s.host, s.port, '/api/obstruction', s.token);
+      return agentFetch<ObstructionMap>(s, '/api/obstruction', await ensureRemoteGroupActive(s));
     },
     120_000,
     () => deviceRegistry.version(),
@@ -241,8 +420,7 @@ export const createAgentDishHistoryProvider = (): DishHistoryProvider =>
   withVersionedTtlCache(
     async () => {
       const s = spec();
-      await ensureRemoteGroupActive(s.host, s.port, s.name, s.token);
-      return agentFetch<DishHistory>(s.host, s.port, '/api/dish/history', s.token);
+      return agentFetch<DishHistory>(s, '/api/dish/history', await ensureRemoteGroupActive(s));
     },
     30_000,
     () => deviceRegistry.version(),

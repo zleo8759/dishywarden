@@ -600,6 +600,22 @@ Without a public IP address or port forwarding (as on most Starlink connections)
 - **Monthly traffic**: each address may move 20 GB a month through the cloud server (both directions). The card shows this month's use. Past 80 % an alert is raised; past 100 % the connection is slowed to 256 kbit/s until the 1st of next month (UTC). Live data and settings still work; history charts load slowly. Certificate renewals are not affected.
 - **Change address** gives a new random address; the old one stops working at once.
 - Only this computer can switch it on or off. Switching off closes the connection at once.
+- The card also shows the **certificate key fingerprint**. Compare it with the one a console shows when it pairs with this site (§15.3).
+
+### 15.3 Adding a site reached through the cloud server
+
+A central console can collect from a site that has remote access through the cloud server switched on (§15.2). It does not need agent mode or the agent token; it pairs once with the site's administrator account instead.
+
+1. On the console: _Settings › General › Add Group_, method **Remote Agent**, then **Through the cloud relay**.
+2. Enter the site's address (copy it from the site's _Remote access_ card) and click **Check certificate**. Compare the fingerprint shown with the one on the site's card, and tick the box if they match. If they do not match, stop: you are not talking to your site.
+3. Enter the site's administrator username, password and a code from Google Authenticator, and click **Pair**. Untick _Allow changing the site's settings from this computer_ for a console that should only read. A pairing is valid for a year unless you tick _Never expire_.
+4. Pick the site's device group (it must be active on the site; the group takes its name) and **Save**, then **Activate**.
+
+- **Live data**: the console receives the site's updates as they happen and falls back to asking every few seconds while that connection is down. The device list shows which one is in use. After an outage the console fills in the missing samples from the site's history (up to 24 hours).
+- **Paired clients**: the site lists every console paired with it under _Remote access › Paired clients_: when it was paired, when and from where it was last used, and whether it may change settings. **Sign out** revokes it at once; a live connection ends within a minute. Deleting the group on the console, or pairing it again, revokes its old pairing on the site. Removing the site's administrator account revokes every pairing.
+- **Certificate key changed**: the console refuses to connect if the site shows a certificate with another key, and raises a critical **Remote site's certificate key changed** alert. That should happen only when the site's certificate key was replaced (for example after reinstalling). Check the new fingerprint on the site's card, then click **Check and trust** in the console's device list. If the site's key did not change, do not trust it: someone may be posing as your site.
+- **Connection test** tells apart a certificate that is not trusted, a changed key, a revoked pairing and a site that is not connected to the cloud server.
+- The agent token is not accepted through the cloud server.
 
 ---
 
