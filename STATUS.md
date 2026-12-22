@@ -1,8 +1,36 @@
 # Project status
 
-> Last updated: 2026-12-21. For the feature list and to-do items, see [README.md](./README.md).
+> Last updated: 2026-12-22. For the feature list and to-do items, see [README.md](./README.md).
 
 ## Recently completed
+
+### Remote access: cloud server deployed, relay still off (rollout step 1 of 2)
+
+The CloudServer work of phases 3a/3b is live on `cloud.dishywarden.com` (2026-12-22), in two steps so the new Caddy runs on its own first.
+
+- **Step 1 (done)**: the self-built Caddy with caddy-l4, the `relay` container and the new `node` image, with the relay switched off by `RELAY_DOMAIN=` (empty) in the VPS `.env`. In `docker-compose.yml`, `node` and `relay` now read `${RELAY_DOMAIN-…}`, so an empty value means off; Caddy keeps `:-` so the Caddyfile stays valid. With the relay off, `POST /api/v1/relay/register` returns 404 "relay not enabled" and the relay logs `relay_disabled`.
+- **First attempt failed, rolled back**: Caddy restart-looped with `exec /usr/bin/caddy: operation not permitted`. The xcaddy build leaves the file capability `cap_net_bind_service=ep`. The stock image has `=p`. With the compose hardening (`cap_drop: [ALL]` + `no-new-privileges`), the kernel refuses to run a file with the "e" bit. The phase 3 end-to-end runs had no hardening flags, so they missed it. The site was down for under a minute (04:08–04:09 UTC) and was restored from the pre-deploy backup. Fix: `Dockerfile.caddy` sets `=p` again. New `ops/caddy-image-check.sh` runs the image with the production hardening flags and checks four things: that it runs, that the layer4 modules are present, that the Caddyfile validates, and that it listens on 80/443. It fails on the old image.
+- **`ops/deploy.sh` builds locally**: the 1-core, 1 GB VPS can't afford the ~10-minute Go build. The script now:
+  - checks that the local and remote CPU architecture match;
+  - runs `docker compose build caddy node` locally, then `caddy-image-check.sh`;
+  - sends only the images whose creation time or layers differ (`docker save | ssh docker load`);
+  - rsyncs the code and runs `compose up --no-build`.
+
+  `DEPLOY_SSH_KEY` selects the ssh key and `DEPLOY_BUILD=remote` keeps the old path. RUNBOOK §5 is updated.
+
+- **CloudServer on GitHub**: `git@github.com:zleo8759/CloudServer.git`. Both repos push with the `dishywarden_deploy` key (`core.sshCommand`).
+- **Verification**:
+  - Before the deploy, a baseline was recorded on IPv4 and IPv6: `/healthz`, `/readyz`, the heartbeat public key (hash), `/downloads/latest.json`, `/` and the certificate.
+  - After the deploy all of them are unchanged. The existing Let's Encrypt certificate was kept.
+  - Real clients' heartbeats still get 200 and the access log is still written. No container has restarted and Caddy logs no errors.
+  - Before going live, the full new compose ran locally with production settings, relay off.
+  - A second run through the new `deploy.sh` exited 0. Nothing needed sending or restarting, so the image-sending path has not been exercised yet.
+  - Today's backups, the replaced images and the build cache were removed from the VPS afterwards; older backups are kept.
+- **Seen, not caused by this**: `POST /api/v1/devices/register` has returned 401 thousands of times since 2026-12-20, from a few clients. Probably a client with a wrong device secret; not investigated.
+- **Step 2 (planned, about 2026-12-29)**:
+  - DNS: add `*.relay.cloud.dishywarden.com` A/AAAA records, grey cloud, plus a CAA record.
+  - VPS `.env`: remove `RELAY_DOMAIN=`, set `ZEROSSL_API_KEY` and `ADMIN_TOKEN`.
+  - Run `deploy.sh`, then `ops/preflight.sh`.
 
 ### Remote access phase 4b: the settings of a paired site, and `remote_config_changed`
 
