@@ -10,7 +10,9 @@
 // imports nothing from the package: by the time it runs, the package it came
 // from may be half replaced.
 //
-//   --mode npm       a global npm install: `npm install -g <name>@<version>`
+//   --mode npm       a global npm install: `npm install -g <name>@<version>`.
+//                    When the installed package has another name (sl-monitor,
+//                    before the rename), it is removed once the new one runs
 //   --mode portable  the portable layout (app/ beside runtime/ and platform/):
 //                    download the package tarball from the registry, verify it,
 //                    install its dependencies and put it in place of app/
@@ -90,21 +92,50 @@ function installedVersion(dir) {
 
 // ---- npm --------------------------------------------------------------------
 
+/** Replace the global package at `root` by one of another name. The old one
+ *  stays installed until the new one runs, so it can simply be started again. */
+function renameNpm(npm) {
+  const oldName = path.basename(root);
+  const fresh = path.join(path.dirname(root), name);
+  const autostart = /^Autostart enabled/m.test(
+    spawnSync(node, [launcher(root), 'autostart', 'status'], {
+      encoding: 'utf8',
+      windowsHide: true,
+      cwd: os.tmpdir(),
+    }).stdout || '',
+  );
+  log(`${oldName} is replaced by ${name}; start at login is ${autostart ? 'on' : 'off'}`);
+  if (!npm('install', `${name}@${version}`) || installedVersion(fresh) !== version) {
+    return { ok: false, error: 'npm install failed' };
+  }
+  service(root, 'stop');
+  if (!service(fresh, 'start')) {
+    service(fresh, 'stop');
+    npm('uninstall', name);
+    service(root, 'start');
+    return { ok: false, error: 'the new version did not start; the previous one was restored' };
+  }
+  // The entry names the start.mjs that is about to be removed.
+  if (autostart && !run(node, [launcher(fresh), 'autostart', 'enable'], { cwd: os.tmpdir() })) {
+    log('start at login could not be set up again; it is turned off');
+    run(node, [launcher(root), 'autostart', 'disable'], { cwd: os.tmpdir() });
+  }
+  if (!npm('uninstall', oldName)) log(`${oldName} could not be removed; it is no longer used`);
+  return { ok: true };
+}
+
 function upgradeNpm() {
+  // npm is a .cmd shim on Windows, which only a shell can run.
+  const npm = (command, spec) => {
+    const npmArgs = [command, '-g', spec, '--ignore-scripts', '--no-audit', '--no-fund'];
+    if (registry) npmArgs.push('--registry', registry);
+    return run('npm', npmArgs, { shell: process.platform === 'win32', cwd: os.tmpdir() });
+  };
+  if (path.basename(root) !== name) return renameNpm(npm);
   // Stop first: on Windows the running service keeps the native SQLite module
   // open, and npm cannot replace a file that is in use.
   service(root, 'stop');
-  const npmArgs = [
-    'install',
-    '-g',
-    `${name}@${version}`,
-    '--ignore-scripts',
-    '--no-audit',
-    '--no-fund',
-  ];
-  if (registry) npmArgs.push('--registry', registry);
-  // npm is a .cmd shim on Windows, which only a shell can run.
-  const installed = run('npm', npmArgs, { shell: process.platform === 'win32' });
+  const installed = npm('install', `${name}@${version}`);
   const now = installedVersion(root);
   const started = service(root, 'start');
   if (installed && now === version && started) return { ok: true };

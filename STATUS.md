@@ -4,6 +4,21 @@
 
 ## Recently completed
 
+### Transition package: `sl-monitor` 0.10.2 moves old installs to `dishywarden`
+
+- Installed copies up to 0.10.1 look for updates under the npm name `sl-monitor`, so they never saw `dishywarden`. `sl-monitor@0.10.2` is the present program under the old name; it looks for its own updates under `dishywarden` (`updatePackage` in `update/index.ts`). With automatic updates on, an install moves in two steps without user action: 0.10.1 → 0.10.2 → `dishywarden`.
+- **Package** (`npm run pack && npm run pack:transition`, `scripts/pack-transition.mjs`): the portable updater of 0.9.0 – 0.10.1 takes only a package with exactly its own dependencies, so this one leaves out `undici` (the script checks the list against the registry). Without `undici`, `collector/heartbeat.ts` uses the built-in fetch, without the IPv6 preference.
+- **npm installs** (`renameNpm` in `scripts/update.mjs`): installs `dishywarden` beside `sl-monitor`, starts it, sets up start at login again if it was on, then removes `sl-monitor`. If the new one does not start, it is removed and the old one started. The command is then `dishywarden`; own scripts that call `sl-monitor` must be changed.
+- **Portable installs** keep their folder and `SL-Monitor.*` launcher.
+- **Limits**: portable installs of 0.8.6 (checked) and probably older ones have other dependencies and refuse the package: they need a new portable package once. With automatic updates off, "Upgrade and restart now" is needed twice.
+- **Published** 2026-12-23, `latest` after about 6.5 minutes. The tarball is identical to the stage (174 files). The code is on branch `sl-monitor-transition`.
+- **Verification**: license, lint, format, build, 388/388 tests, `test:update`. In clean Linux containers against the real registry, a real 0.10.1 portable package and a real 0.10.1 npm install each reached `dishywarden` 0.11.0 by themselves (67 s and 34 s, with the first check moved forward). Against a local registry with a `dishywarden` that does not start, the npm install went back to 0.10.2. Windows, macOS and the start-at-login step were not tested.
+
+### Open: 0.11.0 portable does not start on a Windows computer (reported 2026-12-23)
+
+- `Service startup timed out`: the service did not report ready within the 20 s of `scripts/service.mjs` and was stopped. It did not exit by itself. Suspected, not confirmed: a slow first start while Defender scans the files. Waiting for `server.log` and a second attempt.
+- An upgrade that runs into this puts the previous version back and is not retried automatically. Planned for 0.11.1: a longer limit.
+
 ### Launchers renamed from `SL-Monitor.*` to `DishyWarden.*`
 
 - New portable packages carry `DishyWarden.exe` / `DishyWarden.command` / `DishyWarden.sh`. READMEs (7 languages), the `README.txt` in the packages and the user manual follow. Applies from the next release.

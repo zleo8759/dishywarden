@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { lookup } from 'node:dns/promises';
-import { Agent, fetch as undiciFetch } from 'undici';
 import { ipv6FirstLookup } from './ipv6.js';
 import { getActiveDeviceGroupIds, getConfig, heartbeatUrl, setConfig } from '../db/dao.js';
 import { runWithDevice } from '../config/device-context.js';
@@ -62,11 +61,18 @@ const HEARTBEAT_PATH = '/api/v1/heartbeat';
  * Outbound connections to the cloud server prefer IPv6 (with IPv4 fallback):
  * `ipv6FirstLookup` returns a name's IPv6 addresses before its IPv4 ones, and
  * autoSelectFamily makes the connector try them in that order, so IPv6 is used
- * when it works and IPv4 when it does not. Scoped to the cloud `undiciFetch`
+ * when it works and IPv4 when it does not. Scoped to the cloud `cloudFetch`
  * calls below; DNS order for the rest of the process (probes, update check,
  * TLE fetch) is unchanged.
  */
-const cloudDispatcher = new Agent({ connect: { lookup: ipv6FirstLookup, autoSelectFamily: true } });
+const undici = await import('undici').catch(() => null);
+// Without undici — only the sl-monitor transition package, which must declare
+// the dependencies of the versions it upgrades (scripts/pack-transition.mjs) —
+// the built-in fetch is used, without the IPv6 preference.
+const cloudFetch = (undici?.fetch ?? fetch) as typeof import('undici').fetch;
+const cloudDispatcher = undici
+  ? new undici.Agent({ connect: { lookup: ipv6FirstLookup, autoSelectFamily: true } })
+  : undefined;
 
 let timer: NodeJS.Timeout | null = null;
 let stopDishListener: (() => void) | null = null;
@@ -250,7 +256,7 @@ export async function ensureServerKey(base: string, force = false) {
   if ((fresh && !force) || now - keyTriedAt < (force ? 5_000 : KEY_RETRY_MS)) return result();
   keyTriedAt = now;
   try {
-    const res = await undiciFetch(endpoint(base, PUBLIC_KEY_PATH), {
+    const res = await cloudFetch(endpoint(base, PUBLIC_KEY_PATH), {
       signal: AbortSignal.timeout(POST_TIMEOUT_MS),
       dispatcher: cloudDispatcher,
     });
@@ -296,7 +302,7 @@ async function post(url: string, body: unknown, base: string): Promise<PostResul
     return { ok: false, status: null, json: null, error: keyError ?? 'no public key available' };
   }
   try {
-    const res = await undiciFetch(url, {
+    const res = await cloudFetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(seal(body, key)),
@@ -474,7 +480,7 @@ export async function checkHeartbeatHealth(
 ): Promise<{ ok: boolean; status: number | null; latencyMs: number | null; error: string | null }> {
   const started = Date.now();
   try {
-    const res = await undiciFetch(endpoint(base, '/healthz'), {
+    const res = await cloudFetch(endpoint(base, '/healthz'), {
       signal: AbortSignal.timeout(POST_TIMEOUT_MS),
       dispatcher: cloudDispatcher,
     });
