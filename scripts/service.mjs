@@ -66,6 +66,13 @@ async function stop() {
   }
   throw new Error('Service did not stop within 10 seconds.');
 }
+// How long a start may take. The first one after unpacking or an upgrade reads
+// thousands of files, which a virus scanner or a slow disk can stretch far
+// beyond the usual second or two.
+const START_LIMIT_MS = 45_000;
+// The Windows launcher gives up on this whole command after 60 s, also the
+// launchers of older versions, which an upgrade does not replace.
+const COMMAND_LIMIT_MS = 55_000;
 async function start(debug) {
   const saved = readState();
   if (await running(saved)) {
@@ -102,7 +109,10 @@ async function start(debug) {
     // left running: it starts answering as soon as the conversion is done.
     let upgrading = false;
     await new Promise((resolve, reject) => {
-      let timeout = setTimeout(() => reject(new Error('Service startup timed out.')), 20000);
+      let timeout = setTimeout(
+        () => reject(new Error(`Service startup timed out after ${START_LIMIT_MS / 1000} s.`)),
+        START_LIMIT_MS,
+      );
       const fail = (err) => {
         clearTimeout(timeout);
         reject(err);
@@ -114,7 +124,8 @@ async function start(debug) {
           if (upgrading) return;
           upgrading = true;
           clearTimeout(timeout);
-          timeout = setTimeout(resolve, 30000);
+          const left = COMMAND_LIMIT_MS - process.uptime() * 1000;
+          timeout = setTimeout(resolve, Math.min(30_000, Math.max(0, left)));
           return;
         }
         clearTimeout(timeout);

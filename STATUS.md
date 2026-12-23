@@ -17,7 +17,10 @@
 ### Open: 0.11.0 portable does not start on a Windows computer (reported 2026-12-23)
 
 - `Service startup timed out`: the service did not report ready within the 20 s of `scripts/service.mjs` and was stopped. It did not exit by itself. Suspected, not confirmed: a slow first start while Defender scans the files. Waiting for `server.log` and a second attempt.
-- An upgrade that runs into this puts the previous version back and is not retried automatically. Planned for 0.11.1: a longer limit.
+- An upgrade that runs into this puts the previous version back and is not retried automatically.
+- **Changed for 0.11.1 (not released)**: `scripts/service.mjs` waits 45 s instead of 20. The Windows launcher stops the whole command after 60 s, also in older installs whose launcher an upgrade does not replace, so the extra time given for a database conversion (up to 30 s) now ends 55 s after the command began; the service is left running as before.
+- `server.log` now has `[start]` lines (loading begins, program loaded, ready, with seconds), so a slow start shows where the time went.
+- **Verification** (Linux, start delayed on purpose): 25 s starts, which the old limit stopped; 60 s is stopped at 45 s; 40 s and then a 25 s database conversion returns at 55 s with the service left running. License, lint, format, typecheck, build, 388/388 tests, `test:service`, `test:update` pass. Not tried on Windows; the cause of the report is still not confirmed.
 
 ### Launchers renamed from `SL-Monitor.*` to `DishyWarden.*`
 

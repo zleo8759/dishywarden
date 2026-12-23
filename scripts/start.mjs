@@ -49,6 +49,9 @@ try {
       if (!args.includes('--service-worker'))
         process.env.SL_MONITOR_DEBUG = args.includes('--debug') ? 'true' : 'false';
       process.chdir(serverDir);
+      // With the two [start] lines of server/src/index.ts, shows in the log where a slow start
+      // spends its time.
+      console.log(`[start] ${new Date().toISOString()} loading the program`);
       // Dynamic import needs a file:// URL on Windows (a bare "D:\..." path is
       // rejected as an unsupported URL scheme).
       await import(pathToFileURL(path.resolve(serverDir, 'dist/index.js')).href);

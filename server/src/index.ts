@@ -44,6 +44,7 @@ import { fileURLToPath } from 'node:url';
 let retentionTimer: NodeJS.Timeout | undefined;
 
 async function main(): Promise<void> {
+  console.log(`[start] program loaded after ${process.uptime().toFixed(1)} s`);
   ensureUserDirs();
   openDb();
   // Creates ~/.config/sl-monitor/secret.key, or moves the key an earlier
@@ -140,6 +141,7 @@ async function main(): Promise<void> {
   // Remote access through the cloud relay, when switched on (relay/index.ts).
   startRelay(app.server);
   if (process.send) process.send({ type: 'ready' });
+  console.log(`[start] ready after ${process.uptime().toFixed(1)} s`);
 
   // Registered before the collector starts: its first poll can wait a long time
   // on an unreachable dish, and a stop request in that window must still close
