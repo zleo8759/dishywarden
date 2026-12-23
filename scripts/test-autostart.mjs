@@ -63,7 +63,7 @@ assert.equal(calls.filter((call) => call === 'register').length, 2);
 await assert.rejects(manageAutostart('invalid', adapter), /enable.*disable.*status/);
 await assert.rejects(
   manageAutostart('enable', { ...adapter, platform: 'freebsd' }),
-  /sl-monitor-platform-freebsd-\w+, which is not installed/,
+  /dishywarden-platform-freebsd-\w+, which is not installed/,
 );
 
 // macOS: a LaunchAgent file under the (fake) home; nothing is loaded into launchd.

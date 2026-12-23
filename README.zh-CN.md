@@ -34,9 +34,9 @@ Starlink 天线和路由器的监控与分析软件。DishyWarden 实时采集�
 
 **便携包**（推荐，已内置 Node.js）：从 [Releases](https://github.com/zleo8759/dishywarden/releases) 下载，解压后运行启动程序：
 
-| Windows          | macOS                | Linux             |
-| ---------------- | -------------------- | ----------------- |
-| `SL-Monitor.exe` | `SL-Monitor.command` | `./SL-Monitor.sh` |
+| Windows           | macOS                 | Linux              |
+| ----------------- | --------------------- | ------------------ |
+| `DishyWarden.exe` | `DishyWarden.command` | `./DishyWarden.sh` |
 
 macOS：程序没有经过 Apple 签名，首次运行前请先看包里的 `README.txt`。Linux 需要 glibc 2.29 或更高版本（Debian 11、Ubuntu 20.04、RHEL 9 或更新）。
 

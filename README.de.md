@@ -34,9 +34,9 @@ Alle Daten bleiben auf Ihrem Computer. Es wird nichts nach außen gesendet, auß
 
 **Portables Paket** (empfohlen; Node.js ist enthalten): unter [Releases](https://github.com/zleo8759/dishywarden/releases) herunterladen, entpacken und den Starter ausführen:
 
-| Windows          | macOS                | Linux             |
-| ---------------- | -------------------- | ----------------- |
-| `SL-Monitor.exe` | `SL-Monitor.command` | `./SL-Monitor.sh` |
+| Windows           | macOS                 | Linux              |
+| ----------------- | --------------------- | ------------------ |
+| `DishyWarden.exe` | `DishyWarden.command` | `./DishyWarden.sh` |
 
 macOS: Das Programm ist nicht von Apple signiert; lesen Sie vor dem ersten Start die `README.txt` im Paket. Linux benötigt glibc 2.29 oder neuer (Debian 11, Ubuntu 20.04, RHEL 9 oder neuer).
 

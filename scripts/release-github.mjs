@@ -75,7 +75,7 @@ const UPLOADS = (process.env.GITHUB_UPLOAD_URL || 'https://uploads.github.com').
 // What a release carries: the ready-to-run portable packages, and the two parts
 // they are made of (main package + platform package) for upgrading one of them.
 const isAsset = (f) =>
-  f.startsWith(`sl-monitor-${ver}-`) &&
+  f.startsWith(`dishywarden-${ver}-`) &&
   /-(macos|win|linux)-(arm64|x64)\.(tar\.gz|zip)$|-app\.(tar\.gz|zip)$/.test(f);
 const kind = (f) =>
   f.includes('-platform-') ? 'platform package' : f.includes('-app.') ? 'main package' : 'full';
@@ -174,8 +174,8 @@ const notes = notesFile
   : [
       `Portable packages of version ${ver}. They include the Node.js runtime; nothing else has to be installed.`,
       '',
-      '- **macOS**: `…-macos-arm64.tar.gz` (Apple silicon) or `…-macos-x64.tar.gz` (Intel). Unpack and double-click `SL-Monitor.command`; see `README.txt` inside for the one-time step macOS requires.',
-      '- **Windows**: `…-win-x64.zip`. Unpack and double-click `SL-Monitor.exe`.',
+      '- **macOS**: `…-macos-arm64.tar.gz` (Apple silicon) or `…-macos-x64.tar.gz` (Intel). Unpack and double-click `DishyWarden.command`; see `README.txt` inside for the one-time step macOS requires.',
+      '- **Windows**: `…-win-x64.zip`. Unpack and double-click `DishyWarden.exe`.',
       '- `…-app.*` is the main package and `…-platform-*` the platform package: the two parts a portable folder is made of, for replacing one of them.',
       '',
       'An installed copy upgrades itself; these downloads are for a first install.',

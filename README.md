@@ -34,9 +34,9 @@ All data stays on your computer. Nothing is sent anywhere unless you turn on not
 
 **Portable package** (recommended; Node.js is included): download it from [Releases](https://github.com/zleo8759/dishywarden/releases), unpack it and run the launcher:
 
-| Windows          | macOS                | Linux             |
-| ---------------- | -------------------- | ----------------- |
-| `SL-Monitor.exe` | `SL-Monitor.command` | `./SL-Monitor.sh` |
+| Windows           | macOS                 | Linux              |
+| ----------------- | --------------------- | ------------------ |
+| `DishyWarden.exe` | `DishyWarden.command` | `./DishyWarden.sh` |
 
 macOS: the program is not signed by Apple; see `README.txt` in the package before the first run. Linux needs glibc 2.29 or newer (Debian 11, Ubuntu 20.04, RHEL 9 or newer).
 

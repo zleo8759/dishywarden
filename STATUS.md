@@ -4,6 +4,40 @@
 
 ## Recently completed
 
+### Launchers renamed from `SL-Monitor.*` to `DishyWarden.*`
+
+- New portable packages carry `DishyWarden.exe` / `DishyWarden.command` / `DishyWarden.sh`. READMEs (7 languages), the `README.txt` in the packages and the user manual follow. Applies from the next release.
+- **Older installs**: an upgrade replaces only `app/`, so they keep their `SL-Monitor.*` launcher, which works unchanged; shortcuts to it stay valid. `uninstall` removes launchers of both names. The manual says so.
+- **CloudServer** (branch `rename-client-packages`, not deployed): `install.sh` / `install.ps1` accept packages with either launcher and stop a running version through whichever launcher it has; `publish-client.mjs` accepts `dishywarden-*` and `sl-monitor-*` files; the download page shows the real file names. **Deploy it before publishing a version with the new names**: the installers now live reject such packages as incomplete.
+  - Bug found on the way, fixed on that branch: `install.sh` never switched to the new version on an upgrade. `mv -f current.tmp current` follows the `current` link and puts the new link inside the old version's folder. Reproduced with the live script (0.10.1 → 0.11.0 stays on 0.10.1). With the fix, 0.11.0 → a package with the new names switches, stops the old service and starts the new one. Self-test `downloads-selftest` 13/13. `install.ps1` and macOS were not run.
+- Unchanged: `SL_MONITOR_*` environment variables, the `SLMonitor` autostart entry on Windows, `~/.config/sl-monitor/`.
+- Verification: lint, format, license headers, `test:platform`, `test:autostart`, `test:uninstall` (now with both launcher names). Linux x64 and macOS arm64 packages built; the Linux one passed its smoke test. A 0.11.0 folder with only `app/` replaced starts, answers `status` and uninstalls completely through `SL-Monitor.sh`. `pack:exe` was not run (needs Windows).
+
+### Portable upgrades install the new version's dependencies
+
+- Before, a portable install refused to upgrade when the new version declared other dependencies, because it has no npm. npm installs always got theirs from `npm install -g`; that path is unchanged.
+- **`scripts/update.mjs`, portable mode**: downloads npm 10.9.11 from the registry (version and sha512 pinned in the script), runs `npm install --omit=dev --ignore-scripts` in `app.new` while the service still runs, then swaps. npm and its cache are deleted afterwards. Dependencies are refreshed on every upgrade, also when the declared ranges are the same.
+  - Install fails, same ranges: the present `node_modules` is kept and the upgrade goes on.
+  - Install fails, other ranges: given up; the service is not stopped.
+  - The new version does not start: the previous one comes back with its own libraries.
+  - Another platform interface version still needs a new portable package. A newer `better-sqlite3` does not: its own prebuilt module is used.
+- **`update/index.ts`, `web/index.html`**: when the updater ends without a restart, `upgrading` is cleared (before, "Upgrade now" did nothing until a restart) and the settings page shows the failure at once instead of after 15 minutes.
+- **Takes effect after the next release**: an upgrade is run by the installed version's `update.mjs`, so 0.11.0 portables still refuse if the next release changes the dependencies.
+- **Verification**: `npm run check` steps 387/387, frontend audits, new `npm run test:update` (5 cases; needs network). In containers, through `POST /api/update/apply` and a local registry: a real Linux x64 portable package and a real npm install each upgraded to a version with one more dependency (portable: about 2 s of downtime); with a library that does not exist, the portable kept running and reported why. Not tested on Windows or macOS; the page change was not looked at in a browser.
+
+### Packages renamed from `sl-monitor-*` to `dishywarden-*`
+
+- The downloadable archives, the folders inside them, the source archive, the `dist-pack/` stage and the platform packages are now named `dishywarden-<version>-…` / `dishywarden-platform-<os>-<arch>`. Applies from the next release; 0.11.0 keeps its names. User manual updated.
+- `scripts/platform.mjs` still accepts a `platform/` folder named `sl-monitor-platform-*`. A portable upgrade replaces only `app/`, so without this an upgraded 0.11.0 install would not find its SQLite module.
+- Unchanged: `~/.config/sl-monitor/`, `sl_monitor.db`, the autostart identifiers and the `sl-monitor-server` workspace.
+- **Before the next release**:
+  - Deploy the CloudServer branch `rename-client-packages` (see the launcher entry above).
+  - The `dishywarden-platform-*` packages named in `optionalDependencies` are not on npm: publish them before the main package, or leave them out with `SL_PACK_NO_PLATFORM_DEPS=1`.
+- Verification:
+  - Lint, format, license headers, `test:platform` (new case: a `platform/` with the old name), `test:autostart` and `test:uninstall` pass. The unit tests were not rerun (no server code changed).
+  - Linux x64, macOS arm64 and source packages built with the new names. In clean containers the Linux package starts (its first run, in parallel with another unpack on a loaded disk, hit the 20 s start limit; two reruns alone took under 2 s), and a 0.11.0 folder with only `app/` replaced starts too.
+  - `pack:exe` was not run (needs Windows).
+
 ### Old name removed from the `User-Agent` headers and the `restart.bat` window title
 
 - The two outgoing `User-Agent` headers (`api/routes.ts`, `tle/fetcher.ts`) and the window title set by `restart.bat` now say `DishyWarden` instead of `SL-Monitor`. Not in 0.11.0; ships with the next release.
@@ -24,7 +58,7 @@ Contents: every entry since 0.10.1. Headline: remote access (login, access contr
 - **npm**: `dishywarden@0.11.0` is `latest` (main package only, 174 files). The downloaded tarball is identical to the stage; installed from the registry in a clean container, it starts and reports 0.11.0.
 - **Open**:
   - The npm package's `optionalDependencies` name four `sl-monitor-platform-*` packages that were unpublished on 2026-12-02. Installing still works.
-  - Old name still visible in archive and launcher file names.
+  - Old name still visible in archive and launcher file names (archives: renamed for the next release, see above).
 
 ### Cloud heartbeat: a refused device ID backs off and says why
 

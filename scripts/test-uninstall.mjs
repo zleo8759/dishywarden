@@ -21,7 +21,8 @@ function layout(name) {
     mkdirSync(path.join(install, d), { recursive: true });
   }
   writeFileSync(path.join(install, 'runtime', 'node'), '');
-  writeFileSync(path.join(install, 'SL-Monitor.sh'), '');
+  writeFileSync(path.join(install, 'DishyWarden.sh'), '');
+  writeFileSync(path.join(install, 'SL-Monitor.sh'), ''); // from before the rename
   writeFileSync(path.join(install, 'README.txt'), '');
   const home = path.join(dir, 'home');
   mkdirSync(path.join(home, '.config', 'sl-monitor', 'data'), { recursive: true });
@@ -68,7 +69,15 @@ try {
     stop: async () => {},
   });
   assert.ok(existsSync(path.join(c.install, 'my-notes.txt')), 'user files are kept');
-  for (const e of ['app', 'app.old', 'runtime', 'platform', 'SL-Monitor.sh', 'README.txt']) {
+  for (const e of [
+    'app',
+    'app.old',
+    'runtime',
+    'platform',
+    'DishyWarden.sh',
+    'SL-Monitor.sh',
+    'README.txt',
+  ]) {
     assert.ok(!existsSync(path.join(c.install, e)), `${e} removed`);
   }
   assert.ok(!existsSync(path.join(c.home, '.config', 'sl-monitor')), 'data purged');
@@ -111,7 +120,9 @@ try {
   // Windows: removal is handed to a detached PowerShell with the folder quoted.
   const ps = windowsCleanupScript("C:\\Users\\O'Brien\\DishyWarden");
   assert.ok(ps.includes("$dir = 'C:\\Users\\O''Brien\\DishyWarden'"));
-  assert.ok(ps.includes("'SL-Monitor.exe'") && ps.includes("'runtime'"));
+  assert.ok(
+    ps.includes("'DishyWarden.exe'") && ps.includes("'SL-Monitor.exe'") && ps.includes("'runtime'"),
+  );
   const f = layout('win');
   let handed = null;
   await uninstall({

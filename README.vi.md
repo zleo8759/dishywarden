@@ -34,9 +34,9 @@ Mọi dữ liệu đều nằm trên máy tính của bạn. Không có gì đư
 
 **Gói di động** (khuyên dùng, đã kèm Node.js): tải về từ [Releases](https://github.com/zleo8759/dishywarden/releases), giải nén và chạy trình khởi động:
 
-| Windows          | macOS                | Linux             |
-| ---------------- | -------------------- | ----------------- |
-| `SL-Monitor.exe` | `SL-Monitor.command` | `./SL-Monitor.sh` |
+| Windows           | macOS                 | Linux              |
+| ----------------- | --------------------- | ------------------ |
+| `DishyWarden.exe` | `DishyWarden.command` | `./DishyWarden.sh` |
 
 macOS: chương trình chưa được Apple ký; hãy đọc `README.txt` trong gói trước lần chạy đầu tiên. Linux cần glibc 2.29 trở lên (Debian 11, Ubuntu 20.04, RHEL 9 hoặc mới hơn).
 

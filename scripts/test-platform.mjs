@@ -19,7 +19,7 @@ const mainPackage = (dir) => {
   for (const f of ['platform.mjs', 'autostart.mjs', 'start.mjs']) {
     fs.copyFileSync(path.join(scripts, f), path.join(dir, 'scripts', f));
   }
-  fs.writeFileSync(path.join(dir, 'package.json'), '{"name":"sl-monitor","type":"module"}\n');
+  fs.writeFileSync(path.join(dir, 'package.json'), '{"name":"dishywarden","type":"module"}\n');
   return (file) => import(pathToFileURL(path.join(dir, 'scripts', file)).href);
 };
 try {
@@ -67,13 +67,13 @@ try {
   assert.equal(await (await alone('platform.mjs')).loadPlatform('darwin', 'arm64'), null);
   await assert.rejects(
     (await alone('autostart.mjs')).manageAutostart('status', { platform: 'darwin', arch: 'x64' }),
-    /sl-monitor-platform-darwin-x64, which is not installed/,
+    /dishywarden-platform-darwin-x64, which is not installed/,
   );
 
   // 3. Portable layout: platform/ beside app/. Only the matching one is used.
   const portable = path.join(tmp, 'portable');
   const fromPortable = mainPackage(path.join(portable, 'app'));
-  fs.cpSync(mods['sl-monitor-platform-darwin-arm64'], path.join(portable, 'platform'), {
+  fs.cpSync(mods['dishywarden-platform-darwin-arm64'], path.join(portable, 'platform'), {
     recursive: true,
   });
   const lp = (await fromPortable('platform.mjs')).loadPlatform;
@@ -94,12 +94,28 @@ try {
   assert.equal(await manageAutostart('status', ctx), true);
   assert.equal(await manageAutostart('disable', ctx), false);
 
+  // …as is one from before the rename (sl-monitor-platform-*), which a portable
+  // upgrade leaves in place: it still brings the native SQLite module.
+  const renamed = path.join(tmp, 'renamed');
+  const fromRenamed = mainPackage(path.join(renamed, 'app'));
+  fs.cpSync(mods['dishywarden-platform-win32-x64'], path.join(renamed, 'platform'), {
+    recursive: true,
+  });
+  const oldManifest = path.join(renamed, 'platform', 'package.json');
+  fs.writeFileSync(
+    oldManifest,
+    fs.readFileSync(oldManifest, 'utf8').replace('dishywarden-platform-', 'sl-monitor-platform-'),
+  );
+  const lr = (await fromRenamed('platform.mjs')).loadPlatform;
+  assert.equal((await lr('win32', 'x64')).sqlite.version, '13.9.9');
+  assert.equal(await lr('win32', 'arm64'), null);
+
   // 4. npm layout: the platform package in node_modules.
-  const npmMain = path.join(tmp, 'npm', 'node_modules', 'sl-monitor');
+  const npmMain = path.join(tmp, 'npm', 'node_modules', 'dishywarden');
   const fromNpm = mainPackage(npmMain);
   fs.cpSync(
-    mods['sl-monitor-platform-win32-x64'],
-    path.join(npmMain, 'node_modules', 'sl-monitor-platform-win32-x64'),
+    mods['dishywarden-platform-win32-x64'],
+    path.join(npmMain, 'node_modules', 'dishywarden-platform-win32-x64'),
     { recursive: true },
   );
   const ln = (await fromNpm('platform.mjs')).loadPlatform;
@@ -109,7 +125,7 @@ try {
   // 5. A platform package with another interface version is refused, by name.
   const stale = path.join(tmp, 'stale');
   const fromStale = mainPackage(path.join(stale, 'app'));
-  fs.cpSync(mods['sl-monitor-platform-darwin-x64'], path.join(stale, 'platform'), {
+  fs.cpSync(mods['dishywarden-platform-darwin-x64'], path.join(stale, 'platform'), {
     recursive: true,
   });
   const index = path.join(stale, 'platform', 'index.mjs');
@@ -119,7 +135,7 @@ try {
   );
   await assert.rejects(
     (await fromStale('platform.mjs')).loadPlatform('darwin', 'x64'),
-    /sl-monitor-platform-darwin-x64 implements platform interface v99.*needs v2/,
+    /dishywarden-platform-darwin-x64 implements platform interface v99.*needs v2/,
   );
   console.log('Platform packages: interface, source/portable/npm lookup and version check OK');
 } finally {

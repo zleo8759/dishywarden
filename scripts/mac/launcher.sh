@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com>
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-# DishyWarden macOS launcher (shipped as SL-Monitor.command by scripts/pack-mac.mjs).
+# DishyWarden macOS launcher (shipped as DishyWarden.command by scripts/pack-mac.mjs).
 #
 # Runs the bundled runtime/node on app/scripts/start.mjs:
 #   no arguments -> start the background service (or reuse a running one), then

@@ -65,6 +65,7 @@
     "test:archive": "node scripts/test-archive.mjs",
     "test:platform": "node scripts/test-platform.mjs",
     "test:uninstall": "node scripts/test-uninstall.mjs",
+    "test:update": "node scripts/test-update.mjs",
     "dev": "npm -w server run dev",
     "dev:server": "npm -w server run dev",
     "build": "npm -w server run build",

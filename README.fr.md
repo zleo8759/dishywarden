@@ -34,9 +34,9 @@ Toutes les données restent sur votre ordinateur. Rien n'est envoyé ailleurs, s
 
 **Paquet portable** (recommandé ; Node.js est inclus) : téléchargez-le depuis les [Releases](https://github.com/zleo8759/dishywarden/releases), décompressez-le et lancez le lanceur :
 
-| Windows          | macOS                | Linux             |
-| ---------------- | -------------------- | ----------------- |
-| `SL-Monitor.exe` | `SL-Monitor.command` | `./SL-Monitor.sh` |
+| Windows           | macOS                 | Linux              |
+| ----------------- | --------------------- | ------------------ |
+| `DishyWarden.exe` | `DishyWarden.command` | `./DishyWarden.sh` |
 
 macOS : le programme n'est pas signé par Apple ; lisez le `README.txt` du paquet avant le premier lancement. Linux nécessite glibc 2.29 ou plus récent (Debian 11, Ubuntu 20.04, RHEL 9 ou plus récent).
 

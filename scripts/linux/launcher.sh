@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com>
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-# DishyWarden Linux launcher (shipped as SL-Monitor.sh by scripts/pack-linux.mjs).
+# DishyWarden Linux launcher (shipped as DishyWarden.sh by scripts/pack-linux.mjs).
 #
 # Runs the bundled runtime/node on app/scripts/start.mjs:
 #   no arguments -> start the background service (or reuse a running one), then

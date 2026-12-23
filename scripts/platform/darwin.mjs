@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com>
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-// macOS platform package (shipped as sl-monitor-platform-darwin-<arch>).
+// macOS platform package (shipped as dishywarden-platform-darwin-<arch>).
 // Implements the platform interface the main package calls through
 // scripts/platform.mjs; see that file for the contract. Self-contained: only
 // node: imports, because it is copied into the sub-package as index.mjs.

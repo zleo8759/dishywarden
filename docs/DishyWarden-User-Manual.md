@@ -80,27 +80,29 @@ irm https://cloud.dishywarden.com/install.ps1 | iex
 ```
 
 Offline computers: download the package and `install.sh` / `install.ps1` from the download page, copy them over and run
-`sh install.sh ./sl-monitor-<version>-linux-x64.tar.gz` (Windows: `powershell -ExecutionPolicy Bypass -File install.ps1 -Package .\sl-monitor-<version>-win-x64.zip`).
+`sh install.sh ./dishywarden-<version>-linux-x64.tar.gz` (Windows: `powershell -ExecutionPolicy Bypass -File install.ps1 -Package .\dishywarden-<version>-win-x64.zip`).
 You can also extract and run the package by hand as described below.
 
 **Windows**
 
-1. Download `sl-monitor-<version>-win-x64.zip`.
+1. Download `dishywarden-<version>-win-x64.zip`.
 2. Extract it to a folder of your choice (for example `C:\DishyWarden`).
-3. Double-click **`SL-Monitor.exe`**.
+3. Double-click **`DishyWarden.exe`**.
 
 **macOS**
 
-1. Download `sl-monitor-<version>-macos-arm64.tar.gz` (Apple silicon) or `-macos-x64.tar.gz` (Intel).
+1. Download `dishywarden-<version>-macos-arm64.tar.gz` (Apple silicon) or `-macos-x64.tar.gz` (Intel).
 2. Extract it. Do **not** keep it in _Downloads_, _Desktop_ or _Documents_ if you plan to use auto-start — macOS restricts background programs from those folders.
 3. The program is not signed by Apple. Before the first run, follow the steps in the included `README.txt` to allow it to open.
-4. Double-click **`SL-Monitor.command`**.
+4. Double-click **`DishyWarden.command`**.
 
 **Linux**
 
-1. Download `sl-monitor-<version>-linux-x64.tar.gz` (`-linux-arm64.tar.gz` for ARM devices). Needs glibc 2.29 or newer (Debian 11+, Ubuntu 20.04+, RHEL 9+); Alpine is not supported.
-2. Extract it: `tar -xzf sl-monitor-<version>-linux-x64.tar.gz`.
-3. Run **`./SL-Monitor.sh`** and open the address it prints in your browser.
+1. Download `dishywarden-<version>-linux-x64.tar.gz` (`-linux-arm64.tar.gz` for ARM devices). Needs glibc 2.29 or newer (Debian 11+, Ubuntu 20.04+, RHEL 9+); Alpine is not supported.
+2. Extract it: `tar -xzf dishywarden-<version>-linux-x64.tar.gz`.
+3. Run **`./DishyWarden.sh`** and open the address it prints in your browser.
+
+> **Older installs.** Up to version 0.11.0 the launcher was named `SL-Monitor.exe`, `SL-Monitor.command` or `SL-Monitor.sh`. An upgrade keeps it under that name, and it works as before; use it wherever this manual says `DishyWarden.…`.
 
 > **Split packages.** The portable release is also offered as a common _app_ package plus a per-platform package. If you downloaded them separately, put the `app` folder from the app package inside the platform folder. For most upgrades you only need to replace the `app` folder.
 
@@ -153,7 +155,7 @@ The service runs in the background by default; closing the terminal does not sto
 | `dishywarden uninstall`              | Remove the program (see 4.5)                                                       |
 | `dishywarden --foreground --debug`   | Run in the current terminal with debug logging (stop the background service first) |
 
-With the portable package, replace `dishywarden` with the launcher in the program folder: `SL-Monitor.exe` on Windows (from a command prompt in that folder; the result is shown in a message box), `./SL-Monitor.command` on macOS, `./SL-Monitor.sh` on Linux.
+With the portable package, replace `dishywarden` with the launcher in the program folder: `DishyWarden.exe` on Windows (from a command prompt in that folder; the result is shown in a message box), `./DishyWarden.command` on macOS, `./DishyWarden.sh` on Linux.
 
 You can also stop the service from the web page: **Settings › Notifications & Maintenance › Backend service › Stop service**. After that, the service can only be started again on the computer itself.
 
@@ -189,7 +191,7 @@ dishywarden uninstall           # remove the program, keep your data
 dishywarden uninstall --purge   # remove the program and all data
 ```
 
-With the portable package, run the launcher with the same words: `SL-Monitor.exe uninstall` (Windows, from a command prompt in the program folder), `./SL-Monitor.command uninstall` (macOS) or `./SL-Monitor.sh uninstall` (Linux).
+With the portable package, run the launcher with the same words: `DishyWarden.exe uninstall` (Windows, from a command prompt in the program folder), `./DishyWarden.command uninstall` (macOS) or `./DishyWarden.sh uninstall` (Linux).
 
 The command turns off auto-start, stops the service and then:
 
@@ -507,7 +509,7 @@ Shows the current version and when updates were last checked.
 - **Check for updates** — looks for a newer version.
 - **Upgrade and restart now** — installs it; the service stops briefly and starts again.
 
-npm and portable installs can upgrade themselves. Manual (source) installs must be updated by hand. If a new version requires a new portable platform package, you'll be told to download it. Failures are logged in `logs/update.log`.
+npm and portable installs can upgrade themselves, including the libraries the new version needs (this needs access to `registry.npmjs.org`). Manual (source) installs must be updated by hand. If a new version requires a new portable platform package, you'll be told to download it. Failures are logged in `logs/update.log`.
 
 ### 13.6 Backend service
 

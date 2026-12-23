@@ -11,7 +11,7 @@
 // excluded but .env.example is kept; server/data/ is runtime data except the
 // bundled TLE snapshot, which git tracks and the packages ship, so it is kept.
 //
-// Output: dist-pack/sl-monitor-<ver>-src.{zip|tar.gz} (zip on Windows, tar.gz
+// Output: dist-pack/dishywarden-<ver>-src.{zip|tar.gz} (zip on Windows, tar.gz
 // elsewhere), written by scripts/lib/archive.mjs like pack.mjs.
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -23,7 +23,7 @@ const root = path.resolve(here, '..'); // repo root
 const rootPkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const ver = rootPkg.version;
 const distPack = path.join(root, 'dist-pack');
-const stagingName = `sl-monitor-${ver}-src`;
+const stagingName = `dishywarden-${ver}-src`;
 const staging = path.join(distPack, stagingName);
 
 const log = (m) => console.log(m);
