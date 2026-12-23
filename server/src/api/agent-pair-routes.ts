@@ -26,7 +26,7 @@ import type { DeviceGroup } from '../db/schema.js';
  * 1. `POST /api/agent/remote/probe { url }` — connect, check the certificate
  *    against the public CAs, and show its key fingerprint for the person to
  *    compare with the one on the site's settings page.
- * 2. `POST /api/agent/remote/pair { url, pin, username, password, code, … }` —
+ * 2. `POST /api/agent/remote/pair { url, pin, token, … }` —
  *    over HTTPS pinned to that fingerprint, call the site's
  *    POST /api/remote/pair; list the site's device groups with the new key.
  *    The key stays here, in memory, under a pairing id; the browser never sees
@@ -109,7 +109,7 @@ export function registerAgentPairRoutes(app: FastifyInstance): void {
     const spec: AgentSpec = { name: '', url, pin: cert.spki };
     try {
       const version = await agentRequest<{ version: string }>(spec, 'GET', '/api/version');
-      const state = await agentRequest<{ enrolled: boolean; zone: string }>(
+      const state = await agentRequest<{ enabled?: boolean; zone: string }>(
         spec,
         'GET',
         '/api/auth/state',
@@ -120,7 +120,8 @@ export function registerAgentPairRoutes(app: FastifyInstance): void {
           host: new URL(url).host,
           cert,
           version: version.version,
-          enrolled: !!state.enrolled,
+          // Missing on a site older than the API token login.
+          enabled: state.enabled === true,
         },
       };
     } catch (e) {
@@ -143,11 +144,9 @@ export function registerAgentPairRoutes(app: FastifyInstance): void {
     let key: { keyId: string; token: string; scopes: Pairing['scopes']; expiresAt: number | null };
     try {
       key = await agentRequest(spec, 'POST', '/api/remote/pair', {
-        username: b.username,
-        password: b.password,
-        code: b.code,
+        token: b.token,
         clientName,
-        scopes: b.allowAdmin === false ? ['read'] : ['read', 'admin'],
+        scopes: ['read'],
         noExpiry: b.noExpiry === true,
       });
     } catch (e) {

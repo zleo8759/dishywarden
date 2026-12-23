@@ -40,7 +40,7 @@ concerned say so in their header comment.
 
 `web/assets/vendor/qrcode.js` is qrcode-generator 1.4.4 by Kazuhiko Arase
 (https://github.com/kazuhikoarase/qrcode-generator), used unchanged to draw
-the QR code for binding Google Authenticator. "QR Code" is a registered
+the QR code of the sign-in link. "QR Code" is a registered
 trademark of DENSO WAVE INCORPORATED.
 
     MIT License

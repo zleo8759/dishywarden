@@ -1,23 +1,41 @@
 // Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com>
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
+import {
+  getAgentToken,
+  getConfig,
+  getRemoteLogin,
+  hadAuthAccount,
+  setAgentToken,
+  setRemoteLogin,
+} from '../db/dao.js';
 import { gatherAgentTokenInfo, sealAgentToken } from './agent-token.js';
+import { audit } from './remote-auth.js';
 
-// Agent access = this server acting as a remote agent for another instance of
-// the monitor. The operator enables agent mode in settings; a token is minted
-// and shown (this computer only) for them to paste into the connecting server's
-// agent group. The remote group is then associated BY NAME (the local agent
-// group's `name` must match a group name on the agent) — see agent-providers.
-//
-// Who must present the token is decided per route by auth/access.ts: the
-// 'read' and 'admin' routes take it (or a login session) from every caller
-// except this computer while agent mode is on; with agent mode off the LAN
-// needs none and callers from outside need a login session. The agent-access settings routes
-// (read/rotate the token) are 'local', so nobody else — even with a valid
-// token — can view or change the token itself.
+// The API token of this server: browsers sign in with it, other DishyWarden
+// servers pair with it or send it as x-agent-token (the agent method; the
+// remote group is then associated BY NAME, see agent-providers). Everyone but
+// this computer needs it (auth/access.ts), and remote login has to be on. It is shown
+// and replaced on this computer only ('local' routes): nobody else, even with a
+// valid token, can view or change it.
 
 /** Mint a fresh agent access token: the site's lat/lon and WAN IPv4/IPv6,
  *  AES-GCM sealed with a per-token nonce (see agent-token.ts). */
 export async function generateAgentToken(): Promise<string> {
   return sealAgentToken(await gatherAgentTokenInfo());
+}
+
+/**
+ * At start: see that there is a token, and once, set the switch for an install
+ * from before it. On where signing in with a credential was set up already: the
+ * administrator account of 0.11.0, or the former agent mode. Off elsewhere. The
+ * cloud relay stays as it was set.
+ */
+export function prepareRemoteLogin(): void {
+  if (!getAgentToken())
+    setAgentToken(sealAgentToken({ lat: null, lon: null, ipv4: null, ipv6: null }));
+  if (getRemoteLogin() !== null) return;
+  const on = hadAuthAccount() || getConfig('agent_mode') === 'true';
+  setRemoteLogin(on);
+  if (on) audit('remote_on', null, null, { migrated: true });
 }

@@ -7,8 +7,8 @@
  *
  *   1. the site's address → this server connects and shows the certificate's
  *      key fingerprint, to compare with the one on the site's settings page;
- *   2. once the person confirms it: administrator name, password and the
- *      authenticator code → the site hands this server an API key (kept on the
+ *   2. once the person confirms it: the site's API token
+ *      → the site hands this server an API key (kept on the
  *      server; the page only gets a pairing id);
  *   3. pick the site's device group, which names this one; saving the group
  *      stores the key.
@@ -24,10 +24,7 @@ function agentPair() {
         url: '',
         probe: null, // POST /api/agent/remote/probe
         confirmed: false,
-        username: '',
-        password: '',
-        code: '',
-        allowAdmin: true,
+        token: '', // the site's API token
         noExpiry: false,
         busy: false,
         err: null,
@@ -58,6 +55,14 @@ function agentPair() {
         : errText({ code: r.error, params: r.params || {} });
     },
 
+    /** A sign-in link pasted as the address: the address and the token in one. */
+    splitLoginLink() {
+      const m = /^\s*(https:\/\/[^/#]+)\/login\.html#token=(\S+)\s*$/.exec(this.pairForm.url);
+      if (!m) return;
+      this.pairForm.url = m[1];
+      this.pairForm.token = m[2];
+    },
+
     async probeSite() {
       const f = this.pairForm;
       f.err = null;
@@ -82,19 +87,15 @@ function agentPair() {
       const r = await API.raw('POST', '/api/agent/remote/pair', {
         url: f.url,
         pin: f.probe?.cert?.spki,
-        username: f.username.trim(),
-        password: f.password,
-        code: f.code.trim(),
-        allowAdmin: f.allowAdmin,
+        token: f.token.trim(),
         noExpiry: f.noExpiry,
       });
       f.busy = false;
-      f.password = '';
-      f.code = '';
       if (r.error) {
         f.err = this._pairError(r);
         return;
       }
+      f.token = '';
       f.result = r.data;
       const first = r.data.groups.find((g) => g.method === 'grpc' && g.active);
       f.remoteName = first ? first.name : '';

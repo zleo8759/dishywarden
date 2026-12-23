@@ -101,7 +101,11 @@ export function savedRegistration(publicKey?: string): Registration | null {
 }
 
 export type RegisterError =
-  'relay.noDevice' | 'relay.registerFailed' | 'relay.registerRefused' | 'relay.rateLimited';
+  | 'relay.notOpen'
+  | 'relay.noDevice'
+  | 'relay.registerFailed'
+  | 'relay.registerRefused'
+  | 'relay.rateLimited';
 
 const ALIAS_RE = /^[a-z2-7]{16}$/;
 const HOST_RE = /^[a-z0-9.-]{4,253}$/;
@@ -128,11 +132,13 @@ export async function register(
   const r = await postToCloud(REGISTER_PATH, body);
   if (!r.ok) {
     const error: RegisterError =
-      r.status === 429
-        ? 'relay.rateLimited'
-        : r.status === 401 || r.status === 403 || r.status === 409
-          ? 'relay.registerRefused'
-          : 'relay.registerFailed';
+      r.status === 404
+        ? 'relay.notOpen' // the cloud server does not offer the relay
+        : r.status === 429
+          ? 'relay.rateLimited'
+          : r.status === 401 || r.status === 403 || r.status === 409
+            ? 'relay.registerRefused'
+            : 'relay.registerFailed';
     return { ok: false, error, detail: r.error ?? undefined };
   }
   const alias = String(r.json?.alias ?? '');

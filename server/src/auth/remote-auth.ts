@@ -3,56 +3,33 @@
 
 import crypto from 'node:crypto';
 import {
-  advanceTotpStep,
-  clearApiKeyStepUps,
   deleteAllAuthSessions,
   deleteAuthSession,
-  deleteAuthUser,
+  getAgentToken,
   getAuthSession,
-  getAuthUser,
+  getRemoteLogin,
   insertAlertEvent,
   insertAuthLog,
   insertAuthSession,
-  listUnusedRecoveryCodes,
-  setAuthFailures,
-  setAuthTotp,
+  revokeAllAuthApiKeys,
   revokeAuthApiKey,
-  stepUpAuthApiKey,
-  stepUpAuthSession,
   touchAuthSession,
-  upsertAuthUser,
-  useRecoveryCode,
   type AuthSessionRow,
-  type AuthUserRow,
 } from '../db/dao.js';
-import {
-  MIN_PASSWORD_LENGTH,
-  hashSecret,
-  looksLikeRecoveryCode,
-  newRecoveryCode,
-  normalizeRecoveryCode,
-  verifySecret,
-} from './password.js';
-import {
-  KEY_LIFETIME_MS,
-  createApiKey,
-  validClientName,
-  type ApiKey,
-  type KeyScope,
-} from './api-keys.js';
-import { seal, unseal } from './seal.js';
-import { base32Decode, newTotpSecret, otpauthUri, verifyTotp } from './totp.js';
+import { KEY_LIFETIME_MS, createApiKey, validClientName, type KeyScope } from './api-keys.js';
+import { zoneMayLogIn } from './login-zones.js';
 import type { Zone } from './zone.js';
 
 /**
- * The administrator account and its sessions (remote-access design §5):
- * password + Google Authenticator login, sessions, the 10-minute step-up for
- * admin actions from outside, rate limits and the account lockout.
+ * Remote login: one API token, made at the first start and shown on this
+ * computer only, is the credential, on the LAN as well as from outside. A
+ * browser trades it for a session, another DishyWarden for an API key of its
+ * own (pairing), so every client shows in the list and can be signed out by
+ * itself. A new token signs out everything that came in with the old one.
  *
- * The lockout counts only failures from outside (`remote` zone) and only
- * refuses logins from outside: someone on the internet guessing passwords can
- * lock the remote door, but never the administrator at the machine or on the
- * LAN.
+ * The token holds over 128 bits of randomness, so there is no account lockout
+ * (it would only let a stranger lock the owner out); wrong attempts are limited
+ * per address, and a series of them from outside raises an alert.
  */
 
 export const SESSION_COOKIE = 'dw_session';
@@ -60,38 +37,21 @@ export const SESSION_IDLE_MS = 30 * 60_000;
 export const SESSION_MAX_MS = 12 * 3_600_000;
 export const REMEMBER_IDLE_MS = 2 * 86_400_000;
 export const REMEMBER_MAX_MS = 7 * 86_400_000;
-export const STEP_UP_MS = 10 * 60_000;
-export const CHALLENGE_MS = 5 * 60_000;
-/** Codes a login challenge may be tried with before the password is needed again. */
-export const CHALLENGE_TRIES = 3;
-export const ENROLL_MS = 10 * 60_000;
-export const RECOVERY_CODE_COUNT = 10;
 /** Failed attempts allowed per client address: per minute and per hour. */
 export const IP_LIMIT_MINUTE = 5;
 export const IP_LIMIT_HOUR = 20;
-/** Consecutive failures from outside before the account locks for remote logins. */
-export const LOCK_AFTER = 10;
-export const LOCK_BASE_MS = 15 * 60_000;
-export const LOCK_MAX_MS = 24 * 3_600_000;
+/** Consecutive failures from outside that raise an alert. */
+export const ALERT_AFTER = 10;
 /** last_seen_at is written at most this often, not on every poll. */
 const TOUCH_EVERY_MS = 60_000;
 export const AUTH_LOG_KEEP_MS = 90 * 86_400_000;
 
-/** Recovery codes carry ~50 bits; a lighter scrypt keeps binding (10 hashes) quick. */
-const RECOVERY_COST = { N: 2 ** 14, r: 8, p: 1 };
-
 export type AuthError =
-  | 'auth.invalidCredentials'
-  | 'auth.locked'
+  | 'auth.invalidToken'
   | 'auth.rateLimited'
   | 'auth.httpsRequired'
-  | 'auth.loginRequired'
-  | 'auth.noAccount'
-  | 'auth.badUsername'
-  | 'auth.passwordTooShort'
-  | 'auth.enrollExpired'
-  | 'auth.badClientName'
-  | 'auth.keyScope';
+  | 'auth.remoteOff'
+  | 'auth.badClientName';
 
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: AuthError; status: number };
 
@@ -135,8 +95,7 @@ export function audit(
   }
 }
 
-/** A point-in-time server alert (remote_login, remote_login_failed_burst,
- *  remote_config_changed). */
+/** A point-in-time server alert (remote_login, remote_login_failed_burst). */
 export function alertEvent(
   type: string,
   severity: 'info' | 'warning',
@@ -156,115 +115,25 @@ export function alertEvent(
   }
 }
 
-// ---------------------------------------------------------------- account
+// ---------------------------------------------------------------- the token
 
-export interface AccountState {
-  exists: boolean;
-  username: string | null;
-  enrolled: boolean;
-  recoveryCodesLeft: number;
+/** Constant-time comparison of a presented token with the stored one. */
+export function tokenMatches(sent: string | undefined, stored: string | null): boolean {
+  if (!sent || !stored) return false;
+  const a = crypto.createHash('sha256').update(sent).digest();
+  const b = crypto.createHash('sha256').update(stored).digest();
+  return crypto.timingSafeEqual(a, b);
 }
 
-export function accountState(): AccountState {
-  const u = getAuthUser();
-  return {
-    exists: !!u,
-    username: u?.username ?? null,
-    enrolled: !!u?.totp_secret_enc,
-    recoveryCodesLeft: u?.totp_secret_enc ? listUnusedRecoveryCodes().length : 0,
-  };
-}
-
-export function validUsername(name: unknown): name is string {
-  return (
-    typeof name === 'string' &&
-    name.trim() === name &&
-    name.length >= 1 &&
-    name.length <= 64 &&
-    !/[\u0000-\u001f\u007f:]/.test(name)
-  );
-}
-
-/** Revoke every session and every API key's step-up (password or authenticator changed). */
+/** End every session and revoke every client's key. */
 export function revokeAll(): number {
-  const n = deleteAllAuthSessions();
-  clearApiKeyStepUps();
-  return n;
+  return deleteAllAuthSessions() + revokeAllAuthApiKeys(Date.now());
 }
 
-/** Create the account, or change its username and password. Signs everyone out. */
-export async function setAccount(
-  username: unknown,
-  password: unknown,
-  ctx: AuthContext,
-): Promise<Result<{ created: boolean }>> {
-  if (!validUsername(username)) return fail('auth.badUsername', 400);
-  if (typeof password !== 'string' || [...password].length < MIN_PASSWORD_LENGTH)
-    return fail('auth.passwordTooShort', 400);
-  if (password.length > 1024) return fail('auth.passwordTooShort', 400);
-  const existed = !!getAuthUser();
-  upsertAuthUser(username, await hashSecret(password), nowOf(ctx));
-  // A new password (set on this computer) also lifts a lockout from outside.
-  setAuthFailures(0, null, 0);
-  if (existed) revokeAll();
-  audit(existed ? 'account_changed' : 'account_created', ctx, username);
-  return { ok: true, created: !existed };
-}
-
-export function removeAccount(ctx: AuthContext): void {
-  const u = getAuthUser();
-  deleteAuthUser();
-  clearApiKeyStepUps();
-  pendingEnroll = null;
-  audit('account_deleted', ctx, u?.username ?? null);
-}
-
-// ---------------------------------------------------------------- authenticator binding
-
-let pendingEnroll: { secret: string; expires: number } | null = null;
-
-/** Start binding an authenticator: a new secret, kept in memory until confirmed. */
-export function startEnroll(ctx: AuthContext): Result<{ secret: string; uri: string }> {
-  const u = getAuthUser();
-  if (!u) return fail('auth.noAccount', 400);
-  const secret = newTotpSecret();
-  pendingEnroll = { secret, expires: nowOf(ctx) + ENROLL_MS };
-  return { ok: true, secret, uri: otpauthUri(u.username, secret) };
-}
-
-/**
- * Finish binding: the code the app shows proves it has the secret. Replaces
- * the authenticator and recovery codes, and signs everyone out. Returns the
- * recovery codes — the only time they exist in clear.
- */
-export async function confirmEnroll(
-  code: unknown,
-  ctx: AuthContext,
-): Promise<Result<{ recoveryCodes: string[] }>> {
-  const u = getAuthUser();
-  if (!u) return fail('auth.noAccount', 400);
-  const now = nowOf(ctx);
-  if (!pendingEnroll || pendingEnroll.expires < now) {
-    pendingEnroll = null;
-    return fail('auth.enrollExpired', 400);
-  }
-  const step = verifyTotp(base32Decode(pendingEnroll.secret), String(code ?? ''), now, null);
-  if (step === null) return fail('auth.invalidCredentials', 400);
-  const codes = Array.from({ length: RECOVERY_CODE_COUNT }, newRecoveryCode);
-  const hashes = await Promise.all(
-    codes.map((c) => hashSecret(normalizeRecoveryCode(c), RECOVERY_COST)),
-  );
-  setAuthTotp(seal(pendingEnroll.secret), hashes, now);
-  advanceTotpStep(step);
-  pendingEnroll = null;
-  revokeAll();
-  audit('totp_bound', ctx, u.username);
-  return { ok: true, recoveryCodes: codes };
-}
-
-// ---------------------------------------------------------------- limits and lockout
+// ---------------------------------------------------------------- limits
 
 const ipFailures = new Map<string, number[]>();
+let failuresInARow = 0;
 
 function ipKey(ctx: AuthContext): string | null {
   return ctx.zone === 'local' ? null : (ctx.ip ?? 'unknown');
@@ -281,113 +150,47 @@ function ipLimited(ctx: AuthContext): boolean {
   return lastMinute >= IP_LIMIT_MINUTE || list.length >= IP_LIMIT_HOUR;
 }
 
-function isLocked(u: AuthUserRow | null, ctx: AuthContext): boolean {
-  return ctx.zone === 'remote' && !!u?.locked_until && u.locked_until > nowOf(ctx);
+/** Refusal before the token is looked at. */
+function precheck(ctx: AuthContext): Result<object> {
+  if (!zoneMayLogIn(ctx.zone, getRemoteLogin() === true)) return fail('auth.remoteOff', 403);
+  if (ctx.zone === 'remote' && !ctx.secure) return fail('auth.httpsRequired', 403);
+  if (ipLimited(ctx)) return fail('auth.rateLimited', 429);
+  return { ok: true };
 }
 
-/** Refusal before any secret is checked: limited address, locked account, plain HTTP from outside. */
-function precheck(u: AuthUserRow | null, ctx: AuthContext): AuthError | null {
-  if (ctx.zone === 'remote' && !ctx.secure) return 'auth.httpsRequired';
-  if (ipLimited(ctx)) return 'auth.rateLimited';
-  if (isLocked(u, ctx)) return 'auth.locked';
-  return null;
-}
-
-const statusOf = (e: AuthError) =>
-  e === 'auth.rateLimited' || e === 'auth.locked' ? 429 : e === 'auth.httpsRequired' ? 403 : 401;
-
-function noteFailure(u: AuthUserRow | null, ctx: AuthContext, stage: string): void {
-  const now = nowOf(ctx);
+function noteFailure(ctx: AuthContext, stage: string): void {
   const key = ipKey(ctx);
   if (key) {
     const list = ipFailures.get(key) ?? [];
-    list.push(now);
+    list.push(nowOf(ctx));
     ipFailures.set(key, list);
     if (ipFailures.size > 10_000) ipFailures.delete(ipFailures.keys().next().value!);
   }
-  audit('login_failed', ctx, u?.username ?? null, { stage });
-  if (!u || ctx.zone !== 'remote') return;
-  const failed = u.failed_count + 1;
-  if (failed < LOCK_AFTER) {
-    setAuthFailures(failed, u.locked_until, u.lock_count);
-    return;
-  }
-  const lockMs = Math.min(LOCK_BASE_MS * 2 ** u.lock_count, LOCK_MAX_MS);
-  setAuthFailures(0, now + lockMs, u.lock_count + 1);
-  audit('locked', ctx, u.username, { minutes: Math.round(lockMs / 60_000) });
-  alertEvent('remote_login_failed_burst', 'warning', ctx, {
-    failures: failed,
-    lockedMinutes: Math.round(lockMs / 60_000),
-  });
+  audit('login_failed', ctx, null, { stage });
+  if (ctx.zone !== 'remote' || ++failuresInARow < ALERT_AFTER) return;
+  alertEvent('remote_login_failed_burst', 'warning', ctx, { failures: failuresInARow });
+  failuresInARow = 0;
 }
 
-function noteSuccess(u: AuthUserRow): void {
-  if (u.failed_count || u.locked_until || u.lock_count) setAuthFailures(0, null, 0);
-}
-
-/** For tests: forget the per-address failure counts and any pending binding. */
+/** For tests: forget the failure counts. */
 export function resetAuthMemory(): void {
   ipFailures.clear();
-  challenges.clear();
-  pendingEnroll = null;
+  failuresInARow = 0;
 }
 
-// ---------------------------------------------------------------- login
-
-const challenges = new Map<string, { expires: number; tries: number }>();
-let dummyHash: Promise<string> | null = null;
-
-function constantTimeEqual(a: string, b: string): boolean {
-  return crypto.timingSafeEqual(
-    crypto.createHash('sha256').update(a).digest(),
-    crypto.createHash('sha256').update(b).digest(),
-  );
-}
-
-/** Step 1: the password. Returns a short-lived challenge for step 2. */
-export async function loginPassword(
-  username: unknown,
-  password: unknown,
-  ctx: AuthContext,
-): Promise<Result<{ challenge: string }>> {
-  const u = getAuthUser();
-  const pre = precheck(u, ctx);
-  if (pre) return fail(pre, statusOf(pre));
-  // Always run scrypt, so the time taken does not tell whether the account exists.
-  dummyHash ??= hashSecret(crypto.randomBytes(16).toString('hex'));
-  const pwOk = await verifySecret(String(password ?? ''), u?.pw_hash ?? (await dummyHash));
-  const nameOk = !!u && constantTimeEqual(String(username ?? ''), u.username);
-  if (!u || !pwOk || !nameOk || !u.totp_secret_enc) {
-    noteFailure(u, ctx, 'password');
-    return fail('auth.invalidCredentials');
+/** The checks a login and a pairing share: limits, then the token. */
+function checkToken(token: unknown, ctx: AuthContext, stage: string): Result<object> {
+  const pre = precheck(ctx);
+  if (!pre.ok) return pre;
+  if (!tokenMatches(typeof token === 'string' ? token.trim() : '', getAgentToken())) {
+    noteFailure(ctx, stage);
+    return fail('auth.invalidToken');
   }
-  const now = nowOf(ctx);
-  for (const [k, c] of challenges) if (c.expires < now) challenges.delete(k);
-  const challenge = crypto.randomBytes(32).toString('base64url');
-  challenges.set(sha256Hex(challenge), { expires: now + CHALLENGE_MS, tries: 0 });
-  return { ok: true, challenge };
+  if (ctx.zone === 'remote') failuresInARow = 0;
+  return { ok: true };
 }
 
-/** Check a TOTP or recovery code against the account. Returns what matched, or null. */
-async function checkCode(
-  u: AuthUserRow,
-  code: string,
-  now: number,
-  allowRecovery: boolean,
-): Promise<'totp' | 'recovery' | null> {
-  if (allowRecovery && looksLikeRecoveryCode(code)) {
-    const norm = normalizeRecoveryCode(code);
-    for (const row of listUnusedRecoveryCodes()) {
-      if ((await verifySecret(norm, row.code_hash)) && useRecoveryCode(row.id, now))
-        return 'recovery';
-    }
-    return null;
-  }
-  const secret = u.totp_secret_enc ? unseal(u.totp_secret_enc) : null;
-  if (!secret) return null;
-  const step = verifyTotp(base32Decode(secret), code, now, u.totp_last_step);
-  return step !== null && advanceTotpStep(step) ? 'totp' : null;
-}
+// ---------------------------------------------------------------- browser sessions
 
 export interface NewSession {
   /** The value for the cookie (never stored). */
@@ -396,44 +199,19 @@ export interface NewSession {
   expiresAt: number;
 }
 
-/** Step 2: the authenticator code (or a recovery code). Starts a session. */
-export async function loginCode(
-  challenge: unknown,
-  code: unknown,
+/** Sign a browser in with the token. */
+export function login(
+  token: unknown,
   remember: boolean,
   ctx: AuthContext,
-): Promise<Result<{ session: NewSession; usedRecovery: boolean }>> {
-  const u = getAuthUser();
-  const pre = precheck(u, ctx);
-  if (pre) return fail(pre, statusOf(pre));
-  const now = nowOf(ctx);
-  const key = sha256Hex(String(challenge ?? ''));
-  const ch = challenges.get(key);
-  if (!ch || ch.expires < now || !u) {
-    challenges.delete(key);
-    return fail('auth.loginRequired');
-  }
-  const matched = await checkCode(u, String(code ?? '').trim(), now, true);
-  if (!matched) {
-    ch.tries += 1;
-    if (ch.tries >= CHALLENGE_TRIES) challenges.delete(key);
-    noteFailure(u, ctx, 'code');
-    return fail('auth.invalidCredentials');
-  }
-  challenges.delete(key);
-  noteSuccess(u);
+): Result<{ session: NewSession }> {
+  const r = checkToken(token, ctx, 'login');
+  if (!r.ok) return r;
   const session = createSession(ctx, remember);
-  audit('login', ctx, u.username, {
-    remember,
-    ...(matched === 'recovery'
-      ? { recoveryCode: true, recoveryCodesLeft: listUnusedRecoveryCodes().length }
-      : {}),
-  });
-  if (ctx.zone === 'remote') alertEvent('remote_login', 'info', ctx, { username: u.username });
-  return { ok: true, session, usedRecovery: matched === 'recovery' };
+  audit('login', ctx, null, { remember });
+  if (ctx.zone === 'remote') alertEvent('remote_login', 'info', ctx, {});
+  return { ok: true, session };
 }
-
-// ---------------------------------------------------------------- sessions
 
 function createSession(ctx: AuthContext, remember: boolean): NewSession {
   const now = nowOf(ctx);
@@ -444,8 +222,6 @@ function createSession(ctx: AuthContext, remember: boolean): NewSession {
     created_at: now,
     last_seen_at: now,
     expires_at: expiresAt,
-    // Logging in checked the authenticator, so it counts as a step-up.
-    step_up_at: now,
     ip: ctx.ip,
     user_agent: ctx.userAgent ? ctx.userAgent.slice(0, 300) : null,
     remember: remember ? 1 : 0,
@@ -453,7 +229,7 @@ function createSession(ctx: AuthContext, remember: boolean): NewSession {
   return { id, remember, expiresAt };
 }
 
-function expired(s: AuthSessionRow, now: number): boolean {
+export function sessionExpired(s: AuthSessionRow, now: number): boolean {
   const idle = s.remember ? REMEMBER_IDLE_MS : SESSION_IDLE_MS;
   return s.expires_at <= now || s.last_seen_at + idle <= now;
 }
@@ -461,6 +237,7 @@ function expired(s: AuthSessionRow, now: number): boolean {
 /**
  * The live session for a cookie value, or null. An expired one is deleted.
  * `touch` records activity (at most once a minute), extending the idle limit.
+ * Whether a session counts where the request comes from is decided in access.ts.
  */
 export function sessionFor(
   id: string | undefined,
@@ -471,7 +248,7 @@ export function sessionFor(
   const hash = sha256Hex(id);
   const s = getAuthSession(hash);
   if (!s) return null;
-  if (expired(s, now) || !getAuthUser()?.totp_secret_enc) {
+  if (sessionExpired(s, now)) {
     deleteAuthSession(hash);
     return null;
   }
@@ -482,101 +259,44 @@ export function sessionFor(
   return s;
 }
 
-export function stepUpValid(s: { step_up_at: number | null } | null, now = Date.now()): boolean {
-  return !!s?.step_up_at && s.step_up_at + STEP_UP_MS > now;
+export function logout(session: AuthSessionRow | null, ctx: AuthContext): void {
+  if (!session) return;
+  deleteAuthSession(session.id_hash);
+  audit('logout', ctx);
 }
 
-/** Re-check the authenticator for a session, for admin actions from outside. */
-export async function stepUp(
-  session: AuthSessionRow | null,
-  code: unknown,
-  ctx: AuthContext,
-): Promise<Result<{ validUntil: number }>> {
-  if (!session) return fail('auth.loginRequired');
-  const u = getAuthUser();
-  const pre = precheck(u, ctx);
-  if (pre) return fail(pre, statusOf(pre));
-  if (!u) return fail('auth.loginRequired');
-  const now = nowOf(ctx);
-  const matched = await checkCode(u, String(code ?? '').trim(), now, false);
-  if (!matched) {
-    noteFailure(u, ctx, 'step_up');
-    return fail('auth.invalidCredentials');
-  }
-  noteSuccess(u);
-  stepUpAuthSession(session.id_hash, now);
-  audit('step_up', ctx, u.username);
-  return { ok: true, validUntil: now + STEP_UP_MS };
+/** The id the client list shows and DELETE /api/auth/sessions/:id takes. */
+export function publicSessionId(idHash: string): string {
+  return idHash.slice(0, 16);
 }
 
 // ---------------------------------------------------------------- paired clients (API keys)
 
 export interface PairRequest {
-  username?: unknown;
-  password?: unknown;
-  code?: unknown;
+  token?: unknown;
   clientName?: unknown;
-  scopes?: unknown;
   /** Never expires (else one year). */
   noExpiry?: unknown;
 }
 
-/**
- * Pair a client (remote-access design §5.4): password and authenticator code,
- * with the same limits and lockout as a login, give an API key. Recovery codes
- * are not accepted here: they are for a person who lost the phone, not for
- * handing out keys. The code just checked counts as a step-up for 10 minutes.
- */
-export async function pairClient(
+/** Pair a client: the token gives it an API key of its own, with a login's limits. */
+export function pairClient(
   body: PairRequest,
   ctx: AuthContext,
-): Promise<Result<{ keyId: string; token: string; scopes: KeyScope[]; expiresAt: number | null }>> {
-  const u = getAuthUser();
-  const pre = precheck(u, ctx);
-  if (pre) return fail(pre, statusOf(pre));
+): Result<{ keyId: string; token: string; scopes: KeyScope[]; expiresAt: number | null }> {
+  const r = checkToken(body.token, ctx, 'pair');
+  if (!r.ok) return r;
   if (!validClientName(body.clientName)) return fail('auth.badClientName', 400);
-  const scopes: KeyScope[] =
-    Array.isArray(body.scopes) && body.scopes.includes('admin') ? ['read', 'admin'] : ['read'];
-  dummyHash ??= hashSecret(crypto.randomBytes(16).toString('hex'));
-  const pwOk = await verifySecret(String(body.password ?? ''), u?.pw_hash ?? (await dummyHash));
-  const nameOk = !!u && constantTimeEqual(String(body.username ?? ''), u.username);
+  // Remote access only looks; keys from 0.11.0 may still say 'admin', which
+  // no longer means anything (auth/access.ts).
+  const scopes: KeyScope[] = ['read'];
   const now = nowOf(ctx);
-  const codeOk =
-    !!u && pwOk && nameOk && (await checkCode(u, String(body.code ?? '').trim(), now, false));
-  if (!u || !codeOk) {
-    noteFailure(u, ctx, 'pair');
-    return fail('auth.invalidCredentials');
-  }
-  noteSuccess(u);
   const expiresAt = body.noExpiry === true ? null : now + KEY_LIFETIME_MS;
-  const name = String(body.clientName).trim();
-  const key = createApiKey({ name, scopes, expiresAt, now, stepUp: true });
+  const name = body.clientName.trim();
+  const key = createApiKey({ name, scopes, expiresAt, now });
   audit('paired', ctx, key.keyId, { name, scopes, expiresAt });
-  if (ctx.zone === 'remote')
-    alertEvent('remote_login', 'info', ctx, { username: u.username, client: name });
+  if (ctx.zone === 'remote') alertEvent('remote_login', 'info', ctx, { client: name });
   return { ok: true, ...key, scopes, expiresAt };
-}
-
-/** Step-up for an admin API key: the client relays a code its user typed. */
-export async function stepUpKey(
-  key: ApiKey,
-  code: unknown,
-  ctx: AuthContext,
-): Promise<Result<{ validUntil: number }>> {
-  if (!key.scopes.includes('admin')) return fail('auth.keyScope', 403);
-  const u = getAuthUser();
-  const pre = precheck(u, ctx);
-  if (pre) return fail(pre, statusOf(pre));
-  if (!u) return fail('auth.loginRequired');
-  const now = nowOf(ctx);
-  if (!(await checkCode(u, String(code ?? '').trim(), now, false))) {
-    noteFailure(u, ctx, 'step_up');
-    return fail('auth.invalidCredentials');
-  }
-  noteSuccess(u);
-  stepUpAuthApiKey(key.keyId, now);
-  audit('step_up', ctx, key.keyId);
-  return { ok: true, validUntil: now + STEP_UP_MS };
 }
 
 /** Revoke a key; `self` when the client gave up its own key (unpairing). */
@@ -584,17 +304,6 @@ export function revokeKey(keyId: string, ctx: AuthContext, self = false): boolea
   const ok = revokeAuthApiKey(keyId, nowOf(ctx));
   if (ok) audit('key_revoked', ctx, keyId, self ? { self: true } : null);
   return ok;
-}
-
-export function logout(session: AuthSessionRow | null, ctx: AuthContext): void {
-  if (!session) return;
-  deleteAuthSession(session.id_hash);
-  audit('logout', ctx, getAuthUser()?.username ?? null);
-}
-
-/** The id the session list shows and DELETE /api/auth/sessions/:id takes. */
-export function publicSessionId(idHash: string): string {
-  return idHash.slice(0, 16);
 }
 
 // ---------------------------------------------------------------- cookies

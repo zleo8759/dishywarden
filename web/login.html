@@ -1,8 +1,7 @@
 <!doctype html>
 <!-- Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com> -->
 <!-- SPDX-License-Identifier: LGPL-3.0-or-later -->
-<!-- Login for remote access (remote-access design §5.2, §11): the password,
-     then the Google Authenticator code (or a recovery code). The main page sends
+<!-- Remote login: the API token from the settings page. The main page sends
      a browser here when the server answers auth.loginRequired, and this page
      sends it back once signed in. No Alpine: a small page, logic in
      assets/js/login.js. -->
@@ -40,35 +39,25 @@
       <!-- Shown instead of the form when it cannot work -->
       <div class="login-note" id="note" hidden></div>
 
-      <form id="step-password" hidden>
-        <label class="form-label" for="username" data-t="ra_username"></label>
-        <input id="username" type="text" autocomplete="username" maxlength="64" required />
-        <label class="form-label mt-12" for="password" data-t="ra_password"></label>
-        <input id="password" type="password" autocomplete="current-password" required />
-        <button type="submit" class="btn btn-primary login-submit" data-t="ra_next"></button>
-      </form>
-
-      <form id="step-code" hidden>
-        <label class="form-label" for="code" id="code-label" data-t="ra_enter_code"></label>
+      <form id="login" hidden>
+        <label class="form-label" for="token" data-t="ra_token"></label>
         <input
-          id="code"
-          type="text"
-          inputmode="numeric"
-          autocomplete="one-time-code"
-          maxlength="6"
-          class="text-mono login-code"
+          id="token"
+          type="password"
+          class="text-mono"
+          autocomplete="current-password"
+          maxlength="1000"
           required
         />
+        <div class="text-xs text-muted mt-8" data-t="ra_login_token_hint"></div>
         <label class="login-check">
           <input id="remember" type="checkbox" />
           <span data-t="ra_remember"></span>
         </label>
         <button type="submit" class="btn btn-primary login-submit" data-t="ra_sign_in"></button>
-        <button type="button" class="btn btn-ghost btn-sm login-link" id="use-recovery"></button>
       </form>
 
       <div class="text-xs text-danger mt-12" id="error" role="alert" hidden></div>
-      <div class="text-xs text-muted mt-16" id="zone-hint" hidden></div>
     </main>
   </body>
 </html>

@@ -2,15 +2,24 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 /**
- * The login page (login.html): password first, then the authenticator code.
- * The server keeps the limits (5 failures a minute per address, a lockout for
- * logins from outside); this page only shows what it answers.
+ * The login page (login.html): the API token gives this browser a session.
+ * The server keeps the limits (5 failures a minute per address); this page
+ * only shows what it answers.
  */
 (function () {
   const $ = (id) => document.getElementById(id);
-  let challenge = null;
-  let recovery = false;
   let busy = false;
+
+  /**
+   * The token of a sign-in link (login.html#token=…, also as a QR code). Taken
+   * out of the address at once, so it stays neither there nor in the history.
+   */
+  function takeLinkToken() {
+    const m = /^#token=(\S+)$/.exec(location.hash);
+    if (!m) return '';
+    history.replaceState(null, '', location.pathname + location.search);
+    return m[1];
+  }
 
   /** Where to go once signed in: a path on this server, nothing else. */
   function nextUrl() {
@@ -26,12 +35,6 @@
     document.title = t('ra_login_title') + ' — DishyWarden';
   }
 
-  function show(id) {
-    for (const s of ['step-password', 'step-code']) $(s).hidden = s !== id;
-    const first = id === 'step-password' ? $('username') : $('code');
-    if (first) first.focus();
-  }
-
   function error(code) {
     const el = $('error');
     el.hidden = !code;
@@ -41,7 +44,7 @@
   function note(text) {
     $('note').hidden = false;
     $('note').textContent = text;
-    show(null);
+    $('login').hidden = true;
   }
 
   async function post(path, body) {
@@ -66,20 +69,8 @@
     return { data: payload?.data };
   }
 
-  function setRecovery(on) {
-    recovery = on;
-    const code = $('code');
-    code.value = '';
-    code.maxLength = on ? 11 : 6;
-    code.inputMode = on ? 'text' : 'numeric';
-    code.autocomplete = on ? 'off' : 'one-time-code';
-    code.placeholder = on ? 'xxxxx-xxxxx' : '123456';
-    $('code-label').textContent = t(on ? 'ra_enter_recovery' : 'ra_enter_code');
-    $('use-recovery').textContent = t(on ? 'ra_use_code' : 'ra_use_recovery');
-    code.focus();
-  }
-
   async function start() {
+    const linkToken = takeLinkToken();
     fill();
     let state = null;
     try {
@@ -97,7 +88,7 @@
       location.replace(nextUrl());
       return;
     }
-    if (!state.enrolled) {
+    if (!state.enabled) {
       note(t('ra_login_not_set'));
       return;
     }
@@ -105,65 +96,36 @@
       note(t('auth.httpsRequired'));
       return;
     }
-    if (state.zone === 'lan') {
-      $('zone-hint').hidden = false;
-      $('zone-hint').textContent = t('ra_login_lan_hint');
-    }
-    setRecovery(false);
-    show('step-password');
+    $('login').hidden = false;
+    $('token').focus();
+    if (linkToken) signIn(linkToken);
   }
 
-  $('step-password').addEventListener('submit', async (e) => {
-    e.preventDefault();
+  async function signIn(token) {
     if (busy) return;
     busy = true;
     error(null);
-    const r = await post('/api/auth/login', {
-      username: $('username').value,
-      password: $('password').value,
-    });
+    const r = await post('/api/auth/login', { token, remember: $('remember').checked });
     busy = false;
+    $('token').value = '';
     if (r.error) {
       error(r.error);
-      $('password').value = '';
-      $('password').focus();
+      $('token').focus();
       return;
     }
-    challenge = r.data.challenge;
-    setRecovery(false);
-    show('step-code');
-  });
-
-  $('step-code').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (busy) return;
-    busy = true;
-    error(null);
-    const r = await post('/api/auth/login/totp', {
-      challenge,
-      code: $('code').value.trim(),
-      remember: $('remember').checked,
-    });
-    busy = false;
-    if (r.error) {
-      // The challenge is gone (expired, or too many wrong codes): start over.
-      if (r.error === 'auth.loginRequired') {
-        challenge = null;
-        $('password').value = '';
-        show('step-password');
-        error('auth.loginExpired');
-        return;
-      }
-      error(r.error);
-      $('code').value = '';
-      $('code').focus();
-      return;
-    }
-    $('password').value = '';
     location.replace(nextUrl());
+  }
+
+  $('login').addEventListener('submit', (e) => {
+    e.preventDefault();
+    signIn($('token').value.trim());
   });
 
-  $('use-recovery').addEventListener('click', () => setRecovery(!recovery));
+  // A link opened in the tab that already shows this page: only the hash changes.
+  window.addEventListener('hashchange', () => {
+    const token = takeLinkToken();
+    if (token && !$('login').hidden) signIn(token);
+  });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();

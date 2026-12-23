@@ -46,7 +46,7 @@ function initLatencyChart() {
     gridIndex,
     axisLine: { lineStyle: { color: c.border } },
     axisTick: { show: labels },
-    axisLabel: { show: labels, color: c.muted, fontSize: 10 },
+    axisLabel: { show: labels, color: c.muted, fontSize: 10, hideOverlap: true },
     splitLine: { show: false },
   });
   const option = {
@@ -212,7 +212,7 @@ function initThroughputChart() {
     xAxis: {
       type: 'time',
       axisLine: { lineStyle: { color: c.border } },
-      axisLabel: { color: c.muted, fontSize: 10 },
+      axisLabel: { color: c.muted, fontSize: 10, hideOverlap: true },
       splitLine: { show: false },
     },
     yAxis: {

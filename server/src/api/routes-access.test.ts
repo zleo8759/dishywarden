@@ -30,7 +30,7 @@ test('every /api route declares an access level', async () => {
   const undeclared: string[] = [];
   const levels = new Map<string, string>();
   installAccessControl(app, {
-    creds: { mode: () => false, token: () => null },
+    creds: { token: () => null, remote: () => true },
     extraLan: parseNetworks(''),
     isTrustedProxy: trustedProxyCheck(parseNetworks('')),
     onUndeclared: (m, u) => undeclared.push(`${m} ${u}`),
@@ -49,21 +49,15 @@ test('every /api route declares an access level', async () => {
   // The routes that must never be reachable from anywhere but this computer.
   const local = api.filter(([, lvl]) => lvl === 'local').map(([k]) => k);
   assert.deepEqual(local.sort(), [
-    'DELETE /api/auth/account',
     'GET /api/agent/access',
-    'GET /api/auth/account',
-    'POST /api/auth/totp/confirm',
-    'POST /api/auth/totp/enroll',
     'POST /api/relay/cert',
     'POST /api/relay/rotate',
     'POST /api/service/stop',
     'POST /api/update/apply',
     'PUT /api/agent/access',
-    'PUT /api/auth/account',
     'PUT /api/config/update',
-    'PUT /api/relay',
   ]);
-  // Settings changes need 'admin' (a step-up from outside).
+  // Settings changes need 'admin'.
   for (const key of [
     'PUT /api/config/alert-rules',
     'PUT /api/config/heartbeat',
@@ -76,7 +70,7 @@ test('every /api route declares an access level', async () => {
   ]) {
     assert.equal(levels.get(key), 'admin', key);
   }
-  // A write declared 'read' would skip the step-up: only these may be. Unpair
+  // A write declared 'read' would be open to a read-only key: only these may be. Unpair
   // revokes the caller's own key and nothing else.
   const readWrites = api
     .filter(([k, lvl]) => lvl === 'read' && !k.startsWith('GET '))
@@ -93,9 +87,7 @@ test('every /api route declares an access level', async () => {
     'GET /api/tier',
     'GET /api/version',
     'POST /api/auth/login',
-    'POST /api/auth/login/totp',
     'POST /api/auth/logout',
-    'POST /api/auth/step-up',
     'POST /api/remote/pair',
   ]);
   await app.close();

@@ -194,7 +194,11 @@ function onTunnelState(st: TunnelStatus): void {
 function monitor(): void {
   if (!relayEnabled()) return;
   const now = Date.now();
-  if (downSince != null && now - downSince >= TUNNEL_DOWN_ALERT_MS) {
+  // Not a fault: the cloud server has no relay (yet), or no dish to register
+  // with. Remote login works without it; the settings page says why.
+  const waiting =
+    registerError?.error === 'relay.notOpen' || registerError?.error === 'relay.noDevice';
+  if (downSince != null && !waiting && now - downSince >= TUNNEL_DOWN_ALERT_MS) {
     const st = tunnel?.getStatus();
     syncAlert('relay_tunnel_down', {
       since: downSince,

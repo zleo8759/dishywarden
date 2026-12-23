@@ -4,23 +4,23 @@
 import type { FastifyInstance } from 'fastify';
 import { requestApiKey } from '../auth/access.js';
 import { keyLive, parseScopes } from '../auth/api-keys.js';
-import { pairClient, revokeKey, stepUpValid, STEP_UP_MS } from '../auth/remote-auth.js';
+import { pairClient, revokeKey } from '../auth/remote-auth.js';
 import { listAuthApiKeys } from '../db/dao.js';
 import { ctxOf, refuse } from './auth-routes.js';
 
 /**
- * Paired clients (remote-access design §5.4, §10): another DishyWarden pairs
- * with password + authenticator code and gets an API key; this server lists
+ * Paired clients: another DishyWarden pairs with this server's API token and
+ * gets a key of its own; this server lists
  * the keys and revokes them.
  *
  * - `POST /api/remote/pair` is `public` (it is how a client gets credentials),
- *   with the login's limits and lockout.
+ *   with the login's limits.
  * - `POST /api/remote/unpair` revokes the key that sends it: a client deleting
  *   its device group gives its key back. Any live key may do this for itself.
  */
 export function registerRemoteRoutes(app: FastifyInstance): void {
   app.post('/api/remote/pair', { config: { access: 'public' } }, async (req, reply) => {
-    const r = await pairClient((req.body ?? {}) as Record<string, unknown>, ctxOf(req));
+    const r = pairClient((req.body ?? {}) as Record<string, unknown>, ctxOf(req));
     if (refuse(reply, r)) return reply;
     return {
       data: { keyId: r.keyId, token: r.token, scopes: r.scopes, expiresAt: r.expiresAt },
@@ -48,7 +48,6 @@ export function registerRemoteRoutes(app: FastifyInstance): void {
         revokedAt: k.revoked_at,
         live: keyLive(k, now),
         current: k.key_id === mine,
-        stepUpUntil: stepUpValid(k, now) ? (k.step_up_at ?? 0) + STEP_UP_MS : null,
       })),
     };
   });

@@ -5,8 +5,8 @@ import crypto from 'node:crypto';
 import { secretKey } from './secret-key.js';
 
 /**
- * AES-256-GCM sealing of small secrets kept in the database (the TOTP
- * secret). The key is the installation's master key in secret.key, which is
+ * AES-256-GCM sealing of small secrets kept in the database (the
+ * keys of paired sites). The key is the installation's master key in secret.key, which is
  * not in the database, so a copied database alone reveals nothing.
  * Format: `s1.` + base64url(iv ‖ tag ‖ ciphertext).
  */

@@ -958,30 +958,15 @@ export function setActiveDeviceGroupId(id: string | null): void {
   writeActive(id ? [id] : [], id);
 }
 
-// --- agent access (this server acting as a remote agent) ---
-// When agent mode is on, the proxied data routes require an x-agent-token
-// header from non-loopback callers; loopback (the agent's own dashboard) is
-// always exempt (see auth/agent-access.ts). The token is a shared secret
-// minted on first enable — the operator copies it from the settings page and
-// pastes it into the connecting server's agent group.
+// --- the API token (auth/agent-access.ts). The former switch `agent_mode` is
+// read only once, to set remote login. ---
 
-/** Whether this server exposes itself as a remote agent (token-gated). */
-export function getAgentMode(): boolean {
-  return getConfig('agent_mode') === 'true';
-}
-
-/** Enable/disable agent mode (does not touch an existing token, so toggling
- *  off+on is non-destructive — use regenerate to rotate the token). */
-export function setAgentMode(on: boolean): void {
-  setConfig('agent_mode', on ? 'true' : 'false');
-}
-
-/** The agent access token (null until first enabled). */
+/** The API token (null only before the first start has made one). */
 export function getAgentToken(): string | null {
   return getConfig('agent_token');
 }
 
-/** Store the agent access token. */
+/** Store the API token. */
 export function setAgentToken(token: string): void {
   setConfig('agent_token', token);
 }
@@ -1408,101 +1393,22 @@ export function setRuleConfig(cfg: RuleConfig): void {
   setConfig('alert_rules', JSON.stringify(cfg));
 }
 
-// --- remote access: administrator account, sessions, audit log (migration 018) ---
+// --- remote access: sessions, client keys, audit log (migration 018) ---
 
-export interface AuthUserRow {
-  id: number;
-  username: string;
-  pw_hash: string;
-  totp_secret_enc: string | null;
-  totp_last_step: number | null;
-  failed_count: number;
-  locked_until: number | null;
-  lock_count: number;
-  created_at: number;
-  updated_at: number;
+/** Remote login on or off; null before it was ever set (or migrated). */
+export function getRemoteLogin(): boolean | null {
+  const v = getConfig('remote_login');
+  return v === null ? null : v === '1';
 }
 
-/** The administrator, or null before one is set up. */
-export function getAuthUser(): AuthUserRow | null {
-  return (getDb().prepare('SELECT * FROM auth_user WHERE id = 1').get() as AuthUserRow) ?? null;
+export function setRemoteLogin(on: boolean): void {
+  setConfig('remote_login', on ? '1' : '0');
 }
 
-/** Create the administrator, or change the username and password. */
-export function upsertAuthUser(username: string, pwHash: string, now = Date.now()): void {
-  getDb()
-    .prepare(
-      `INSERT INTO auth_user (id, username, pw_hash, created_at, updated_at) VALUES (1, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET username = excluded.username, pw_hash = excluded.pw_hash,
-         updated_at = excluded.updated_at`,
-    )
-    .run(username, pwHash, now, now);
-}
-
-/** Bind an authenticator (sealed secret) and replace the recovery codes, in one transaction. */
-export function setAuthTotp(secretEnc: string, codeHashes: string[], now = Date.now()): void {
-  const db = getDb();
-  db.transaction(() => {
-    db.prepare(
-      'UPDATE auth_user SET totp_secret_enc = ?, totp_last_step = NULL, updated_at = ? WHERE id = 1',
-    ).run(secretEnc, now);
-    db.prepare('DELETE FROM auth_recovery_code').run();
-    const ins = db.prepare('INSERT INTO auth_recovery_code (code_hash) VALUES (?)');
-    for (const h of codeHashes) ins.run(h);
-  })();
-}
-
-/** Remove the account, its recovery codes and every session. */
-export function deleteAuthUser(): void {
-  const db = getDb();
-  db.transaction(() => {
-    db.prepare('DELETE FROM auth_user').run();
-    db.prepare('DELETE FROM auth_recovery_code').run();
-    db.prepare('DELETE FROM auth_session').run();
-    // Paired clients were let in by this account; without it they have no owner.
-    db.prepare('UPDATE auth_api_key SET revoked_at = ? WHERE revoked_at IS NULL').run(Date.now());
-  })();
-}
-
-/** Record an accepted TOTP step, refusing one at or before the last (replay). */
-export function advanceTotpStep(step: number): boolean {
-  const r = getDb()
-    .prepare(
-      'UPDATE auth_user SET totp_last_step = ? WHERE id = 1 AND (totp_last_step IS NULL OR totp_last_step < ?)',
-    )
-    .run(step, step);
-  return r.changes === 1;
-}
-
-export function setAuthFailures(
-  failedCount: number,
-  lockedUntil: number | null,
-  lockCount: number,
-): void {
-  getDb()
-    .prepare('UPDATE auth_user SET failed_count = ?, locked_until = ?, lock_count = ? WHERE id = 1')
-    .run(failedCount, lockedUntil, lockCount);
-}
-
-export interface RecoveryCodeRow {
-  id: number;
-  code_hash: string;
-  used_at: number | null;
-}
-
-export function listUnusedRecoveryCodes(): RecoveryCodeRow[] {
-  return getDb()
-    .prepare('SELECT id, code_hash, used_at FROM auth_recovery_code WHERE used_at IS NULL')
-    .all() as RecoveryCodeRow[];
-}
-
-/** Mark a recovery code used. False when it already was (a concurrent login). */
-export function useRecoveryCode(id: number, now = Date.now()): boolean {
-  return (
-    getDb()
-      .prepare('UPDATE auth_recovery_code SET used_at = ? WHERE id = ? AND used_at IS NULL')
-      .run(now, id).changes === 1
-  );
+/** Whether 0.11.0's administrator account was ready for remote logins. Its
+ *  tables (auth_user, auth_recovery_code) are not used any more. */
+export function hadAuthAccount(): boolean {
+  return !!getDb().prepare('SELECT 1 FROM auth_user WHERE totp_secret_enc IS NOT NULL').get();
 }
 
 export interface AuthSessionRow {
@@ -1510,7 +1416,6 @@ export interface AuthSessionRow {
   created_at: number;
   last_seen_at: number;
   expires_at: number;
-  step_up_at: number | null;
   ip: string | null;
   user_agent: string | null;
   remember: number;
@@ -1519,8 +1424,8 @@ export interface AuthSessionRow {
 export function insertAuthSession(row: AuthSessionRow): void {
   getDb()
     .prepare(
-      `INSERT INTO auth_session (id_hash, created_at, last_seen_at, expires_at, step_up_at, ip, user_agent, remember)
-       VALUES (@id_hash, @created_at, @last_seen_at, @expires_at, @step_up_at, @ip, @user_agent, @remember)`,
+      `INSERT INTO auth_session (id_hash, created_at, last_seen_at, expires_at, ip, user_agent, remember)
+       VALUES (@id_hash, @created_at, @last_seen_at, @expires_at, @ip, @user_agent, @remember)`,
     )
     .run(row);
 }
@@ -1544,10 +1449,6 @@ export function touchAuthSession(idHash: string, now: number, ip: string | null)
     .run(now, ip, idHash);
 }
 
-export function stepUpAuthSession(idHash: string, now: number): void {
-  getDb().prepare('UPDATE auth_session SET step_up_at = ? WHERE id_hash = ?').run(now, idHash);
-}
-
 export function deleteAuthSession(idHash: string): boolean {
   return getDb().prepare('DELETE FROM auth_session WHERE id_hash = ?').run(idHash).changes > 0;
 }
@@ -1564,9 +1465,10 @@ export function deleteAllAuthSessions(): number {
   return getDb().prepare('DELETE FROM auth_session').run().changes;
 }
 
-/** Revoke every API key's step-up, so admin writes ask for a code again. */
-export function clearApiKeyStepUps(): void {
-  getDb().prepare('UPDATE auth_api_key SET step_up_at = NULL').run();
+/** Revoke every client's key. */
+export function revokeAllAuthApiKeys(now: number): number {
+  return getDb().prepare('UPDATE auth_api_key SET revoked_at = ? WHERE revoked_at IS NULL').run(now)
+    .changes;
 }
 
 export interface AuthApiKeyRow {
@@ -1575,7 +1477,6 @@ export interface AuthApiKeyRow {
   name: string;
   /** JSON array: ["read"] or ["read","admin"]. */
   scopes: string;
-  step_up_at: number | null;
   created_at: number;
   expires_at: number | null;
   last_used_at: number | null;
@@ -1586,8 +1487,8 @@ export interface AuthApiKeyRow {
 export function insertAuthApiKey(row: AuthApiKeyRow): void {
   getDb()
     .prepare(
-      `INSERT INTO auth_api_key (key_id, secret_hash, name, scopes, step_up_at, created_at, expires_at, last_used_at, last_used_ip, revoked_at)
-       VALUES (@key_id, @secret_hash, @name, @scopes, @step_up_at, @created_at, @expires_at, @last_used_at, @last_used_ip, @revoked_at)`,
+      `INSERT INTO auth_api_key (key_id, secret_hash, name, scopes, created_at, expires_at, last_used_at, last_used_ip, revoked_at)
+       VALUES (@key_id, @secret_hash, @name, @scopes, @created_at, @expires_at, @last_used_at, @last_used_ip, @revoked_at)`,
     )
     .run(row);
 }
@@ -1614,17 +1515,11 @@ export function touchAuthApiKey(keyId: string, now: number, ip: string | null): 
     .run(now, ip, keyId);
 }
 
-export function stepUpAuthApiKey(keyId: string, now: number): void {
-  getDb().prepare('UPDATE auth_api_key SET step_up_at = ? WHERE key_id = ?').run(now, keyId);
-}
-
 /** Revoke a key. False when there is no such live key. */
 export function revokeAuthApiKey(keyId: string, now: number): boolean {
   return (
     getDb()
-      .prepare(
-        'UPDATE auth_api_key SET revoked_at = ?, step_up_at = NULL WHERE key_id = ? AND revoked_at IS NULL',
-      )
+      .prepare('UPDATE auth_api_key SET revoked_at = ? WHERE key_id = ? AND revoked_at IS NULL')
       .run(now, keyId).changes > 0
   );
 }
@@ -1648,10 +1543,13 @@ export function insertAuthLog(row: AuthLogRow): void {
     .run(row);
 }
 
-export function listAuthLog(limit = 200): AuthLogRow[] {
+/** Newest first; with `event`, only entries of that kind. */
+export function listAuthLog(limit = 200, event: string | null = null): AuthLogRow[] {
   return getDb()
-    .prepare('SELECT * FROM auth_log ORDER BY ts DESC, id DESC LIMIT ?')
-    .all(Math.max(1, Math.min(1000, limit))) as AuthLogRow[];
+    .prepare(
+      'SELECT * FROM auth_log WHERE (@event IS NULL OR event = @event) ORDER BY ts DESC, id DESC LIMIT @limit',
+    )
+    .all({ event, limit: Math.max(1, Math.min(1000, limit)) }) as AuthLogRow[];
 }
 
 /** Drop audit entries older than the cutoff and sessions past their limit. */
