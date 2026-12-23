@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { classifyInstall, compareVersions, npmEnv } from './index.js';
+import { classifyInstall, compareVersions, npmEnv, updatePackage } from './index.js';
 
 test('compareVersions orders releases numerically', () => {
   assert.ok(compareVersions('0.7.1', '0.7.0') > 0);
@@ -59,6 +59,12 @@ test('classifyInstall tells the three kinds of install apart', () => {
     'manual',
   );
   assert.equal(classifyInstall('/opt/dishywarden', 'dishywarden', null, has([])), 'manual');
+});
+
+test('an install under the former package name is updated to dishywarden', () => {
+  assert.equal(updatePackage('sl-monitor'), 'dishywarden');
+  assert.equal(updatePackage('dishywarden'), 'dishywarden');
+  assert.equal(updatePackage('a-fork'), 'a-fork');
 });
 
 test('npmEnv puts the folder of the running node first on PATH', () => {

@@ -73,6 +73,7 @@
     "setup": "node scripts/setup.mjs",
     "start": "node scripts/start.mjs",
     "pack": "node scripts/pack.mjs",
+    "pack:transition": "node scripts/pack-transition.mjs",
     "pack:src": "node scripts/pack-source.mjs",
     "pack:exe": "node scripts/pack-exe.mjs",
     "pack:mac": "node scripts/pack-mac.mjs",

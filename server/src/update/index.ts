@@ -48,6 +48,10 @@ const PKG_ROOT = fileURLToPath(new URL('../../../', import.meta.url)).replace(/[
 const MANIFEST = JSON.parse(readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8')) as {
   name: string;
 };
+/** The package updates come from. `sl-monitor` is the former name: its last
+ *  version is this program under that name, and its next update is dishywarden. */
+export const updatePackage = (installed: string) =>
+  installed === 'sl-monitor' ? 'dishywarden' : installed;
 const STATE_FILE = path.join(paths.root, 'update.json');
 const CHECK_EVERY_MS = 3600_000;
 
@@ -182,10 +186,13 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
     error: null,
   };
   try {
-    const res = await fetch(`${registry()}/${encodeURIComponent(MANIFEST.name)}/latest`, {
-      headers: { accept: 'application/json' },
-      signal: AbortSignal.timeout(15_000),
-    });
+    const res = await fetch(
+      `${registry()}/${encodeURIComponent(updatePackage(MANIFEST.name))}/latest`,
+      {
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const doc = (await res.json()) as {
       version?: string;
@@ -257,7 +264,8 @@ export function startUpgrade(): { started: boolean; error?: string } {
   const dir = mkdtempSync(path.join(tmpdir(), 'sl-updater-'));
   const script = path.join(dir, 'update.mjs');
   copyFileSync(path.join(PKG_ROOT, 'scripts', 'update.mjs'), script);
-  const args = [script, '--mode', how, '--name', MANIFEST.name, '--version', version];
+  const name = updatePackage(MANIFEST.name);
+  const args = [script, '--mode', how, '--name', name, '--version', version];
   args.push('--root', PKG_ROOT, '--node', process.execPath);
   if (how === 'portable' && latestDist) {
     args.push('--tarball', latestDist.tarball, '--integrity', latestDist.integrity);
