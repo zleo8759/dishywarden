@@ -61,7 +61,6 @@ const site = {
   unpaired: 0,
   history: [] as { ts: number }[],
   sockets: new Set<WebSocket>(),
-  settings: [] as { method: string; search: string; body: Record<string, unknown> }[],
 };
 
 function send(res: ServerResponse, status: number, body: unknown) {
@@ -112,17 +111,6 @@ const server = https.createServer({ cert: CERT, key: KEY }, async (req, res) => 
     site.unpaired++;
     return send(res, 200, { data: { revoked: true } });
   }
-  // The site settings view (api/site-routes.ts): no x-device-id needed.
-  if (
-    url.pathname.startsWith('/api/config/alert-rules') ||
-    url.pathname.startsWith('/api/probes/')
-  ) {
-    const body = req.method === 'GET' ? {} : await readBody(req);
-    site.settings.push({ method: req.method ?? '', search: url.search, body });
-    if (body.stale) return send(res, 401, { data: null, error: 'auth.loginRequired' });
-    if (body.readOnly) return send(res, 403, { data: null, error: 'auth.keyScope' });
-    return send(res, 200, { data: { from: 'site', method: req.method } });
-  }
   if (url.pathname === '/api/devices')
     return send(res, 200, {
       data: {
@@ -164,7 +152,7 @@ let app: Awaited<ReturnType<typeof buildApp>>;
 async function buildApp() {
   const a = Fastify();
   installAccessControl(a, {
-    creds: { mode: () => false, token: () => null, remote: () => true },
+    creds: { token: () => null, remote: () => true },
     extraLan: parseNetworks(''),
     isTrustedProxy: trustedProxyCheck(parseNetworks('')),
     onUndeclared: () => {},
@@ -255,7 +243,6 @@ test('pairing through the routes stores a sealed key and the pin, never shown', 
     url: SITE,
     pin: PIN,
     token: 'sl1.site-token',
-    allowAdmin: false,
     clientName: 'Office',
   });
   const d = r.json().data;
@@ -362,44 +349,6 @@ test('a changed certificate key: refused, relay_pin_mismatch, trusted again on c
   assert.ok(!dao.listActiveAlerts().some((a) => a.dedup_key === `${groupId}:relay_pin_mismatch`));
   const back = await runWithDevice(groupId, () => status());
   assert.ok(back.ts > 0);
-});
-
-test('site settings: listed routes go to the site with the key, the rest are refused', async () => {
-  const base = `/api/agent/remote/${groupId}/site`;
-  const got = await local('GET', `${base}/api/config/alert-rules`);
-  assert.equal(got.statusCode, 200, got.body);
-  assert.deepEqual(got.json().data, { from: 'site', method: 'GET' });
-  const put = await local('PUT', `${base}/api/config/alert-rules`, { thresholds: { a: 1 } });
-  assert.equal(put.json().data.method, 'PUT');
-  assert.deepEqual(site.settings.at(-1)!.body, { thresholds: { a: 1 } });
-  // The query string goes along.
-  await local('GET', `${base}/api/probes/p1/history?from=5&to=9`);
-  assert.equal(site.settings.at(-1)!.search, '?from=5&to=9');
-
-  // The site's errors come back as they are; "sign in" is not about this browser.
-  const stale = await local('PUT', `${base}/api/config/alert-rules`, { stale: true });
-  assert.equal(stale.statusCode, 401);
-  assert.equal(stale.json().error, 'auth.keyRevoked');
-  const ro = await local('PUT', `${base}/api/config/alert-rules`, { readOnly: true });
-  assert.equal(ro.statusCode, 403);
-  assert.equal(ro.json().error, 'auth.keyScope');
-
-  // Not in the list: never sent.
-  const seen = site.calls.length;
-  for (const [m, u] of [
-    ['GET', `${base}/api/devices`],
-    ['DELETE', `${base}/api/config/alert-rules`],
-    ['POST', `${base}/api/remote/unpair`],
-    ['PUT', `${base}/api/probes/..%2Fdevices`],
-  ] as const) {
-    const r = await local(m, u, m === 'GET' || m === 'DELETE' ? undefined : {});
-    assert.equal(r.statusCode, 403, `${m} ${u}`);
-    assert.equal(r.json().error, 'site.notAllowed');
-  }
-  assert.equal(site.calls.length, seen);
-  const nope = await local('GET', '/api/agent/remote/nope/site/api/config/alert-rules');
-  assert.equal(nope.statusCode, 404);
-  assert.equal(nope.json().error, 'site.notPaired');
 });
 
 test('deleting the group gives the key back to the site', async () => {

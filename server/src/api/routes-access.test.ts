@@ -30,7 +30,7 @@ test('every /api route declares an access level', async () => {
   const undeclared: string[] = [];
   const levels = new Map<string, string>();
   installAccessControl(app, {
-    creds: { mode: () => false, token: () => null, remote: () => true },
+    creds: { token: () => null, remote: () => true },
     extraLan: parseNetworks(''),
     isTrustedProxy: trustedProxyCheck(parseNetworks('')),
     onUndeclared: (m, u) => undeclared.push(`${m} ${u}`),

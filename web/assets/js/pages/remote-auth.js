@@ -4,26 +4,31 @@
 /**
  * Remote login, the page side:
  *   - who is looking (GET /api/auth/state) and the header's sign-out button,
- *   - the settings section: the switch, the API token it creates and agent mode
+ *   - the settings section: the switch and the API token
  *     (this computer only), the way in through the cloud relay, the clients that
  *     are signed in, and the log.
  */
 
-/** Recent audit entries shown in settings. */
+/** Recent sign-ins shown in settings (the log on the server holds more kinds). */
 const AUTH_LOG_LIMIT = 50;
+/** Of them, shown before "show all". */
+const AUTH_LOG_SHORT = 10;
 
 function remoteAuth() {
   return {
     /* ---- state ---- */
     auth: null, // GET /api/auth/state
-    remoteLogin: false, // GET /api/agent/access, with agentMode / agentToken (index.html)
+    remoteLogin: false, // GET /api/agent/access, with agentToken (index.html)
     accessBusy: false,
+    qrOpen: false, // the sign-in link's QR code; opened by switching on
     authSessions: [], // signed-in browsers
     authKeys: [], // GET /api/remote/keys: paired DishyWarden servers
     authLog: [],
+    authLogAll: false,
 
     relay: null, // GET /api/relay
     relayBusy: false,
+    relayOpen: false, // the tunnel's details row
     _relayPoll: null,
 
     /* ---- who is looking ---- */
@@ -54,9 +59,9 @@ function remoteAuth() {
       return this.auth?.zone === 'local';
     },
 
-    /** May see the clients and the log (admin level on the server). */
-    authCanManage() {
-      return !!this.auth && (!this.auth.loginRequired || this.auth.authenticated);
+    /** Seen from another device, where everything is read-only. */
+    isRemote() {
+      return !!this.auth && this.auth.zone !== 'local';
     },
 
     async _loadRemoteAuth() {
@@ -66,7 +71,6 @@ function remoteAuth() {
 
     _setAccess(d) {
       this.remoteLogin = !!d?.remote;
-      this.agentMode = !!d?.mode;
       this.agentToken = d?.token || null;
       const tok = this.agentToken || '';
       this.tokenMasked = tok.length > 12 ? tok.slice(0, 6) + '…' + tok.slice(-6) : tok;
@@ -94,14 +98,11 @@ function remoteAuth() {
     async toggleRemoteLogin(box) {
       const on = box.checked;
       if (on || confirm(t('ra_off_confirm'))) {
-        if ((await this._putAccess({ remote: on }, 'saved')) && on) this._pollRelay();
+        const ok = await this._putAccess({ remote: on }, 'saved');
+        this.qrOpen = ok && on;
+        if (this.qrOpen) this._pollRelay();
       }
       box.checked = this.remoteLogin; // refused or cancelled: back to what holds
-    },
-
-    async toggleAgentMode(box) {
-      await this._putAccess({ mode: box.checked }, 'saved');
-      box.checked = this.agentMode;
     },
 
     async regenerateToken() {
@@ -109,20 +110,43 @@ function remoteAuth() {
       await this._putAccess({ regenerate: true }, 'token_regenerated');
     },
 
-    async copyToken() {
-      if (!this.agentToken) return;
+    copyToken() {
+      return this._copy(this.agentToken, 'token_copied');
+    },
+
+    async _copy(text, done) {
+      if (!text) return;
       try {
-        await navigator.clipboard.writeText(this.agentToken);
-        raToast('info', t('token_copied'));
+        await navigator.clipboard.writeText(text);
+        raToast('info', t(done));
       } catch {
         raToast('error', t('ra_relay_copy_failed'));
       }
     },
 
+    /**
+     * The address through the cloud server with the token in its fragment, which
+     * a browser never sends: login.js signs in with it. '' without an address.
+     */
+    loginLink(masked = false) {
+      const token = masked ? this.tokenMasked : this.agentToken;
+      if (!this.remoteLogin || !this.relay?.url || !token) return '';
+      return this.relay.url + 'login.html#token=' + token;
+    },
+
+    copyLoginLink() {
+      return this._copy(this.loginLink(), 'ra_link_copied');
+    },
+
+    /** Can the address be opened right now? */
+    relayReady() {
+      return this.relayState() === 'online' && !!this.relay?.cert?.ok;
+    },
+
     /* ---- remote access through the cloud relay ---- */
 
     async _loadRelay() {
-      if (!this.authCanManage()) return;
+      if (!this.authIsLocal()) return;
       const r = await API.raw('GET', '/api/relay', null, true);
       if (!r.error) this.relay = r.data;
     },
@@ -153,14 +177,8 @@ function remoteAuth() {
       }
     },
 
-    async copyRelayUrl() {
-      if (!this.relay?.url) return;
-      try {
-        await navigator.clipboard.writeText(this.relay.url);
-        raToast('info', t('ra_relay_copied'));
-      } catch {
-        raToast('error', t('ra_relay_copy_failed'));
-      }
+    copyRelayUrl() {
+      return this._copy(this.relay?.url, 'ra_relay_copied');
     },
 
     /** off | waiting | online | connecting | retrying | error */
@@ -182,6 +200,19 @@ function remoteAuth() {
         retrying: 'badge-yellow',
         error: 'badge-red',
       }[this.relayState()];
+    },
+
+    /** What is wrong or awaited, shown in the row itself; '' when all is well. */
+    relayProblem() {
+      const r = this.relay;
+      if (!r?.enabled) return '';
+      if (r.register) return errText(r.register.error);
+      if (r.tunnel?.lastError && r.tunnel.state !== 'online') return r.tunnel.lastError;
+      if (r.hostname && !r.cert?.ok)
+        return r.acme?.busy ? t('ra_relay_cert_busy') : this.relayCertText();
+      if (r.ct?.unexpected) return this.relayCtText();
+      if (r.usage?.throttled) return t('ra_relay_throttled_hint');
+      return '';
     },
 
     relayCertText() {
@@ -246,10 +277,10 @@ function remoteAuth() {
     },
 
     async _loadAuthActivity() {
-      if (!this.authCanManage()) return;
+      if (!this.authIsLocal()) return;
       const [s, l, k] = await Promise.all([
         API.raw('GET', '/api/auth/sessions', null, true),
-        API.raw('GET', '/api/auth/log?limit=' + AUTH_LOG_LIMIT, null, true),
+        API.raw('GET', '/api/auth/log?event=login&limit=' + AUTH_LOG_LIMIT, null, true),
         API.raw('GET', '/api/remote/keys', null, true),
       ]);
       this.authSessions = s.error ? [] : s.data || [];
@@ -263,7 +294,6 @@ function remoteAuth() {
         ...s,
         key: 's' + s.id,
         browser: true,
-        admin: true,
         name: this.shortAgent(s.userAgent) || '—',
       }));
       const servers = this.authKeys
@@ -272,12 +302,20 @@ function remoteAuth() {
           ...k,
           key: 'k' + k.id,
           browser: false,
-          admin: k.scopes.includes('admin'),
           ip: k.lastUsedIp,
           lastSeenAt: k.lastUsedAt,
         }));
       const seen = (c) => c.lastSeenAt || c.createdAt;
       return [...browsers, ...servers].sort((a, b) => seen(b) - seen(a));
+    },
+
+    /** Remote login is off: clients stay listed, and are back once it is on. */
+    clientsShutOut() {
+      return this.authIsLocal() && !this.remoteLogin;
+    },
+
+    authLogRows() {
+      return this.authLogAll ? this.authLog : this.authLog.slice(0, AUTH_LOG_SHORT);
     },
 
     async revokeAuthClient(c) {
@@ -306,32 +344,6 @@ function remoteAuth() {
       raToast('success', t('ra_signed_out_all'));
       if (this.authSignedIn()) location.href = 'login.html';
       else this._loadAuthActivity();
-    },
-
-    authEventText(e) {
-      const key = 'ra_ev_' + e.event;
-      const s = t(key);
-      const text = s === key ? e.event : s;
-      const d = e.detail;
-      if (e.event !== 'config_changed' || !d || !d.route) return text;
-      const who = d.client ? ' (' + d.client + ')' : '';
-      return text + ': ' + this.configAreaText(d.route) + who;
-    },
-
-    /** "PUT /api/config/alert-rules" → the settings section it belongs to. */
-    configAreaText(route) {
-      const path = String(route).split(' ')[1] || '';
-      const areas = [
-        ['/api/config/alert-rules', 'ar_title'],
-        ['/api/notifications', 'notify_title'],
-        ['/api/probes', 'pb_title'],
-        ['/api/config/heartbeat', 'cm_title'],
-        ['/api/config/retention', 'mod_global'],
-        ['/api/devices', 'conn_groups'],
-        ['/api/alerts', 'nav_alerts'],
-      ];
-      const hit = areas.find(([p]) => path.startsWith(p));
-      return hit ? t(hit[1]) : route;
     },
 
     authZoneText(z) {
@@ -364,6 +376,15 @@ function remoteAuth() {
       return [b, os].filter(Boolean).join(' · ') || ua.slice(0, 40);
     },
   };
+}
+
+/** An SVG QR code for a string, drawn on this page (assets/vendor/qrcode.js). */
+function qrSvg(text) {
+  if (typeof qrcode !== 'function') return '';
+  const qr = qrcode(0, 'L');
+  qr.addData(text);
+  qr.make();
+  return qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
 }
 
 /** The app's toast (defined in index.html), when it is there. */

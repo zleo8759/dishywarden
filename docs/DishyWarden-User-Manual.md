@@ -140,7 +140,7 @@ The script installs dependencies, checks that SQLite loads, builds the service a
 
 Once the service is running, open **http://localhost:8731** in your browser.
 
-By default the service only listens on this computer. To open it from other devices on your network, see `HOST` in Section 16.
+The interface also fits phone browsers: on a narrow screen tables become short blocks, and the time range, language and theme are behind the **⋮** button. By default the service only listens on this computer. To open it from other devices on your network, see `HOST` in Section 16.
 
 ### 4.2 Service commands
 
@@ -406,11 +406,11 @@ A **device group** describes one way of connecting to one Starlink dish (and its
 | ------------------------ | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Local gRPC** (default) | This computer is on the same network as the dish                  | Dish IP/host and port (`192.168.100.1` : `9200`), router IP/host and port (`192.168.100.1` : `9000`)                                                                                                            |
 | **SSH Tunnel**           | The dish is only reachable through another machine (a jump host)  | SSH host, port, user, auth mode (password or private key in PEM format, with optional passphrase), plus the dish/router addresses as seen from the jump host. **`grpcurl` must be installed on the jump host.** |
-| **Remote Agent**         | Another DishyWarden instance at a remote site does the collecting | Agent host, agent port, API token (only needed if the remote instance has agent mode on). See Section 15.                                                                                                       |
+| **Remote Agent**         | Another DishyWarden instance at a remote site does the collecting | Agent host, agent port, API token of the remote instance. See Section 15.                                                                                                                                       |
 
 ### 12.2 API Token
 
-The API token is on _Settings › General › Remote login_ (§15.1). One token serves for signing in from outside, for pairing another DishyWarden, and for **agent mode**, in which requests from the local network must present it too.
+The API token is on _Settings › General › Remote login_ (§15.1). It is created at the first start. Everyone but this computer needs it, and **Remote login** switched on: browsers on the local network and outside it, and other DishyWarden servers.
 
 - Only its head and tail are shown; **Copy** copies all of it. It can be seen on this computer only.
 - **Regenerate** invalidates the old token immediately and signs out every client — update any consoles that use it.
@@ -565,9 +565,9 @@ To watch several sites from one console:
 
 1. Install DishyWarden and confirm it collects from its local dish with a **Local gRPC** device group.
 2. Set `HOST=0.0.0.0` in `config.env` so other machines can reach it, and restart.
-3. Under _Settings › General › Remote login_, switch on _Require the token on the local network too (agent mode)_ and copy the API token.
+3. Under _Settings › General › Remote login_, switch on **Remote login** and copy the API token.
 
-A console that reaches the remote site over a private network (a LAN, or a VPN such as Tailscale, whose `100.64.0.0/10` and `fd7a:115c:a1e0::/48` addresses count as private) needs the token only while agent mode is on. A console that reaches it over a public address (for example its public IPv6 address) is refused unless agent mode is on and the token is sent. If your VPN uses other addresses, add them to `TRUSTED_NETWORKS`.
+A console always needs the token, and **Remote login** on at the site, over a private network as well as over a public address.
 
 **On the central console**
 
@@ -575,65 +575,60 @@ A console that reaches the remote site over a private network (a LAN, or a VPN s
 2. Use **the same group name** as on the remote site, its host and port (default 8731), and the token.
 3. **Test Connection**, then **Activate**.
 
-The remote group must use the Local gRPC method; otherwise the connection is refused.
+The remote group must use the Local gRPC method and be active on the site; the console only reads and does not activate it from afar.
 
 If the console cannot reach a remote instance but can reach a machine on that network with SSH, use the **SSH Tunnel** method instead (with `grpcurl` installed on that machine).
 
 ### 15.1 Remote login
 
-A browser outside the local network, or another DishyWarden, signs in with this server's **API token**. There is no user name or password to set up.
+On the computer DishyWarden runs on, no sign-in is needed. Everywhere else, a browser or another DishyWarden signs in with this server's **API token**. For that, **Remote login** must be switched on; while it is off, DishyWarden can be used on this computer only. There is no user name or password to set up.
 
-1. On the computer DishyWarden runs on, open _Settings › General › Remote login_ and switch on **Remote login**. The API token is created automatically.
-2. Click **Copy** and keep the token like a password: whoever has it can view the data and change settings.
+1. On the computer DishyWarden runs on, open _Settings › General › Remote login_ and switch on **Remote login**.
+2. Click **Copy** and keep the token like a password: whoever has it can view all data.
 3. Open DishyWarden from outside, over HTTPS (through the cloud server, §15.2, or your own reverse proxy), and enter the token.
 
 Tick _Keep me signed in on this device_ to stay signed in for up to 7 days (2 days without use); otherwise a sign-in lasts at most 12 hours and ends after 30 minutes without use.
 
-- **Remote clients** lists everyone signed in: browsers and paired DishyWarden servers, with address, access, sign-in time and last activity. **Sign out** ends one of them, **Sign out everywhere** all of them. The **sign-in log** below keeps 90 days.
+- **Connections and sign-ins** is one list; the _Type_ column tells the rows apart. First the connection to the cloud server (§15.2), then everyone signed in (browsers and paired DishyWarden servers, with address, access, sign-in time and last activity), then the successful sign-ins, newest first. **Sign out** ends one client, **Sign out everywhere** all of them. The list shows the last 10 sign-ins, or up to 50 with **Show all**. Everything else (failed attempts, sign-outs, remote login or the cloud connection going on or off) is not listed but still recorded for 90 days: `curl http://127.0.0.1:8731/api/auth/log` on this computer.
 - **Regenerate** replaces the token: the old one stops working at once and every client is signed out. Do this if the token may have leaked.
-- **Switching remote login off** shuts out every client outside the local network. The token stays the same when you switch it on again.
-- **Only this computer** can switch remote login on or off, show or replace the token, stop the service, or update.
+- **Switching remote login off** shuts out every other device at once, on the local network and outside it. The token stays the same, and clients that were signed in are back when you switch it on again.
+- **From other devices you can only look.** The _Settings_ page and every button that changes something (muting an alert, marking a false alarm, clearing the obstruction map) are missing there, and the server refuses such requests. Change settings on the computer DishyWarden runs on.
 - **Limits**: five wrong attempts in a minute from one address, or 20 in an hour, block that address for a while. Ten failures in a row from outside raise a **Repeated failed sign-ins** alert.
 - **Signing in from outside needs HTTPS.** Over plain HTTP it is refused, so the token is never sent unencrypted.
-- **On the local network** no sign-in is needed, unless you switch on _Require the token on the local network too (agent mode)_. The same token is then used by browsers and by other DishyWarden servers on the LAN.
+- **On the local network** the same applies as outside, only plain HTTP is allowed. In earlier versions no sign-in was needed there: after the update, switch on remote login on this computer, then sign in once on each LAN browser and enter the token on each console. Where agent mode or an administrator account was in use, remote login is switched on by the update.
+- **A server without a screen**: on that machine, switch remote login on with `curl -X PUT -H 'Content-Type: application/json' -d '{"remote":true}' http://127.0.0.1:8731/api/agent/access`, which also prints the token, or open the settings page through an SSH tunnel (`ssh -L 8731:127.0.0.1:8731 user@server`, then `http://localhost:8731`).
 - **Coming from 0.11.0** with an administrator account set up: remote login stays on, and the token replaces the user name, password and authenticator code. Copy it from the settings page.
 
 ### 15.2 Reaching DishyWarden through the cloud server
 
 Without a public IP address or port forwarding (as on most Starlink connections), DishyWarden can be reached from anywhere through the DishyWarden cloud server. This has no switch of its own: it is set up when remote login is switched on (§15.1). (An install that had remote access set up in 0.11.0 without the cloud server keeps it that way until you switch remote login off and on once.)
 
-The card _Way in through the cloud server_ shows the address, `https://<random name>.relay.cloud.dishywarden.com/`, and whether the connection is up. Open the address from any browser and enter the API token. While the card says _Waiting_, the dish has not answered yet (the registration is tied to it), or the cloud server does not offer the relay yet; it connects by itself later.
+The first row of the list _Connections and sign-ins_ shows the address, `https://<random name>.relay.cloud.dishywarden.com/`, and whether the connection is up. Open the address from any browser and enter the API token. **Details** opens the certificate, the traffic and the change of address described below. While the row says _Waiting_, the dish has not answered yet (the registration is tied to it), or the cloud server does not offer the relay yet; it connects by itself later.
+
+**Signing in by link or QR code**: once the address exists, _Settings › Remote login_ on this computer shows a **Sign-in link** and its QR code. Scan the code with a phone, or open the link on another device, and it is signed in without typing the token. In another DishyWarden, paste the link as the site's address when pairing (§15.3). The link contains the token, so treat it like the token; the cloud server does not receive that part. **Regenerate** makes older links and codes useless.
 
 - **The cloud server cannot read your data.** The browser's encrypted connection is passed through to this computer, which holds the only copy of the certificate's key.
-- **Certificate**: DishyWarden gets one by itself, from Let's Encrypt, or from ZeroSSL when Let's Encrypt is busy. It takes about a minute after connecting, and is renewed 30 days before it expires. The certificate's key is made on this computer and stays there; it is the same key after every renewal and after a change of address. The card shows who issued the certificate, when it is renewed, and why the last request failed if it did. If the authority could not reach the address (the connection was down, say), fix that and click **Get certificate now**. Until there is a certificate the card shows _No certificate yet_ and the address cannot be opened.
+- **Certificate**: DishyWarden gets one by itself, from Let's Encrypt, or from ZeroSSL when Let's Encrypt is busy. It takes about a minute after connecting, and is renewed 30 days before it expires. The certificate's key is made on this computer and stays there; it is the same key after every renewal and after a change of address. The details show who issued the certificate, when it is renewed, and why the last request failed if it did. If the authority could not reach the address (the connection was down, say), fix that and click **Get certificate now**. Until there is a certificate the row says so and the address cannot be opened.
 - **Certificate watch**: once a day DishyWarden looks in the public certificate-transparency logs for certificates issued for its address. One whose key is not this computer's raises a critical alert: someone may be posing as your site. Do not sign in from outside until you have changed the address and the cloud server's operator has checked.
-- **Monthly traffic**: each address may move 20 GB a month through the cloud server (both directions). The card shows this month's use. Past 80 % an alert is raised; past 100 % the connection is slowed to 256 kbit/s until the 1st of next month (UTC). Live data and settings still work; history charts load slowly. Certificate renewals are not affected.
+- **Monthly traffic**: each address may move 20 GB a month through the cloud server (both directions). The details show this month's use. Past 80 % an alert is raised; past 100 % the connection is slowed to 256 kbit/s until the 1st of next month (UTC). Live data and settings still work; history charts load slowly. Certificate renewals are not affected.
 - **Change address** gives a new random address; the old one stops working at once.
 - Switching remote login off closes the connection at once.
-- The card also shows the **certificate key fingerprint**. Compare it with the one a console shows when it pairs with this site (§15.3).
+- The details also show the **certificate key fingerprint**. Compare it with the one a console shows when it pairs with this site (§15.3).
 
 ### 15.3 Adding a site reached through the cloud server
 
 A central console can collect from a site that has remote login switched on (§15.1) and is connected to the cloud server (§15.2). It pairs once with the site's API token and then uses a key of its own.
 
 1. On the console: _Settings › General › Add Group_, method **Remote Agent**, then **Through the cloud relay**.
-2. Enter the site's address (copy it from the site's _Remote login_ page) and click **Check certificate**. Compare the fingerprint shown with the one on the site's card, and tick the box if they match. If they do not match, stop: you are not talking to your site.
-3. Enter the site's API token and click **Pair**. Untick _Allow changing the site's settings from this computer_ for a console that should only read. A pairing is valid for a year unless you tick _Never expire_.
+2. Enter the site's address (copy it from the site's _Remote login_ page, or paste its sign-in link, which fills in the token too) and click **Check certificate**. Compare the fingerprint shown with the one in the site's list (**Details**), and tick the box if they match. If they do not match, stop: you are not talking to your site.
+3. Enter the site's API token and click **Pair**. A pairing is valid for a year unless you tick _Never expire_.
 4. Pick the site's device group (it must be active on the site; the group takes its name) and **Save**, then **Activate**.
 
 - **Live data**: the console receives the site's updates as they happen and falls back to asking every few seconds while that connection is down. The device list shows which one is in use. After an outage the console fills in the missing samples from the site's history (up to 24 hours).
-- **On the site**, every paired console is in the list of remote clients: when it was paired, when and from where it was last used, and whether it may change settings. **Sign out** revokes it at once; a live connection ends within a minute. Deleting the group on the console, or pairing it again, revokes its old pairing on the site. A new API token on the site revokes every pairing.
+- **On the site**, every paired console is in the list of remote clients: when it was paired and when and from where it was last used. **Sign out** revokes it at once; a live connection ends within a minute. Deleting the group on the console, or pairing it again, revokes its old pairing on the site. A new API token on the site revokes every pairing.
 - **Certificate key changed**: the console refuses to connect if the site shows a certificate with another key, and raises a critical **Remote site's certificate key changed** alert. That should happen only when the site's certificate key was replaced (for example after reinstalling). Check the new fingerprint on the site's card, then click **Check and trust** in the console's device list. If the site's key did not change, do not trust it: someone may be posing as your site.
 - **Connection test** tells apart a certificate that is not trusted, a changed key, a revoked pairing and a site that is not connected to the cloud server.
 - Requests through the cloud server cannot use the API token directly; it is only taken for signing in and pairing, so every client shows in the list.
-
-**Changing a site's settings from the console**
-
-On the console's _Settings_ page, pick the site under **Settings of**. The page then shows the site's alert rules, probes, notifications, cloud monitoring and data retention, and saving changes them on the site. A banner says which site you are changing. The device connection, remote access, position, service and update settings stay this computer's and are hidden.
-
-- A site paired without _Allow changing the site's settings from this computer_ can be viewed but not changed. Pair it again to allow changes.
-- Leaving the settings page goes back to this computer's settings.
-- Every change made from outside the local network, whether by a console or through a signed-in browser, is written to the site's sign-in log: which settings, and by which client. Values such as passwords are never logged. The site also raises a **Settings changed from the internet** alert, at most once every 10 minutes for the same browser or console.
 
 ---
 
@@ -656,9 +651,9 @@ All settings are optional. To customise, copy `server/.env.example` (included in
 | `TRUSTED_NETWORKS`                       | —                                         | Extra address ranges (comma separated, CIDR) treated as your private network; see the security note below                  |
 | `TRUSTED_PROXIES`                        | —                                         | Reverse proxies (comma separated, CIDR) whose `X-Forwarded-For` header names the real client                               |
 
-> **Security:** if you set `HOST=0.0.0.0`, anyone on your network can open the interface and change its settings. Switch on agent mode (§15.1) to require the token there too.
+> **Security:** if you set `HOST=0.0.0.0`, other devices on your network can open the interface; they need remote login switched on and the API token (§15.1) to see anything.
 >
-> What a request may do depends on where it comes from. This computer may do everything. A private network (10.x, 172.16–31.x, 192.168.x, 100.64–127.x, link-local, and IPv6 `fc00::/7`) may view and change settings without credentials while agent mode is off, and with the API token (§15.1) while it is on. Stopping the service, updating, remote login and the token itself stay limited to this computer. Any other address needs to sign in with the token while remote login is on, or sends it with every request while agent mode is on. Behind a reverse proxy, list the proxy in `TRUSTED_PROXIES`; a request from it without `X-Forwarded-For` is treated as coming from the internet. If the proxy runs on this computer and you list `127.0.0.1`, your own browser at `http://127.0.0.1:8731` counts as the proxy too: open the interface as `http://[::1]:8731` (with `HOST=::`) for full local access.
+> What a request may do depends on where it comes from. This computer may do everything. A private network (10.x, 172.16–31.x, 192.168.x, 100.64–127.x, link-local, and IPv6 `fc00::/7`) may view everything with the API token while remote login is on (§15.1), but change nothing. Stopping the service, updating, remote login and the token itself stay limited to this computer. The same goes for any other address, which also needs HTTPS to sign in. Behind a reverse proxy, list the proxy in `TRUSTED_PROXIES`; a request from it without `X-Forwarded-For` is treated as coming from the internet. If the proxy runs on this computer and you list `127.0.0.1`, your own browser at `http://127.0.0.1:8731` counts as the proxy too: open the interface as `http://[::1]:8731` (with `HOST=::`) for full local access.
 
 ---
 

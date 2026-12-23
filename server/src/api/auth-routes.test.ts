@@ -23,7 +23,7 @@ const { parseNetworks, trustedProxyCheck } = await import('../auth/zone.js');
 const { registerAuthRoutes } = await import('./auth-routes.js');
 const { closeDb, getDb } = await import('../db/connection.js');
 const remoteAuth = await import('../auth/remote-auth.js');
-const { migrateRemoteLogin } = await import('../auth/agent-access.js');
+const { prepareRemoteLogin } = await import('../auth/agent-access.js');
 const dao = await import('../db/dao.js');
 
 after(() => {
@@ -40,7 +40,6 @@ async function buildApp() {
   const app = Fastify({ trustProxy: (addr: string) => proxy(addr) });
   installAccessControl(app, {
     creds: {
-      mode: dao.getAgentMode,
       token: dao.getAgentToken,
       remote: () => dao.getRemoteLogin() === true,
     },
@@ -87,7 +86,6 @@ const nextOutside = () => `203.0.113.${++outside}`;
 /** Remote login on, with a known token and nobody signed in. */
 function setUp(): void {
   dao.setAgentToken(TOKEN);
-  dao.setAgentMode(false);
   dao.setRemoteLogin(true);
   remoteAuth.revokeAll();
 }
@@ -109,16 +107,25 @@ test('state: who must sign in, and whether they can', async () => {
   assert.deepEqual([out.zone, out.loginRequired, out.enabled], ['remote', true, true]);
   dao.setRemoteLogin(false);
   assert.equal((await state(nextOutside())).enabled, false);
-  // Agent mode: the LAN signs in with the token, remote login on or off.
-  dao.setAgentMode(true);
-  const lan = await state(LAN);
-  assert.deepEqual([lan.loginRequired, lan.enabled], [true, true]);
-  assert.equal((await login(app, LAN, TOKEN)).statusCode, 200);
-  assert.equal((await login(app, nextOutside(), TOKEN)).json().error, 'auth.remoteOff');
+  // Off means off for the LAN too.
+  assert.deepEqual([(await state(LAN)).loginRequired, (await state(LAN)).enabled], [true, false]);
+  for (const ip of [LAN, nextOutside()]) {
+    const r = await login(app, ip, TOKEN);
+    assert.deepEqual([r.statusCode, r.json().error], [403, 'auth.remoteOff']);
+  }
+  dao.setRemoteLogin(true);
+  const lan = await login(app, LAN, TOKEN);
+  assert.equal(lan.statusCode, 200);
+  const cookie = cookieOf(lan);
+  const read = async () =>
+    (await from(app, LAN, 'GET', '/api/data', undefined, { cookie })).statusCode;
+  assert.equal(await read(), 200);
+  dao.setRemoteLogin(false);
+  assert.equal(await read(), 401, 'a signed-in LAN browser is shut out');
   await app.close();
 });
 
-test('signing in from outside with the token: read, change, listed, signed out', async () => {
+test('signing in from outside with the token: read only, listed, signed out', async () => {
   const app = await buildApp();
   setUp();
   const ip = nextOutside();
@@ -131,11 +138,11 @@ test('signing in from outside with the token: read, change, listed, signed out',
   );
   const cookie = cookieOf(res);
   assert.equal((await from(app, ip, 'GET', '/api/data', undefined, { cookie })).statusCode, 200);
-  assert.equal((await from(app, ip, 'PUT', '/api/setting', {}, { cookie })).statusCode, 200);
+  assert.equal((await from(app, ip, 'PUT', '/api/setting', {}, { cookie })).statusCode, 403);
+  assert.equal((await from(app, LOCAL, 'PUT', '/api/setting', {})).statusCode, 200);
 
-  const list = await from(app, ip, 'GET', '/api/auth/sessions', undefined, { cookie });
+  const list = await from(app, LOCAL, 'GET', '/api/auth/sessions');
   assert.equal(list.json().data.length, 1);
-  assert.equal(list.json().data[0].current, true);
   assert.equal(list.json().data[0].ip, ip);
   const log = await from(app, LOCAL, 'GET', '/api/auth/log');
   assert.ok(
@@ -146,6 +153,13 @@ test('signing in from outside with the token: read, change, listed, signed out',
       ),
   );
   assert.ok(!log.body.includes(TOKEN), 'the token is never logged');
+  // The settings page asks for sign-ins only; the limit counts those.
+  remoteAuth.audit('remote_on', null);
+  const only = await from(app, LOCAL, 'GET', '/api/auth/log?limit=1&event=login');
+  assert.deepEqual(
+    only.json().data.map((e: { event: string }) => e.event),
+    ['login'],
+  );
 
   const out = await from(app, ip, 'POST', '/api/auth/logout', {}, { cookie });
   assert.match(String(out.headers['set-cookie']), /Max-Age=0/);
@@ -248,9 +262,9 @@ test('an install with the former administrator account keeps remote login, with 
   const forget = () =>
     getDb().prepare("DELETE FROM app_config WHERE key IN ('remote_login', 'agent_token')").run();
   forget();
-  migrateRemoteLogin();
+  prepareRemoteLogin();
   assert.equal(dao.getRemoteLogin(), false);
-  assert.equal(dao.getAgentToken(), null);
+  assert.match(dao.getAgentToken() ?? '', /^sl1\./, 'there is always a token');
   forget();
   getDb()
     .prepare(
@@ -258,13 +272,20 @@ test('an install with the former administrator account keeps remote login, with 
        VALUES (1, 'admin', 'x', 'sealed', 1, 1)`,
     )
     .run();
-  migrateRemoteLogin();
+  prepareRemoteLogin();
   assert.equal(dao.getRemoteLogin(), true);
   const token = dao.getAgentToken();
   assert.match(token ?? '', /^sl1\./);
+  // The former agent mode too: its clients already used the token.
+  getDb().prepare('DELETE FROM auth_user').run();
+  getDb().prepare("DELETE FROM app_config WHERE key = 'remote_login'").run();
+  dao.setConfig('agent_mode', 'true');
+  prepareRemoteLogin();
+  assert.equal(dao.getRemoteLogin(), true);
+  assert.equal(dao.getAgentToken(), token);
   // Once only: switched off by the user, it stays off.
   dao.setRemoteLogin(false);
-  migrateRemoteLogin();
+  prepareRemoteLogin();
   assert.equal(dao.getRemoteLogin(), false);
   assert.equal(dao.getAgentToken(), token);
 });

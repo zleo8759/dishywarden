@@ -166,8 +166,8 @@ export interface DeviceGroup {
   sshPassphrase?: string; // key mode — masked in GET /api/devices
   // agent method only — a remote instance of this same server, deployed where
   // it can reach the dish; the backend builds http://<agentHost>:<agentPort>.
-  // agentToken is the remote agent's access token (required when the agent has
-  // agent mode on); optional + masked in GET /api/devices, edit-keep-on-blank.
+  // agentToken is the remote server's API token (servers up to 0.11.0 may not
+  // ask for one); optional + masked in GET /api/devices, edit-keep-on-blank.
   agentHost?: string;
   agentPort?: number;
   agentToken?: string; // x-agent-token for the remote agent — masked in GET

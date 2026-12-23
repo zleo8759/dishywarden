@@ -24,9 +24,9 @@
     <script defer src="assets/js/pages/alignment.js"></script>
     <script defer src="assets/js/pages/diagnostics.js"></script>
     <script defer src="assets/js/pages/alert-tools.js"></script>
+    <script defer src="assets/vendor/qrcode.js"></script>
     <script defer src="assets/js/pages/remote-auth.js"></script>
     <script defer src="assets/js/pages/agent-pair.js"></script>
-    <script defer src="assets/js/pages/site-settings.js"></script>
     <!-- alpinejs MUST stay LAST, after every dependency above.
      The vendored CDN build ends with `queueMicrotask(() => Alpine.start())`, so
      it walks the DOM — and evaluates every x-text/x-show/x-data — in the
@@ -61,7 +61,7 @@
           </div>
         </div>
         <nav class="sidebar-nav" id="primary-navigation">
-          <template x-for="item in NAV" :key="item.page">
+          <template x-for="item in navItems()" :key="item.page">
             <button
               class="nav-item"
               :class="{active:page===item.page}"
@@ -165,6 +165,12 @@
               </select>
             </div>
             <!-- Signed in with a login session (remote access): sign out. -->
+            <span
+              class="badge badge-gray"
+              x-show="isRemote()"
+              :title="t('ra_read_only_tip')"
+              x-text="t('ra_scope_read')"
+            ></span>
             <button
               class="icon-btn"
               x-show="authSignedIn()"
@@ -527,10 +533,11 @@
 
             <!-- ===== Tab 1: obstruction ===== -->
             <div x-show="obsTab==='obs'">
-              <div class="mb-12 flex-between">
+              <div class="mb-12 flex-between flex-wrap">
                 <span class="text-sm text-dim" x-text="t('obs_page_sub')"></span>
                 <button
                   class="btn btn-sm btn-secondary"
+                  x-show="!isRemote()"
                   :disabled="obsClearing"
                   @click="clearObsMap()"
                 >
@@ -924,11 +931,11 @@
                 <span class="text-xs text-muted" x-text="t('sort_hint')"></span>
               </div>
               <div class="table-scroll">
-                <table class="data-table">
+                <table class="data-table phone-fit">
                   <thead>
                     <tr>
                       <th x-text="t('sat_name')"></th>
-                      <th>NORAD</th>
+                      <th class="phone-hide">NORAD</th>
                       <th
                         class="sortable"
                         @click="setSatSort('el')"
@@ -957,7 +964,7 @@
                             x-text="t('serving_tag')"
                           ></span>
                         </td>
-                        <td class="mono" x-text="s.noradId"></td>
+                        <td class="mono phone-hide" x-text="s.noradId"></td>
                         <td class="mono" x-text="s.el!=null?s.el.toFixed(1)+'°':'--'"></td>
                         <td class="mono" x-text="s.az!=null?s.az.toFixed(1)+'°':'--'"></td>
                         <td
@@ -1086,7 +1093,7 @@
             <div class="alerts-layout">
               <div class="card alerts-main">
                 <div class="table-scroll">
-                  <table class="data-table">
+                  <table class="data-table phone-rows">
                     <!-- Snooze and false-positive actions live in the expanded detail
                        row, not in a column of their own. -->
                     <thead>
@@ -1117,7 +1124,7 @@
                               x-text="t('severity_'+a.severity)"
                             ></span>
                           </td>
-                          <td>
+                          <td class="phone-grow">
                             <span x-text="a.typeKey?t(a.typeKey):a.type"></span>
                             <span
                               class="badge badge-gray"
@@ -1132,17 +1139,21 @@
                               x-text="t('fp_badge')"
                             ></span>
                           </td>
-                          <td x-text="a.module?t('fmod_'+a.module):'--'"></td>
-                          <td>
+                          <td class="phone-line2" x-text="a.module?t('fmod_'+a.module):'--'"></td>
+                          <td class="phone-end">
                             <span
                               class="badge"
                               :class="a.status==='active'?'badge-red':'badge-gray'"
                               x-text="a.status==='active'?t('al_active'):t('al_resolved')"
                             ></span>
                           </td>
-                          <td x-text="fmtTime(a.ts)"></td>
-                          <td x-text="alertDurationText(a)"></td>
-                          <td x-text="a.count||1"></td>
+                          <td class="phone-line2" x-text="fmtTime(a.ts)"></td>
+                          <td
+                            class="phone-line2"
+                            :data-label="t('al_duration')"
+                            x-text="alertDurationText(a)"
+                          ></td>
+                          <td class="phone-line2" :data-label="t('count')" x-text="a.count||1"></td>
                         </tr>
                         <tr x-show="alertExpanded && alertExpanded.id===a.id" x-transition>
                           <td colspan="7" class="alert-detail-cell">
@@ -1177,7 +1188,12 @@
                             </div>
                             <!-- Operator actions: mute this type's notifications, or label
                                this occurrence as not a real fault. Neither changes detection. -->
-                            <div class="flex-row gap-8 mt-12" style="flex-wrap: wrap" @click.stop>
+                            <div
+                              class="flex-row gap-8 mt-12"
+                              style="flex-wrap: wrap"
+                              x-show="!isRemote()"
+                              @click.stop
+                            >
                               <template x-if="!snoozeOf(a)">
                                 <span class="flex-row gap-8" style="flex-wrap: wrap">
                                   <button
@@ -1222,7 +1238,7 @@
                                 x-text="a.falsePositive ? t('fp_unmark') : t('fp_mark')"
                               ></button>
                             </div>
-                            <div class="form-hint" x-text="t('sn_hint')"></div>
+                            <div class="form-hint" x-show="!isRemote()" x-text="t('sn_hint')"></div>
                           </td>
                         </tr>
                       </tbody>
@@ -1371,7 +1387,7 @@
               </div>
               <div x-show="traceroute.length">
                 <div class="table-scroll">
-                  <table class="data-table">
+                  <table class="data-table phone-fit">
                     <thead>
                       <tr>
                         <th>#</th>
@@ -1430,64 +1446,14 @@
               ></button>
             </div>
 
-            <!-- Whose settings: this server, or a site paired through the cloud relay
-                 (assets/js/pages/site-settings.js). -->
-            <div class="site-picker mb-16" x-show="siteChoices().length">
-              <label for="settings-site" x-text="t('site_picker')"></label>
-              <select
-                id="settings-site"
-                :value="settingsSite"
-                @change="selectSettingsSite($event.target.value)"
-              >
-                <option value="" x-text="t('site_this')"></option>
-                <template x-for="g in siteChoices()" :key="g.id">
-                  <option
-                    :value="g.id"
-                    :selected="g.id === settingsSite"
-                    x-text="tf('site_option', { name: g.name, host: relayHost(g) })"
-                  ></option>
-                </template>
-              </select>
-            </div>
-            <div class="site-banner mb-16" x-show="settingsSite">
-              <div class="site-banner-title">
-                <i class="fa-solid fa-satellite-dish"></i>
-                <span
-                  x-text="tf(siteKey && !siteCanWrite() ? 'site_banner_ro' : 'site_banner', { name: settingsSiteGroup()?.name || '', host: settingsSiteGroup() ? relayHost(settingsSiteGroup()) : '' })"
-                ></span>
-              </div>
-              <div class="text-xs text-muted" x-show="siteLoading" x-text="t('site_loading')"></div>
-              <template x-if="siteErr">
-                <div class="text-sm text-danger">
-                  <span x-text="siteErr"></span>
-                  <button
-                    type="button"
-                    class="btn btn-xs btn-secondary"
-                    @click="siteRetry()"
-                    x-text="t('site_retry')"
-                  ></button>
-                </div>
-              </template>
-              <template x-if="siteKey">
-                <div class="text-xs text-muted">
-                  <span x-show="siteCanWrite()" x-text="t('site_note')"></span>
-                  <span
-                    x-show="!siteCanWrite()"
-                    class="text-warn"
-                    x-text="t('site_read_only')"
-                  ></span>
-                </div>
-              </template>
-            </div>
-
             <!-- ===== Tab 1: general ===== -->
-            <div x-show="setTab==='general' && !siteBlocked()">
+            <div x-show="setTab==='general'">
               <div class="text-xs text-muted mb-16" x-text="t('settings_note')"></div>
 
               <!-- Device connection (device groups: local gRPC / SSH tunnel / remote Agent).
                    First on the page: nothing else works until a device is connected. It
                    saves through its own dialogs, not the Save button below. -->
-              <div class="settings-section" x-show="!settingsSite">
+              <div class="settings-section">
                 <div class="section-title">
                   <i class="fa-solid fa-plug"></i><span x-text="t('conn_title')"></span>
                 </div>
@@ -1513,7 +1479,7 @@
                   </div>
 
                   <!-- Group table -->
-                  <table class="data-table" x-show="deviceGroups.length">
+                  <table class="data-table phone-rows" x-show="deviceGroups.length">
                     <thead>
                       <tr>
                         <th x-text="t('conn_col_name')"></th>
@@ -1526,7 +1492,7 @@
                     <tbody>
                       <template x-for="(g,i) in deviceGroups" :key="g.id">
                         <tr :class="{'row-serving': isDeviceActive(g.id)}">
-                          <td>
+                          <td class="phone-grow">
                             <!-- No "active" badge here: the status column owns that,
                                  and two near-identical green badges on one row read
                                  as noise. row-serving still marks the row. -->
@@ -1542,17 +1508,17 @@
                               </div>
                             </template>
                           </td>
-                          <td>
+                          <td class="phone-line2">
                             <span class="badge badge-blue" x-text="methodLabel(g.method)"></span>
                           </td>
-                          <td class="text-xs text-muted">
+                          <td class="text-xs text-muted phone-line2">
                             <span x-text="targetSummary(g)"></span>
                             <div
                               x-show="g.agentLive && isDeviceActive(g.id)"
                               x-text="g.agentLive?.open ? t('pair_live_on') : t('pair_live_off')"
                             ></div>
                           </td>
-                          <td>
+                          <td class="phone-end">
                             <!-- Active group: status is a badge, not a disabled
                                  button that invites a click and does nothing, with
                                  the way out right where the operator clicks.
@@ -1580,8 +1546,8 @@
                               x-text="t('conn_activate')"
                             ></button>
                           </td>
-                          <td>
-                            <div style="display: flex; gap: 4px">
+                          <td class="phone-line2 phone-end">
+                            <div class="row-actions">
                               <!-- The title sits on a wrapper, not the button:
                                    Chrome and Safari fire no hover events on a
                                    disabled element, so a title on the button
@@ -1638,219 +1604,95 @@
                    through the cloud server, the clients and the log
                    (assets/js/pages/remote-auth.js). The switches and the token are
                    this computer only. -->
-              <div class="settings-section" id="remote-access" x-show="!settingsSite">
+              <div class="settings-section" id="remote-access">
                 <div class="section-title">
                   <i class="fa-solid fa-user-shield"></i><span x-text="t('ra_title')"></span>
                 </div>
-                <div class="section-desc" x-text="t('ra_desc')"></div>
-
-                <div class="card mb-16">
-                  <div
-                    class="form-hint"
-                    x-show="auth && !authIsLocal()"
-                    x-text="t('ra_local_only')"
-                  ></div>
-                  <template x-if="authIsLocal()">
-                    <div>
-                      <div class="setting-row">
-                        <div class="setting-info">
-                          <div class="setting-label" x-text="t('ra_title')"></div>
-                          <div class="setting-desc" x-text="t('ra_enable_sub')"></div>
-                        </div>
-                        <div class="setting-control">
-                          <label class="toggle-switch"
-                            ><input
-                              type="checkbox"
-                              :aria-label="t('ra_title')"
-                              :checked="remoteLogin"
-                              :disabled="accessBusy"
-                              @change="toggleRemoteLogin($event.target)" /><span
-                              class="toggle-slider"
-                            ></span
-                          ></label>
-                        </div>
+                <template x-if="authIsLocal()">
+                  <div class="card mb-16">
+                    <div class="setting-row">
+                      <div class="setting-info">
+                        <div class="setting-label" x-text="t('ra_title')"></div>
+                        <div class="setting-desc" x-text="t('ra_desc')"></div>
                       </div>
-                      <div class="setting-row" x-show="agentToken && (remoteLogin || agentMode)">
-                        <div class="setting-info">
-                          <div class="setting-label" x-text="t('ra_token')"></div>
-                          <code class="text-mono text-sm ra-token" x-text="tokenMasked"></code>
-                          <div class="setting-desc" x-text="t('tok_hint')"></div>
-                        </div>
-                        <div class="setting-control flex-row gap-8">
-                          <button
-                            type="button"
-                            class="btn btn-sm btn-primary"
-                            @click="copyToken()"
-                            x-text="t('tok_copy')"
-                          ></button>
-                          <button
-                            type="button"
-                            class="btn btn-sm btn-secondary"
+                      <div class="setting-control">
+                        <label class="toggle-switch"
+                          ><input
+                            type="checkbox"
+                            :aria-label="t('ra_title')"
+                            :checked="remoteLogin"
                             :disabled="accessBusy"
-                            @click="regenerateToken()"
-                            x-text="t('tok_regen')"
-                          ></button>
-                        </div>
+                            @change="toggleRemoteLogin($event.target)" /><span
+                            class="toggle-slider"
+                          ></span
+                        ></label>
                       </div>
-                      <div class="setting-row">
-                        <div class="setting-info">
-                          <div class="setting-label" x-text="t('ra_agent_label')"></div>
-                          <div class="setting-desc" x-text="t('ra_agent_sub')"></div>
-                        </div>
-                        <div class="setting-control">
-                          <label class="toggle-switch"
-                            ><input
-                              type="checkbox"
-                              :aria-label="t('ra_agent_label')"
-                              :checked="agentMode"
-                              :disabled="accessBusy"
-                              @change="toggleAgentMode($event.target)" /><span
-                              class="toggle-slider"
-                            ></span
-                          ></label>
-                        </div>
-                      </div>
-                      <div class="form-hint mt-12" x-text="t('ra_lan_hint')"></div>
                     </div>
-                  </template>
-                </div>
-
-                <!-- The way in through the cloud relay, on with remote login. -->
-                <div class="card mb-16" x-show="relay?.enabled">
-                  <div class="card-header">
-                    <div>
-                      <span class="card-title" x-text="t('ra_relay')"></span>
-                      <div class="card-sub" x-text="t('ra_relay_sub')"></div>
+                    <!-- What another device needs, side by side with the QR code. -->
+                    <div class="ra-access" x-show="remoteLogin">
+                      <div class="ra-fields">
+                        <div>
+                          <div class="ra-field-label" x-text="t('ra_link')"></div>
+                          <div class="ra-field" x-show="loginLink()">
+                            <code class="text-mono ra-token" x-text="loginLink(true)"></code>
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-primary"
+                              @click="copyLoginLink()"
+                              x-text="t('tok_copy')"
+                            ></button>
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-secondary"
+                              :aria-expanded="qrOpen"
+                              @click="qrOpen = !qrOpen"
+                              x-text="qrOpen ? t('ra_qr_hide') : t('ra_qr_show')"
+                            ></button>
+                          </div>
+                          <div
+                            class="ra-field-hint"
+                            x-text="loginLink() ? t('ra_link_hint') : t('ra_link_wait')"
+                          ></div>
+                          <div
+                            class="ra-field-hint text-danger"
+                            x-show="loginLink() && !relayReady()"
+                            x-text="t('ra_link_not_ready')"
+                          ></div>
+                        </div>
+                        <div>
+                          <div class="ra-field-label" x-text="t('ra_token')"></div>
+                          <div class="ra-field">
+                            <code class="text-mono ra-token" x-text="tokenMasked"></code>
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-primary"
+                              @click="copyToken()"
+                              x-text="t('tok_copy')"
+                            ></button>
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-secondary"
+                              :disabled="accessBusy"
+                              @click="regenerateToken()"
+                              x-text="t('tok_regen')"
+                            ></button>
+                          </div>
+                          <div class="ra-field-hint" x-text="t('tok_hint')"></div>
+                        </div>
+                        <div class="ra-field-hint" x-text="t('ra_lan_hint')"></div>
+                      </div>
+                      <template x-if="qrOpen && loginLink()">
+                        <div class="ra-qr" x-html="qrSvg(loginLink())"></div>
+                      </template>
                     </div>
                   </div>
-                  <template x-if="relay?.enabled">
-                    <div class="ra-relay">
-                      <div class="ra-relay-row">
-                        <span class="text-muted" x-text="t('ra_relay_state')"></span>
-                        <span
-                          class="badge"
-                          :class="relayStateClass()"
-                          x-text="t('ra_relay_st_' + relayState())"
-                        ></span>
-                      </div>
-                      <div class="ra-relay-row" x-show="relay.url">
-                        <span class="text-muted" x-text="t('ra_relay_address')"></span>
-                        <span class="ra-relay-url">
-                          <a
-                            class="text-mono"
-                            :href="relay.url"
-                            target="_blank"
-                            rel="noopener"
-                            x-text="relay.url"
-                          ></a>
-                          <button
-                            type="button"
-                            class="btn btn-xs btn-secondary"
-                            @click="copyRelayUrl()"
-                            x-text="t('tok_copy')"
-                          ></button>
-                        </span>
-                      </div>
-                      <div class="ra-relay-row" x-show="relay.hostname">
-                        <span class="text-muted" x-text="t('ra_relay_cert')"></span>
-                        <span
-                          :class="relay.cert?.ok ? '' : 'text-danger'"
-                          x-text="relayCertText()"
-                        ></span>
-                      </div>
-                      <div class="ra-relay-note" x-show="relay.hostname && relay.cert?.spkiSha256">
-                        <div class="text-xs text-muted">
-                          <span x-text="t('ra_relay_spki')"></span>
-                          <code class="ra-spki" x-text="relay.cert?.spkiSha256"></code>
-                        </div>
-                      </div>
-                      <div class="ra-relay-note" x-show="relay.hostname && relay.acme?.enabled">
-                        <div
-                          class="text-xs text-muted"
-                          x-show="relay.acme?.busy"
-                          x-text="t('ra_relay_cert_busy')"
-                        ></div>
-                        <div
-                          class="text-xs text-muted"
-                          x-show="!relay.acme?.busy && relay.cert?.ok && relay.acme?.renewAt > Date.now()"
-                          x-text="tf('ra_relay_renew_at', { date: relayDate(relay.acme?.renewAt) })"
-                        ></div>
-                        <template x-if="relay.acme?.lastError && !relay.acme?.busy">
-                          <div class="ra-relay-note-group">
-                            <div
-                              class="text-xs text-danger"
-                              x-text="tf('ra_relay_cert_failed', { detail: relayCertError() })"
-                            ></div>
-                            <div
-                              class="text-xs text-muted"
-                              x-show="relayCertHint()"
-                              x-text="relayCertHint()"
-                            ></div>
-                            <div
-                              class="text-xs text-muted"
-                              x-show="relay.acme?.nextAttemptAt"
-                              x-text="tf('ra_relay_cert_retry', { time: relayTime(relay.acme?.nextAttemptAt) })"
-                            ></div>
-                          </div>
-                        </template>
-                        <div x-show="authIsLocal() && (!relay.cert?.ok || relay.acme?.lastError)">
-                          <button
-                            type="button"
-                            class="btn btn-xs btn-secondary"
-                            :disabled="relayBusy || relay.acme?.busy || relay.tunnel?.state !== 'online'"
-                            @click="renewRelayCert()"
-                            x-text="t('ra_relay_cert_now')"
-                          ></button>
-                        </div>
-                      </div>
-                      <div class="ra-relay-row" x-show="relay.usage">
-                        <span class="text-muted" x-text="t('ra_relay_usage')"></span>
-                        <span x-text="relayUsageText()"></span>
-                        <span
-                          class="badge badge-yellow"
-                          x-show="relay.usage?.throttled"
-                          x-text="t('ra_relay_throttled')"
-                        ></span>
-                      </div>
-                      <div class="ra-relay-note" x-show="relay.usage?.throttled">
-                        <div class="text-xs text-muted" x-text="t('ra_relay_throttled_hint')"></div>
-                      </div>
-                      <div class="ra-relay-row" x-show="relay.hostname && relay.ct?.enabled">
-                        <span class="text-muted" x-text="t('ra_relay_ct')"></span>
-                        <span
-                          :class="relay.ct?.unexpected ? 'text-danger' : ''"
-                          x-text="relayCtText()"
-                        ></span>
-                      </div>
-                      <div
-                        class="text-xs mt-8"
-                        :class="relayState()==='waiting' ? 'text-muted' : 'text-danger'"
-                        x-show="relay.register"
-                        x-text="errText(relay.register?.error)"
-                      ></div>
-                      <div
-                        class="form-hint mt-8"
-                        x-show="relay.tunnel?.lastError && relay.tunnel?.state !== 'online'"
-                        x-text="relay.tunnel?.lastError"
-                      ></div>
-                      <div class="mt-8" x-show="authIsLocal() && relay.alias">
-                        <button
-                          type="button"
-                          class="btn btn-xs btn-secondary"
-                          :disabled="relayBusy"
-                          @click="rotateRelay()"
-                          x-text="t('ra_relay_rotate')"
-                        ></button>
-                      </div>
-                    </div>
-                  </template>
-                </div>
+                </template>
 
-                <!-- Everyone signed in: browsers (sessions) and other DishyWarden
-                     servers (paired, each with a key of its own). -->
-                <div class="card mb-16" x-show="authCanManage()">
+                <!-- One list: the way in through the cloud server, everyone signed in
+                     (browsers and paired DishyWarden servers), then the log. -->
+                <div class="card mb-16" x-show="authIsLocal()">
                   <div class="card-header flex-between flex-wrap" style="gap: 8px">
-                    <span class="card-title" x-text="t('ra_sessions')"></span>
+                    <span class="card-title" x-text="t('ra_list')"></span>
                     <button
                       class="btn btn-xs btn-secondary"
                       x-show="authClients().length"
@@ -1858,29 +1700,183 @@
                       x-text="t('ra_signout_all')"
                     ></button>
                   </div>
-                  <div
-                    class="text-xs text-muted"
-                    x-show="!authClients().length"
-                    x-text="t('ra_no_sessions')"
-                  ></div>
-                  <div class="table-scroll" x-show="authClients().length">
-                    <table class="data-table">
+                  <div class="table-scroll">
+                    <table class="data-table ra-list">
                       <thead>
                         <tr>
-                          <th x-text="t('ra_col_client')"></th>
                           <th x-text="t('ra_col_kind')"></th>
+                          <th x-text="t('ra_col_name')"></th>
                           <th x-text="t('ra_col_ip')"></th>
-                          <th x-text="t('ra_col_scope')"></th>
                           <th x-text="t('ra_col_signed_in')"></th>
-                          <th x-text="t('ra_col_last_seen')"></th>
-                          <th x-text="t('ra_col_expires')"></th>
+                          <th x-text="t('ra_relay_state')"></th>
                           <th></th>
                         </tr>
                       </thead>
+                      <template x-if="relay?.enabled">
+                        <tbody>
+                          <tr>
+                            <td class="ra-c-kind">
+                              <i class="fa-solid fa-cloud" aria-hidden="true"></i>
+                              <span x-text="t('ra_relay')"></span>
+                            </td>
+                            <td class="ra-wrap ra-c-name" colspan="3">
+                              <span class="ra-relay-url" x-show="relay.url">
+                                <a
+                                  class="text-mono"
+                                  :href="relay.url"
+                                  target="_blank"
+                                  rel="noopener"
+                                  x-text="relay.url"
+                                ></a>
+                                <button
+                                  type="button"
+                                  class="btn btn-xs btn-secondary"
+                                  @click="copyRelayUrl()"
+                                  x-text="t('tok_copy')"
+                                ></button>
+                              </span>
+                              <div
+                                class="text-xs"
+                                :class="relayState()==='waiting' ? 'text-muted' : 'text-danger'"
+                                x-show="relayProblem()"
+                                x-text="relayProblem()"
+                              ></div>
+                            </td>
+                            <td class="ra-c-state">
+                              <span
+                                class="badge"
+                                :class="relayStateClass()"
+                                x-text="t('ra_relay_st_' + relayState())"
+                              ></span>
+                            </td>
+                            <td class="ra-c-act">
+                              <button
+                                type="button"
+                                class="btn btn-xs btn-secondary"
+                                x-show="relay.hostname"
+                                :aria-expanded="relayOpen"
+                                @click="relayOpen = !relayOpen"
+                                x-text="t('ra_details')"
+                              ></button>
+                            </td>
+                          </tr>
+                          <tr class="ra-detail" x-show="relayOpen && relay.hostname">
+                            <td class="ra-wrap" colspan="6">
+                              <div class="ra-relay">
+                                <div class="text-xs text-muted" x-text="t('ra_relay_sub')"></div>
+                                <div class="ra-relay-row" x-show="relay.hostname">
+                                  <span class="text-muted" x-text="t('ra_relay_cert')"></span>
+                                  <span
+                                    :class="relay.cert?.ok ? '' : 'text-danger'"
+                                    x-text="relayCertText()"
+                                  ></span>
+                                </div>
+                                <div
+                                  class="ra-relay-note"
+                                  x-show="relay.hostname && relay.cert?.spkiSha256"
+                                >
+                                  <div class="text-xs text-muted">
+                                    <span x-text="t('ra_relay_spki')"></span>
+                                    <code class="ra-spki" x-text="relay.cert?.spkiSha256"></code>
+                                  </div>
+                                </div>
+                                <div
+                                  class="ra-relay-note"
+                                  x-show="relay.hostname && relay.acme?.enabled"
+                                >
+                                  <div
+                                    class="text-xs text-muted"
+                                    x-show="relay.acme?.busy"
+                                    x-text="t('ra_relay_cert_busy')"
+                                  ></div>
+                                  <div
+                                    class="text-xs text-muted"
+                                    x-show="!relay.acme?.busy && relay.cert?.ok && relay.acme?.renewAt > Date.now()"
+                                    x-text="tf('ra_relay_renew_at', { date: relayDate(relay.acme?.renewAt) })"
+                                  ></div>
+                                  <template x-if="relay.acme?.lastError && !relay.acme?.busy">
+                                    <div class="ra-relay-note-group">
+                                      <div
+                                        class="text-xs text-danger"
+                                        x-text="tf('ra_relay_cert_failed', { detail: relayCertError() })"
+                                      ></div>
+                                      <div
+                                        class="text-xs text-muted"
+                                        x-show="relayCertHint()"
+                                        x-text="relayCertHint()"
+                                      ></div>
+                                      <div
+                                        class="text-xs text-muted"
+                                        x-show="relay.acme?.nextAttemptAt"
+                                        x-text="tf('ra_relay_cert_retry', { time: relayTime(relay.acme?.nextAttemptAt) })"
+                                      ></div>
+                                    </div>
+                                  </template>
+                                  <div
+                                    x-show="authIsLocal() && (!relay.cert?.ok || relay.acme?.lastError)"
+                                  >
+                                    <button
+                                      type="button"
+                                      class="btn btn-xs btn-secondary"
+                                      :disabled="relayBusy || relay.acme?.busy || relay.tunnel?.state !== 'online'"
+                                      @click="renewRelayCert()"
+                                      x-text="t('ra_relay_cert_now')"
+                                    ></button>
+                                  </div>
+                                </div>
+                                <div class="ra-relay-row" x-show="relay.usage">
+                                  <span class="text-muted" x-text="t('ra_relay_usage')"></span>
+                                  <span x-text="relayUsageText()"></span>
+                                  <span
+                                    class="badge badge-yellow"
+                                    x-show="relay.usage?.throttled"
+                                    x-text="t('ra_relay_throttled')"
+                                  ></span>
+                                </div>
+                                <div class="ra-relay-note" x-show="relay.usage?.throttled">
+                                  <div
+                                    class="text-xs text-muted"
+                                    x-text="t('ra_relay_throttled_hint')"
+                                  ></div>
+                                </div>
+                                <div
+                                  class="ra-relay-row"
+                                  x-show="relay.hostname && relay.ct?.enabled"
+                                >
+                                  <span class="text-muted" x-text="t('ra_relay_ct')"></span>
+                                  <span
+                                    :class="relay.ct?.unexpected ? 'text-danger' : ''"
+                                    x-text="relayCtText()"
+                                  ></span>
+                                </div>
+                                <div class="mt-8" x-show="authIsLocal() && relay.alias">
+                                  <button
+                                    type="button"
+                                    class="btn btn-xs btn-secondary"
+                                    :disabled="relayBusy"
+                                    @click="rotateRelay()"
+                                    x-text="t('ra_relay_rotate')"
+                                  ></button>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </template>
                       <tbody>
                         <template x-for="c in authClients()" :key="c.key">
                           <tr>
-                            <td>
+                            <td class="ra-c-kind">
+                              <i
+                                class="fa-solid"
+                                :class="c.browser ? 'fa-globe' : 'fa-server'"
+                                aria-hidden="true"
+                              ></i>
+                              <span
+                                x-text="c.browser ? t('ra_kind_browser') : 'DishyWarden'"
+                              ></span>
+                            </td>
+                            <td class="ra-c-name">
                               <span x-text="c.name"></span>
                               <span
                                 class="badge badge-blue"
@@ -1888,25 +1884,27 @@
                                 x-text="t('ra_this_session')"
                               ></span>
                             </td>
-                            <td
-                              class="text-xs"
-                              x-text="c.browser ? t('ra_kind_browser') : 'DishyWarden'"
-                            ></td>
-                            <td class="text-mono text-xs" x-text="c.ip || '—'"></td>
-                            <td
-                              class="text-xs"
-                              x-text="c.admin ? t('ra_scope_admin') : t('ra_scope_read')"
-                            ></td>
-                            <td class="text-xs" x-text="fmtTime(c.createdAt)"></td>
-                            <td
-                              class="text-xs"
-                              x-text="c.lastSeenAt ? fmtTime(c.lastSeenAt) : '—'"
-                            ></td>
-                            <td
-                              class="text-xs"
-                              x-text="c.expiresAt ? relayDate(c.expiresAt) : t('ra_key_never')"
-                            ></td>
-                            <td>
+                            <td class="text-mono text-xs ra-c-ip" x-text="c.ip || '—'"></td>
+                            <td class="text-xs ra-c-time">
+                              <div x-text="fmtTime(c.createdAt)"></div>
+                              <div
+                                class="text-muted"
+                                x-show="c.lastSeenAt"
+                                x-text="t('ra_col_last_seen') + ' ' + fmtTime(c.lastSeenAt)"
+                              ></div>
+                            </td>
+                            <td class="text-xs ra-c-state">
+                              <span
+                                class="badge"
+                                :class="clientsShutOut() ? 'badge-gray' : 'badge-green'"
+                                x-text="clientsShutOut() ? t('ra_relay_st_off') : t('ra_st_signed_in')"
+                              ></span>
+                              <div
+                                class="text-muted"
+                                x-text="c.expiresAt ? t('ra_col_expires') + ' ' + relayDate(c.expiresAt) : t('ra_key_never')"
+                              ></div>
+                            </td>
+                            <td class="ra-c-act">
                               <button
                                 class="btn btn-xs btn-secondary"
                                 @click="revokeAuthClient(c)"
@@ -1916,41 +1914,43 @@
                           </tr>
                         </template>
                       </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                <div class="card mb-16" x-show="authCanManage()">
-                  <div class="card-header">
-                    <span class="card-title" x-text="t('ra_log')"></span>
-                  </div>
-                  <div
-                    class="text-xs text-muted"
-                    x-show="!authLog.length"
-                    x-text="t('ra_log_empty')"
-                  ></div>
-                  <div class="table-scroll" x-show="authLog.length">
-                    <table class="data-table">
-                      <thead>
-                        <tr>
-                          <th x-text="t('ra_col_time')"></th>
-                          <th x-text="t('ra_col_event')"></th>
-                          <th x-text="t('ra_col_zone')"></th>
-                          <th x-text="t('ra_col_ip')"></th>
-                        </tr>
-                      </thead>
                       <tbody>
-                        <template x-for="(e, i) in authLog" :key="i">
-                          <tr>
-                            <td class="text-xs" x-text="fmtTime(e.ts)"></td>
-                            <td x-text="authEventText(e)"></td>
-                            <td class="text-xs" x-text="authZoneText(e.zone)"></td>
-                            <td class="text-mono text-xs" x-text="e.ip || ''"></td>
+                        <template x-for="(e, i) in authLogRows()" :key="i">
+                          <tr class="ra-log">
+                            <td class="ra-c-kind">
+                              <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+                              <span x-text="t('ra_log')"></span>
+                            </td>
+                            <td class="ra-c-name" x-text="shortAgent(e.userAgent) || '—'"></td>
+                            <td class="text-xs ra-c-ip">
+                              <span class="text-mono" x-text="e.ip || ''"></span>
+                              <span class="text-muted" x-text="authZoneText(e.zone)"></span>
+                            </td>
+                            <td class="text-xs ra-c-time" x-text="fmtTime(e.ts)"></td>
+                            <td class="text-xs ra-c-state" x-text="t('ra_ev_login')"></td>
+                            <td></td>
                           </tr>
                         </template>
+                        <tr
+                          class="ra-detail"
+                          x-show="!relay?.enabled && !authClients().length && !authLog.length"
+                        >
+                          <td
+                            class="text-xs text-muted"
+                            colspan="6"
+                            x-text="t('ra_log_empty')"
+                          ></td>
+                        </tr>
                       </tbody>
                     </table>
                   </div>
+                  <button
+                    type="button"
+                    class="btn btn-xs btn-secondary mt-8"
+                    x-show="authLog.length > authLogRows().length || authLogAll"
+                    @click="authLogAll = !authLogAll"
+                    x-text="authLogAll ? t('ra_log_less') : tf('ra_log_all', { n: authLog.length })"
+                  ></button>
                 </div>
               </div>
 
@@ -1991,7 +1991,7 @@
               </div>
 
               <!-- Observer Location -->
-              <div class="settings-section" x-show="!settingsSite">
+              <div class="settings-section">
                 <div class="section-title">
                   <i class="fa-solid fa-location-dot"></i><span x-text="t('geo_coords')"></span>
                 </div>
@@ -2056,9 +2056,9 @@
             <!-- /general -->
 
             <!-- ===== Tab 3: notifications & maintenance ===== -->
-            <div x-show="setTab==='ops' && !siteBlocked()">
+            <div x-show="setTab==='ops'">
               <!-- Backend service (stop) sits first on the tab, above the overview. -->
-              <div class="settings-section" id="ops-service" x-show="!settingsSite">
+              <div class="settings-section" id="ops-service">
                 <div class="section-title">
                   <i class="fa-solid fa-power-off"></i><span x-text="t('svc_title')"></span>
                 </div>
@@ -2087,12 +2087,7 @@
                   </span>
                   <span class="ops-chip-val" x-text="opsSummary('notify')"></span>
                 </button>
-                <button
-                  type="button"
-                  class="ops-chip"
-                  x-show="!settingsSite"
-                  @click="opsJump('ops-update')"
-                >
+                <button type="button" class="ops-chip" @click="opsJump('ops-update')">
                   <span class="ops-chip-head">
                     <span class="ops-dot" :class="opsDot('update')"></span>
                     <span x-text="t('upd_title')"></span>
@@ -2596,7 +2591,7 @@
                       </div>
 
                       <div class="card-sub mt-12 mb-8" x-text="t('notify_matrix')"></div>
-                      <table class="data-table" x-show="notify.channels.length">
+                      <table class="data-table phone-fit" x-show="notify.channels.length">
                         <thead>
                           <tr>
                             <th x-text="t('notify_col_ch')"></th>
@@ -2643,7 +2638,7 @@
                   </div>
                 </div>
               </div>
-              <div class="settings-section" id="ops-update" x-show="!settingsSite">
+              <div class="settings-section" id="ops-update">
                 <div class="section-title">
                   <i class="fa-solid fa-cloud-arrow-down"></i><span x-text="t('upd_title')"></span>
                 </div>
@@ -2745,8 +2740,8 @@
             <!-- Self-contained: its own state and save buttons (alert-tools.js), separate
                  from the notifications & maintenance tab's unsaved-changes tracking. -->
             <div
-              x-show="setTab==='alerting' && !siteBlocked()"
-              x-effect="if (page==='settings' && setTab==='alerting' && !siteBlocked()) loadAlertingTab()"
+              x-show="setTab==='alerting'"
+              x-effect="if (page==='settings' && setTab==='alerting') loadAlertingTab()"
             >
               <!-- Alert rules -->
               <div class="settings-section">
@@ -2782,7 +2777,7 @@
                     </div>
                   </div>
                   <div class="table-scroll">
-                    <table class="data-table">
+                    <table class="data-table phone-fit">
                       <thead>
                         <tr>
                           <th x-text="t('ar_rule')"></th>
@@ -2839,7 +2834,7 @@
                 <div class="section-desc" x-text="t('pb_note')"></div>
                 <div class="card mb-16">
                   <div class="table-scroll" x-show="probes.length">
-                    <table class="data-table">
+                    <table class="data-table phone-rows">
                       <thead>
                         <tr>
                           <th x-text="t('status')"></th>
@@ -2862,11 +2857,15 @@
                                 x-text="probeStatus(p)==='ok'?t('pb_ok'):probeStatus(p)==='fail'?t('pb_fail'):'--'"
                               ></span>
                             </td>
-                            <td x-text="p.name"></td>
-                            <td x-text="t('pb_type_'+p.type)"></td>
-                            <td class="text-sm" x-text="probeTargetText(p)"></td>
-                            <td x-text="p.interval+' s'"></td>
-                            <td class="text-sm text-dim">
+                            <td class="phone-grow" x-text="p.name"></td>
+                            <td class="phone-line2" x-text="t('pb_type_'+p.type)"></td>
+                            <td class="text-sm phone-line2" x-text="probeTargetText(p)"></td>
+                            <td
+                              class="phone-line2"
+                              :data-label="t('interval')"
+                              x-text="p.interval+' s'"
+                            ></td>
+                            <td class="text-sm text-dim phone-line2" :data-label="t('pb_last')">
                               <div x-text="probeLastText(p)"></div>
                               <div
                                 class="text-xs text-muted"
@@ -2874,7 +2873,7 @@
                                 x-text="p.state && p.state.last ? fmtTime(p.state.last.ts) : ''"
                               ></div>
                             </td>
-                            <td>
+                            <td class="phone-end">
                               <label class="toggle-switch"
                                 ><input
                                   type="checkbox"
@@ -2882,7 +2881,7 @@
                                   @change="probeToggle(p)" /><span class="toggle-slider"></span
                               ></label>
                             </td>
-                            <td>
+                            <td class="phone-line2 phone-end">
                               <div class="flex-row gap-8">
                                 <button
                                   class="btn btn-sm"
@@ -3265,12 +3264,6 @@
                     <span class="text-muted" x-text="t('pair_fingerprint')"></span>
                     <code class="ra-spki" x-text="editingDevice.agentPin"></code>
                   </div>
-                  <div class="pair-row">
-                    <span class="text-muted" x-text="t('pair_scope')"></span>
-                    <span
-                      x-text="(editingDevice.agentKeyScopes||[]).includes('admin') ? t('ra_scope_admin') : t('ra_scope_read')"
-                    ></span>
-                  </div>
                   <button
                     type="button"
                     class="btn btn-xs btn-secondary"
@@ -3289,6 +3282,7 @@
                     <div style="display: flex; gap: 8px; flex-wrap: wrap">
                       <input
                         x-model="pairForm.url"
+                        @input="splitLoginLink()"
                         placeholder="https://xxxxxxxxxxxxxxxx.relay.cloud.dishywarden.com"
                         style="width: 420px; max-width: 100%"
                         :disabled="pairForm.busy || !!pairForm.result"
@@ -3349,10 +3343,6 @@
                           @keydown.enter.prevent="pairForm.token.trim() && pairSite()"
                         />
                       </div>
-                      <label class="pair-check">
-                        <input type="checkbox" x-model="pairForm.allowAdmin" />
-                        <span x-text="t('pair_allow_admin')"></span>
-                      </label>
                       <label class="pair-check mb-12">
                         <input type="checkbox" x-model="pairForm.noExpiry" />
                         <span x-text="t('pair_no_expiry')"></span>
@@ -3497,8 +3487,6 @@
           ...remoteAuth(),
           /* pairing an agent group through the cloud relay (assets/js/pages/agent-pair.js) */
           ...agentPair(),
-          /* the settings of a paired site (assets/js/pages/site-settings.js) */
-          ...siteSettings(),
           /* overview band / metric cards / status strip (assets/js/pages/dashboard.js) */
           ...dashboardTools(),
           /* ---- state ---- */
@@ -3687,7 +3675,6 @@
           upd: { installKind: null, settings: { auto: true }, lastUpgrade: null, upgradedAt: null },
           appVersion: null,
           /* agent access token */
-          agentMode: false,
           agentToken: null,
           tokenMasked: '',
           setTab: 'general', // tab within the settings page: general | ops | alerting
@@ -3752,9 +3739,13 @@
             { page: 'settings', key: 'nav_settings', icon: 'fa-solid fa-gear' },
           ],
 
+          /** Seen from another device: everything but the settings. */
+          navItems() {
+            return this.isRemote() ? this.NAV.filter((n) => n.page !== 'settings') : this.NAV;
+          },
           navigate(p) {
             if (this.page === 'settings' && p !== 'settings' && !this._confirmLeaveOps()) return;
-            if (p !== 'settings') this.leaveSiteSettings();
+            if (p === 'settings' && this.isRemote()) return;
             this.page = p;
             this.navOpen = false;
             this.controlsOpen = false;
@@ -5144,7 +5135,7 @@
           async _loadNotify() {
             const r = await API.raw('GET', '/api/notifications');
             if (r.error || !r.data) {
-              // 401/403 land here too (agent mode + a non-loopback browser).
+              // 401/403 land here too (a browser that is not signed in).
               this.notifyErr = r.error ? this.notifyErrText(r.error) : null;
               return;
             }
@@ -5391,7 +5382,7 @@
             try {
               // The site settings view does not show the position (it is this
               // computer's, and the dashboard uses it).
-              if (!this.settingsSite && this.obsLat != null && this.obsLon != null) {
+              if (this.obsLat != null && this.obsLon != null) {
                 await API.put('/api/config/observer', { lat: this.obsLat, lon: this.obsLon });
               }
               // The endpoint takes { retentionDays } — the old {raw_days,archive_years}
@@ -5736,7 +5727,7 @@
             document.documentElement.lang = l;
             // The cloud server writes its emails in the browser's language: tell the
             // backend (on load and on every pick). Loopback only, like other settings
-            // writes; a LAN browser gets 403, which is ignored.
+            // writes; another device gets 403, which is ignored.
             API.raw('PUT', '/api/config/ui-lang', { lang: l }).catch(() => null);
             // Chart axis/series labels are resolved by t() at build time, so a live
             // language switch needs the charts rebuilt. Skipped during init(), where
@@ -5857,7 +5848,7 @@
             const lat = Number(this.obsLat);
             const lon = Number(this.obsLon);
             if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
-            API.put('/api/config/observer', { lat, lon }).catch(() => {});
+            if (!this.isRemote()) API.put('/api/config/observer', { lat, lon }).catch(() => {});
           },
           locateByBrowser() {
             if (!navigator.geolocation) {

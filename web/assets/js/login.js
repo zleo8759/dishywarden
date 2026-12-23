@@ -10,6 +10,17 @@
   const $ = (id) => document.getElementById(id);
   let busy = false;
 
+  /**
+   * The token of a sign-in link (login.html#token=…, also as a QR code). Taken
+   * out of the address at once, so it stays neither there nor in the history.
+   */
+  function takeLinkToken() {
+    const m = /^#token=(\S+)$/.exec(location.hash);
+    if (!m) return '';
+    history.replaceState(null, '', location.pathname + location.search);
+    return m[1];
+  }
+
   /** Where to go once signed in: a path on this server, nothing else. */
   function nextUrl() {
     const n = new URLSearchParams(location.search).get('next') || '/';
@@ -59,6 +70,7 @@
   }
 
   async function start() {
+    const linkToken = takeLinkToken();
     fill();
     let state = null;
     try {
@@ -84,23 +96,16 @@
       note(t('auth.httpsRequired'));
       return;
     }
-    if (state.zone === 'lan') {
-      $('zone-hint').hidden = false;
-      $('zone-hint').textContent = t('ra_login_lan_hint');
-    }
     $('login').hidden = false;
     $('token').focus();
+    if (linkToken) signIn(linkToken);
   }
 
-  $('login').addEventListener('submit', async (e) => {
-    e.preventDefault();
+  async function signIn(token) {
     if (busy) return;
     busy = true;
     error(null);
-    const r = await post('/api/auth/login', {
-      token: $('token').value.trim(),
-      remember: $('remember').checked,
-    });
+    const r = await post('/api/auth/login', { token, remember: $('remember').checked });
     busy = false;
     $('token').value = '';
     if (r.error) {
@@ -109,6 +114,17 @@
       return;
     }
     location.replace(nextUrl());
+  }
+
+  $('login').addEventListener('submit', (e) => {
+    e.preventDefault();
+    signIn($('token').value.trim());
+  });
+
+  // A link opened in the tab that already shows this page: only the hash changes.
+  window.addEventListener('hashchange', () => {
+    const token = takeLinkToken();
+    if (token && !$('login').hidden) signIn(token);
   });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

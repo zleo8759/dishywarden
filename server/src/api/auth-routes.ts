@@ -19,7 +19,6 @@ import {
 import { zoneMayLogIn } from '../auth/login-zones.js';
 import {
   deleteAuthSessionByPrefix,
-  getAgentMode,
   getRemoteLogin,
   listAuthLog,
   listAuthSessions,
@@ -60,9 +59,8 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   app.get('/api/auth/state', { config: { access: 'public' } }, async (req) => {
     const session = requestSession(req);
     const key = bearerOf(req.headers.authorization) ? requestApiKey(req) : null;
-    const agentMode = getAgentMode();
-    const loginRequired = req.zone === 'remote' || (req.zone === 'lan' && agentMode);
-    const enabled = zoneMayLogIn(req.zone, getRemoteLogin() === true, agentMode);
+    const loginRequired = req.zone !== 'local';
+    const enabled = zoneMayLogIn(req.zone, getRemoteLogin() === true);
     return {
       data: {
         zone: req.zone,
@@ -128,10 +126,11 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   });
 
   app.get('/api/auth/log', { config: { access: 'admin' } }, async (req) => {
-    const q = (req.query ?? {}) as { limit?: string };
+    const q = (req.query ?? {}) as { limit?: string; event?: unknown };
     const limit = Number(q.limit) || 200;
+    const event = typeof q.event === 'string' && q.event ? q.event : null;
     return {
-      data: listAuthLog(limit).map((r) => ({
+      data: listAuthLog(limit, event).map((r) => ({
         ts: r.ts,
         event: r.event,
         zone: r.zone,

@@ -4,9 +4,10 @@
 import type { Zone } from './zone.js';
 
 /**
- * Where a sign-in (a session or a paired client's key) counts: from outside
- * only while remote login is on; on the LAN also while agent mode asks for one.
+ * Where a sign-in (a session, a paired client's key or the API token) counts:
+ * on this computer always, from anywhere else (the LAN too) only while remote
+ * login is on.
  */
-export function zoneMayLogIn(zone: Zone, remoteLogin: boolean, agentMode: boolean): boolean {
-  return zone === 'local' || remoteLogin || (zone === 'lan' && agentMode);
+export function zoneMayLogIn(zone: Zone, remoteLogin: boolean): boolean {
+  return zone === 'local' || remoteLogin;
 }

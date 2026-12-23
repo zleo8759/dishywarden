@@ -16,52 +16,6 @@ const API = (() => {
   // and come back here afterwards.
   let leaving = false;
 
-  // The site settings view (remote-access design §7): while a paired site is
-  // selected on the settings page, the requests for the settings it shows go
-  // to that site, through this server: /api/agent/remote/<group>/site/<path>.
-  // Keep in step with SITE_ROUTES in server/src/api/site-routes.ts (a unit test
-  // compares them). GET /api/auth/state is forwarded
-  // too, but only when asked for by name (sitePath): this page's own sign-in
-  // state must not be replaced by the site's.
-  // site-routes:begin
-  const SITE_ROUTES = [
-    'GET /api/config/alert-rules',
-    'PUT /api/config/alert-rules',
-    'GET /api/config/heartbeat',
-    'PUT /api/config/heartbeat',
-    'POST /api/tools/heartbeat/test',
-    'POST /api/tools/heartbeat/health',
-    'GET /api/config/retention',
-    'PUT /api/config/retention',
-    'GET /api/notifications',
-    'PUT /api/notifications',
-    'GET /api/notifications/queue',
-    'GET /api/notifications/template',
-    'POST /api/notifications/template/preview',
-    'POST /api/notifications/test',
-    'GET /api/probes',
-    'POST /api/probes',
-    'POST /api/probes/recommended',
-    'PUT /api/probes/:id',
-    'DELETE /api/probes/:id',
-    'POST /api/probes/:id/run',
-    'GET /api/probes/:id/history',
-  ];
-  // site-routes:end
-  const SITE_PATTERNS = SITE_ROUTES.map((r) => {
-    const [method, p] = r.split(' ');
-    return { method, re: new RegExp('^' + p.replace(/:id/g, '[A-Za-z0-9_-]{1,64}') + '$') };
-  });
-  let site = '';
-  const sitePath = (id, path) => '/api/agent/remote/' + encodeURIComponent(id) + '/site' + path;
-  /** Where a request goes: { url, site } (site = '' for this server). */
-  function target(method, path) {
-    if (!site) return { url: path, site: '' };
-    const pathname = path.split('?')[0];
-    if (!SITE_PATTERNS.some((p) => p.method === method && p.re.test(pathname)))
-      return { url: path, site: '' };
-    return { url: sitePath(site, path), site };
-  }
   function goLogin() {
     if (leaving) return;
     if (/\/login\.html$/.test(location.pathname)) return;
@@ -84,8 +38,7 @@ const API = (() => {
    * Never sends Content-Type on bodyless requests (Fastify 400 otherwise).
    */
   async function request(method, path, body) {
-    const to = target(method, path);
-    const opts = { method, headers: to.site ? {} : withDevice({}) };
+    const opts = { method, headers: withDevice({}) };
     if (body !== undefined && body !== null) {
       opts.headers['Content-Type'] = 'application/json';
       opts.body = JSON.stringify(body);
@@ -93,7 +46,7 @@ const API = (() => {
 
     let res;
     try {
-      res = await fetch(BASE + to.url, opts);
+      res = await fetch(BASE + path, opts);
     } catch (e) {
       throw { code: 'NETWORK', message: e.message || 'Network error', status: 0 };
     }
@@ -150,16 +103,6 @@ const API = (() => {
     del(path) {
       return request('DELETE', path);
     },
-    /** Send the settings view's requests to this paired site ('' = this server). */
-    setSite(id) {
-      site = id || '';
-    },
-    getSite() {
-      return site;
-    },
-    /** A path on a paired site, through this server (never rewritten again). */
-    sitePath,
-
     /**
      * Envelope-preserving variant for endpoints that report VALIDATION failures
      * as HTTP 200 + { data: null, error: '<i18n key>' } rather than a 4xx —
@@ -170,15 +113,14 @@ const API = (() => {
      * Returns { data, error, status }; never throws.
      */
     async raw(method, path, body, quiet) {
-      const to = target(method, path);
-      const opts = { method, headers: to.site ? {} : withDevice({}) };
+      const opts = { method, headers: withDevice({}) };
       if (body !== undefined && body !== null) {
         opts.headers['Content-Type'] = 'application/json';
         opts.body = JSON.stringify(body);
       }
       let res;
       try {
-        res = await fetch(BASE + to.url, opts);
+        res = await fetch(BASE + path, opts);
       } catch (e) {
         return { data: null, error: 'NETWORK', status: 0 };
       }

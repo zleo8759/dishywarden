@@ -5,7 +5,6 @@ import crypto from 'node:crypto';
 import {
   deleteAllAuthSessions,
   deleteAuthSession,
-  getAgentMode,
   getAgentToken,
   getAuthSession,
   getRemoteLogin,
@@ -22,8 +21,8 @@ import { zoneMayLogIn } from './login-zones.js';
 import type { Zone } from './zone.js';
 
 /**
- * Remote login: one API token, made when it is switched on (settings, this
- * computer only), is the credential. It is the same token agent mode uses. A
+ * Remote login: one API token, made at the first start and shown on this
+ * computer only, is the credential, on the LAN as well as from outside. A
  * browser trades it for a session, another DishyWarden for an API key of its
  * own (pairing), so every client shows in the list and can be signed out by
  * itself. A new token signs out everything that came in with the old one.
@@ -96,8 +95,7 @@ export function audit(
   }
 }
 
-/** A point-in-time server alert (remote_login, remote_login_failed_burst,
- *  remote_config_changed). */
+/** A point-in-time server alert (remote_login, remote_login_failed_burst). */
 export function alertEvent(
   type: string,
   severity: 'info' | 'warning',
@@ -154,8 +152,7 @@ function ipLimited(ctx: AuthContext): boolean {
 
 /** Refusal before the token is looked at. */
 function precheck(ctx: AuthContext): Result<object> {
-  if (!zoneMayLogIn(ctx.zone, getRemoteLogin() === true, getAgentMode()))
-    return fail('auth.remoteOff', 403);
+  if (!zoneMayLogIn(ctx.zone, getRemoteLogin() === true)) return fail('auth.remoteOff', 403);
   if (ctx.zone === 'remote' && !ctx.secure) return fail('auth.httpsRequired', 403);
   if (ipLimited(ctx)) return fail('auth.rateLimited', 429);
   return { ok: true };
@@ -278,7 +275,6 @@ export function publicSessionId(idHash: string): string {
 export interface PairRequest {
   token?: unknown;
   clientName?: unknown;
-  scopes?: unknown;
   /** Never expires (else one year). */
   noExpiry?: unknown;
 }
@@ -291,8 +287,9 @@ export function pairClient(
   const r = checkToken(body.token, ctx, 'pair');
   if (!r.ok) return r;
   if (!validClientName(body.clientName)) return fail('auth.badClientName', 400);
-  const scopes: KeyScope[] =
-    Array.isArray(body.scopes) && body.scopes.includes('admin') ? ['read', 'admin'] : ['read'];
+  // Remote access only looks; keys from 0.11.0 may still say 'admin', which
+  // no longer means anything (auth/access.ts).
+  const scopes: KeyScope[] = ['read'];
   const now = nowOf(ctx);
   const expiresAt = body.noExpiry === true ? null : now + KEY_LIFETIME_MS;
   const name = body.clientName.trim();

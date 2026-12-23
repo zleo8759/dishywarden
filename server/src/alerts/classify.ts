@@ -398,8 +398,8 @@ const LOOKUP: Record<string, AlertMeta> = {
     causeKey: 'alm.cause.relay_pin_mismatch',
     solutionKey: 'alm.solution.relay_pin_mismatch',
   },
-  // Settings changed from outside (auth/config-audit.ts): once per series of
-  // changes by the same administrator or paired client.
+  // Settings changed from outside: no longer possible, kept for alerts recorded
+  // by 0.11.0.
   remote_config_changed: {
     module: 'system',
     level: 'info',

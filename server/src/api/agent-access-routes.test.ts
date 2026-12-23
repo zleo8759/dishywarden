@@ -8,8 +8,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// PUT /api/agent/access: the switches for remote login and agent mode, and the
-// token they share. The cloud server is a local stand-in without the relay (404).
+// PUT /api/agent/access: the switch for remote login and the API token. The cloud server is a local stand-in without the relay (404).
 
 const dir = mkdtempSync(join(tmpdir(), 'agent-access-'));
 process.env.HOME = dir;
@@ -46,7 +45,6 @@ test('switching on makes the token; off keeps it; a new one signs everyone out',
   assert.equal((await put({ remote: true }, '192.168.1.20')).statusCode, 403);
   const on = (await put({ remote: true })).json().data;
   assert.equal(on.remote, true);
-  assert.equal(on.mode, false, 'the LAN stays open');
   assert.match(on.token, /^sl1\./);
   assert.equal(relayEnabled(), true, 'the cloud way in goes with it');
 
@@ -68,14 +66,12 @@ test('switching on makes the token; off keeps it; a new one signs everyone out',
   assert.equal(relayEnabled(), false);
   assert.equal(paired(), 1, 'paired clients survive an off and on');
 
-  // Agent mode alone uses the same token and leaves remote login off.
-  const agent = (await put({ mode: true })).json().data;
-  assert.deepEqual(agent, { mode: true, remote: false, token: on.token });
-
   const fresh = (await put({ regenerate: true })).json().data;
   assert.notEqual(fresh.token, on.token);
-  assert.deepEqual([fresh.mode, fresh.remote], [true, false], 'the switches stay');
+  assert.equal(fresh.remote, false, 'the switch stays');
   assert.equal(paired(), 0, 'clients of the old token are signed out');
+  assert.equal((await pair(fresh.token)).json().error, 'auth.remoteOff');
+  await put({ remote: true });
   assert.equal((await pair(on.token)).json().error, 'auth.invalidToken');
   await app.close();
 });

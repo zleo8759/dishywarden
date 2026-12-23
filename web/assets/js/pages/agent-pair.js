@@ -25,7 +25,6 @@ function agentPair() {
         probe: null, // POST /api/agent/remote/probe
         confirmed: false,
         token: '', // the site's API token
-        allowAdmin: true,
         noExpiry: false,
         busy: false,
         err: null,
@@ -56,6 +55,14 @@ function agentPair() {
         : errText({ code: r.error, params: r.params || {} });
     },
 
+    /** A sign-in link pasted as the address: the address and the token in one. */
+    splitLoginLink() {
+      const m = /^\s*(https:\/\/[^/#]+)\/login\.html#token=(\S+)\s*$/.exec(this.pairForm.url);
+      if (!m) return;
+      this.pairForm.url = m[1];
+      this.pairForm.token = m[2];
+    },
+
     async probeSite() {
       const f = this.pairForm;
       f.err = null;
@@ -81,7 +88,6 @@ function agentPair() {
         url: f.url,
         pin: f.probe?.cert?.spki,
         token: f.token.trim(),
-        allowAdmin: f.allowAdmin,
         noExpiry: f.noExpiry,
       });
       f.busy = false;

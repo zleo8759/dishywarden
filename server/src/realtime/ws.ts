@@ -41,9 +41,9 @@ export function initWs(server: Server): void {
   // page open a WebSocket to any address — so the same Host / Origin checks
   // are made here, or another site's page could read the live data. The live
   // data is what the 'read' access level guards on the HTTP side
-  // (auth/access.ts), so the handshake gets the same check: from outside, a
-  // login session (the browser sends its cookie with the handshake) or the
-  // API token; from the LAN the same while agent mode is on.
+  // (auth/access.ts), so the handshake gets the same check: from anywhere but
+  // this computer, a login session (the browser sends its cookie with the
+  // handshake) or the API token.
   //
   // A session can end while the socket stays open (logout, expiry, "sign out
   // everywhere"), so every connection that needed credentials is checked again
@@ -77,9 +77,7 @@ export function initWs(server: Server): void {
       );
       const verdict = handshakeVerdict(req, zone);
       if (!verdict.ok) return cb(false, verdict.status ?? 403, verdict.error);
-      // Let in without credentials (this computer, the LAN with agent mode off)?
-      // Then there is nothing that can expire — unless agent mode is switched
-      // on, which the repeated check also covers.
+      // This computer needs no credentials, so nothing there can expire.
       if (zone !== 'local') (req as Recheckable).dwRecheck = () => handshakeVerdict(req, zone).ok;
       cb(true);
     },

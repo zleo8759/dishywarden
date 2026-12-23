@@ -74,10 +74,8 @@ import {
   getDefaultDeviceGroupId,
   activateDeviceGroup,
   deactivateDeviceGroup,
-  getAgentMode,
   getAgentToken,
   getRemoteLogin,
-  setAgentMode,
   setAgentToken,
   setRemoteLogin,
 } from '../db/dao.js';
@@ -142,7 +140,6 @@ import {
   REMOTE_REPORTED,
   agentFetch,
   agentPinMismatch,
-  agentPost,
   clearAgentPinMismatch,
   ensureRemoteGroupActive,
 } from '../grpc/agent-providers.js';
@@ -168,7 +165,6 @@ import {
   takePairing,
   unpairQuietly,
 } from './agent-pair-routes.js';
-import { registerSiteRoutes } from './site-routes.js';
 import { PinMismatchError, normalizeSiteUrl, probeCertificate } from '../grpc/agent-transport.js';
 import { closeLive, liveState } from '../grpc/agent-live.js';
 import { seal } from '../auth/seal.js';
@@ -277,8 +273,7 @@ function generateGroupId(taken: Set<string>): string {
  *  cleaned DeviceGroup (the caller's id is kept on edit, minted on create) or
  *  a Chinese error string for the UI. method defaults to grpc; ssh requires a
  *  jump host + port + optional auth (env fallback); agent requires an agent
- *  host + port + optional token (the remote agent's access token, when its
- *  agent mode is on). Group names must be unique across all groups — the name
+ *  host + port + optional token (the remote server's API token). Group names must be unique across all groups — the name
  *  doubles as the agent remote-association key, so a duplicate would make the
  *  by-name lookup on the agent ambiguous. */
 function validateDeviceGroup(
@@ -533,8 +528,6 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   registerRelayRoutes(app);
   registerRemoteRoutes(app);
   registerAgentPairRoutes(app);
-  // The settings of a paired site, through this server (api/site-routes.ts).
-  registerSiteRoutes(app);
 
   app.get('/api/version', { config: { access: 'public' } }, async () => ({
     data: { version: appVersion },
@@ -623,23 +616,17 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // command — "dishClearObstructionMap"), then drop the server's cached matrix +
   // SWR copy so the next poll re-fetches the post-clear (mostly-clear) map
   // instead of serving the stale one for the rest of the 120s TTL. The dish
-  // re-accumulates obstruction data over the following hours. Agent path
-  // proxies to the remote agent's same endpoint, which runs the gRPC command
-  // against its own dish. It changes the dish's state, so it is 'admin'
+  // re-accumulates obstruction data over the following hours. It changes the
+  // dish's state, so it is 'admin'
   // (auth/access.ts), like every other write.
   app.post('/api/obstruction/clear', { config: { access: 'admin' } }, async () => {
     const spec = deviceRegistry.getActiveSpec();
     if (spec) {
       try {
-        if (spec.method === 'agent') {
-          const s = deviceRegistry.getAgentSpec();
-          if (s) {
-            await agentPost(s, '/api/obstruction/clear', await ensureRemoteGroupActive(s));
-          }
-        } else {
-          const runner = deviceRegistry.getRunner('dish');
-          await runner.call({ dish_clear_obstruction_map: {} });
-        }
+        // Another server's dish: changed on that server only.
+        if (spec.method === 'agent') return { data: null, error: 'auth.loopbackOnly' };
+        const runner = deviceRegistry.getRunner('dish');
+        await runner.call({ dish_clear_obstruction_map: {} });
       } catch (e) {
         return { data: null, error: (e as Error).message };
       }
@@ -2220,12 +2207,10 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     deactivate(getDefaultDeviceGroupId()),
   );
 
-  // Remote login and agent mode: the two switches and the one API token they
-  // share. The token is made when either is first switched on, and shown on this
-  // computer only. 'local': whoever holds the token may use this server, but not
-  // read or change the token, nor open the door to the outside.
+  // Remote login and the API token, shown on this computer only. 'local': whoever
+  // holds the token may use this server, but not read or change the token, nor
+  // open the door to the outside.
   const accessState = () => ({
-    mode: getAgentMode(),
     remote: getRemoteLogin() === true,
     token: getAgentToken(),
   });
@@ -2234,20 +2219,18 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   }));
 
   app.put('/api/agent/access', { config: { access: 'local' } }, async (req) => {
-    const body = (req.body ?? {}) as { mode?: unknown; remote?: unknown; regenerate?: unknown };
+    const body = (req.body ?? {}) as { remote?: unknown; regenerate?: unknown };
     const ctx = ctxOf(req);
-    const mode = typeof body.mode === 'boolean' ? body.mode : getAgentMode();
     const wasRemote = getRemoteLogin() === true;
     const remote = typeof body.remote === 'boolean' ? body.remote : wasRemote;
     // Switching off keeps the token, so an accidental off+on breaks no client;
     // `regenerate` is the explicit change, and signs out every client.
-    if (body.regenerate === true || ((mode || remote) && !getAgentToken())) {
+    if (body.regenerate === true || !getAgentToken()) {
       const token = await generateAgentToken();
       setAgentToken(token);
       revokeAll();
       audit('token_new', ctx);
     }
-    setAgentMode(mode);
     if (remote !== wasRemote) {
       setRemoteLogin(remote);
       audit(remote ? 'remote_on' : 'remote_off', ctx);

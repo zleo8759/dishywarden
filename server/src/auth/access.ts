@@ -3,7 +3,7 @@
 
 import type net from 'node:net';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { getAgentMode, getAgentToken, getRemoteLogin } from '../db/dao.js';
+import { getAgentToken, getRemoteLogin } from '../db/dao.js';
 import { trustedProxies } from './proxies.js';
 import { relayMetaOf } from '../relay/ingress.js';
 import { SESSION_COOKIE, cookieValue, sessionFor, tokenMatches } from './remote-auth.js';
@@ -20,21 +20,17 @@ import { clientIpOf, parseNetworks, zoneOf, type Zone } from './zone.js';
  *
  * - `public`: anyone (version, health check, the login endpoints).
  * - `read`: looking at data (status, history, alerts, settings as read).
- * - `admin`: changing what the server does (settings, rules, device groups).
+ * - `admin`: changing what the server does (settings, rules, device groups);
+ *   this computer only, like `local`: remote access is for looking.
  * - `local`: this computer only — stopping the service, updates, remote login
  *   and its token.
  *
- * Who passes `read` and `admin`:
+ * Who passes `read`:
  * - this computer: always;
- * - the LAN (auth/zone.ts): with agent mode off, without logging in; with
- *   agent mode on, with the API token or a login session;
- * - outside (`remote`), only while remote login is on: with a login session or
- *   a paired client's key (auth/api-keys.ts). While agent mode is on, the API
- *   token itself is taken too (never through the cloud relay): it is how
+ * - anyone else, on the LAN or outside, only while remote login is on: with a
+ *   login session, a paired client's key (auth/api-keys.ts), or the API token
+ *   itself in x-agent-token (never through the cloud relay), which is how
  *   another DishyWarden server reads this one.
- *
- * An API key is checked by its scope everywhere it is sent: a `read` key never
- * changes settings, even from the LAN.
  */
 export type Access = 'public' | 'read' | 'admin' | 'local';
 
@@ -59,8 +55,7 @@ export type AccessError =
   | 'auth.tokenRequired'
   | 'auth.loginRequired'
   | 'auth.remoteOff'
-  | 'auth.keyRevoked'
-  | 'auth.keyScope';
+  | 'auth.keyRevoked';
 
 export interface AccessVerdict {
   ok: boolean;
@@ -68,9 +63,8 @@ export interface AccessVerdict {
   error?: AccessError;
 }
 
-/** Agent mode, remote login and the token as stored; injectable for tests. */
+/** Remote login and the token as stored; injectable for tests. */
 export interface AgentCredentials {
-  mode: () => boolean;
   token: () => string | null;
   remote: () => boolean;
 }
@@ -81,11 +75,10 @@ export interface Presented {
   session?: () => object | null;
   /** An Authorization: Bearer token was sent; `apiKey` looks it up. */
   bearer?: boolean;
-  apiKey?: () => Pick<ApiKey, 'scopes'> | null;
+  apiKey?: () => object | null;
 }
 
 const storedCredentials: AgentCredentials = {
-  mode: getAgentMode,
   token: getAgentToken,
   remote: () => getRemoteLogin() === true,
 };
@@ -98,24 +91,19 @@ export function decideAccess(
   creds: AgentCredentials = storedCredentials,
 ): AccessVerdict {
   if (level === 'public' || zone === 'local') return { ok: true };
-  if (level === 'local') return { ok: false, status: 403, error: 'auth.loopbackOnly' };
-  // read / admin, from the LAN or from outside. The DB is read only past this
+  if (level !== 'read') return { ok: false, status: 403, error: 'auth.loopbackOnly' };
+  // read, from the LAN or from outside. The DB is read only past this
   // point, so the 1 Hz polling from this computer never touches it.
-  const agentMode = creds.mode();
-  const mayLogIn = zoneMayLogIn(zone, creds.remote(), agentMode);
-  // A key is held to its scope wherever it comes from, and a key that no
-  // longer holds is refused rather than ignored, so the client learns why.
+  const mayLogIn = zoneMayLogIn(zone, creds.remote());
+  // A key that no longer holds is refused rather than ignored, so the client
+  // learns why.
   if (presented.bearer) {
-    if (zone === 'remote' && !mayLogIn) return { ok: false, status: 401, error: 'auth.remoteOff' };
-    const key = presented.apiKey?.() ?? null;
-    if (!key) return { ok: false, status: 401, error: 'auth.keyRevoked' };
-    if (!key.scopes.includes(level === 'admin' ? 'admin' : 'read'))
-      return { ok: false, status: 403, error: 'auth.keyScope' };
+    if (!mayLogIn) return { ok: false, status: 401, error: 'auth.remoteOff' };
+    if (!presented.apiKey?.()) return { ok: false, status: 401, error: 'auth.keyRevoked' };
     return { ok: true };
   }
-  if (zone === 'lan' && !agentMode) return { ok: true };
-  if (agentMode && tokenMatches(presented.token, creds.token())) return { ok: true };
-  if (mayLogIn && presented.session?.()) return { ok: true };
+  if (mayLogIn && (tokenMatches(presented.token, creds.token()) || presented.session?.()))
+    return { ok: true };
   return {
     ok: false,
     status: 401,
@@ -191,7 +179,7 @@ export interface InstallOptions {
   /** Session lookup for a request; defaults to the cookie + database (requestSession). */
   session?: (req: FastifyRequest) => object | null;
   /** API key lookup for a request; defaults to the database (requestApiKey). */
-  apiKey?: (req: FastifyRequest) => Pick<ApiKey, 'scopes'> | null;
+  apiKey?: (req: FastifyRequest) => object | null;
   /** Called for each /api route registered without an access level. */
   onUndeclared?: (method: string, url: string) => void;
 }

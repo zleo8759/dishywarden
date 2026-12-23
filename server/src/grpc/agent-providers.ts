@@ -28,11 +28,8 @@ import type {
 //
 // Association is BY NAME: the local agent group's `name` must match a remote
 // group's name on the agent, and that remote group must use the grpc method
-// (see pickRemoteGroup). Before fetching data, the providers ensure that
-// remote group is the agent's active group (GET /api/devices, find by name,
-// POST .../activate if needed) — a deliberate side effect that switches the
-// agent's active group, accepted because the name is the association key. The
-// agent access token (when the agent has agent mode on) is sent as the
+// (see pickRemoteGroup) and be active there: this side only reads. The
+// other server's API token is sent as the
 // x-agent-token header on every call.
 
 /**
@@ -212,42 +209,6 @@ export function agentFetch<T>(s: AgentSpec, path: string, remoteId?: string): Pr
   return agentCall<T>(s, 'GET', path, { remoteId });
 }
 
-/** POST to the agent's REST API. */
-export function agentPost<T>(
-  s: AgentSpec,
-  path: string,
-  remoteId?: string,
-  body?: unknown,
-): Promise<T> {
-  return agentCall<T>(s, 'POST', path, { remoteId, body: body ?? {} });
-}
-
-/**
- * A call whose reply is passed on as it is (the site settings view,
- * api/site-routes.ts): the status and body come back unparsed. Failing to
- * reach the site, or a changed certificate key, still throws.
- */
-export async function agentForward(
-  s: AgentSpec,
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
-  path: string,
-  body?: unknown,
-): Promise<HttpResult> {
-  try {
-    const res = await httpRequest(new URL(baseUrl(s) + path), {
-      method,
-      headers: agentHeaders(s),
-      body,
-      pin: s.url ? s.pin : undefined,
-    });
-    notePin(s, null);
-    return res;
-  } catch (e) {
-    notePin(s, e);
-    throw e;
-  }
-}
-
 /** Any call, for the pairing and unpairing routes. */
 export function agentRequest<T>(
   s: AgentSpec,
@@ -302,15 +263,9 @@ export function pickRemoteGroup(
 const remoteCache = new Map<string, { remoteId: string; ver: number; ts: number }>();
 
 /**
- * Find the remote group to read and make sure the remote instance serves it.
- *
- * - LAN (host/port): lists the agent's groups, finds the match, activates it
- *   if needed (side effect: switches the agent's active group — accepted, the
- *   name is the association key).
- * - Through the relay: the group must already be active on the site, and is
- *   named on every call with x-device-id. Activating is a settings change,
- *   which a collector polling every second should not make: it would switch what the site's own
- *   dashboard shows.
+ * Find the remote group to read. It must be active on the remote instance and is
+ * named on every call with x-device-id. Activating it from here would be a
+ * settings change, which remote access may not make (auth/access.ts).
  *
  * Throws honestly if no remote group has the name or it cannot be used.
  */
@@ -325,22 +280,13 @@ export async function ensureRemoteGroupActive(s: AgentSpec): Promise<string> {
     activeId: string | null;
     activeIds?: string[];
   }>(s, '/api/devices');
-  // Checked before the activate call: a group that is refused must not be made
-  // the agent's active group on the way to refusing it.
   const remote = pickRemoteGroup(d.groups, s.name, agentTarget(s));
   const active = d.activeIds ?? (d.activeId ? [d.activeId] : []);
-  if (s.url) {
-    if (!active.includes(remote.id))
-      throw new Error(
-        `[agent] device group "${s.name}" is not active on ${agentTarget(s)}; ` +
-          `activate it on the site (${REMOTE_REPORTED})`,
-      );
-  } else if (d.activeId !== remote.id && !active.includes(remote.id)) {
-    await agentPost<{ activeId: string }>(
-      s,
-      `/api/devices/${encodeURIComponent(remote.id)}/activate`,
+  if (!active.includes(remote.id))
+    throw new Error(
+      `[agent] device group "${s.name}" is not active on ${agentTarget(s)}; ` +
+        `activate it there (${REMOTE_REPORTED})`,
     );
-  }
   remoteCache.set(key, { remoteId: remote.id, ver, ts: now });
   if (remoteCache.size > 64) remoteCache.delete(remoteCache.keys().next().value!);
   return remote.id;

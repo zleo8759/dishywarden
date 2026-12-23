@@ -958,30 +958,15 @@ export function setActiveDeviceGroupId(id: string | null): void {
   writeActive(id ? [id] : [], id);
 }
 
-// --- agent access (this server acting as a remote agent) ---
-// When agent mode is on, the proxied data routes require an x-agent-token
-// header from non-loopback callers; loopback (the agent's own dashboard) is
-// always exempt (see auth/agent-access.ts). The token is a shared secret
-// minted on first enable — the operator copies it from the settings page and
-// pastes it into the connecting server's agent group.
+// --- the API token (auth/agent-access.ts). The former switch `agent_mode` is
+// read only once, to set remote login. ---
 
-/** Whether this server exposes itself as a remote agent (token-gated). */
-export function getAgentMode(): boolean {
-  return getConfig('agent_mode') === 'true';
-}
-
-/** Enable/disable agent mode (does not touch an existing token, so toggling
- *  off+on is non-destructive — use regenerate to rotate the token). */
-export function setAgentMode(on: boolean): void {
-  setConfig('agent_mode', on ? 'true' : 'false');
-}
-
-/** The agent access token (null until first enabled). */
+/** The API token (null only before the first start has made one). */
 export function getAgentToken(): string | null {
   return getConfig('agent_token');
 }
 
-/** Store the agent access token. */
+/** Store the API token. */
 export function setAgentToken(token: string): void {
   setConfig('agent_token', token);
 }
@@ -1558,10 +1543,13 @@ export function insertAuthLog(row: AuthLogRow): void {
     .run(row);
 }
 
-export function listAuthLog(limit = 200): AuthLogRow[] {
+/** Newest first; with `event`, only entries of that kind. */
+export function listAuthLog(limit = 200, event: string | null = null): AuthLogRow[] {
   return getDb()
-    .prepare('SELECT * FROM auth_log ORDER BY ts DESC, id DESC LIMIT ?')
-    .all(Math.max(1, Math.min(1000, limit))) as AuthLogRow[];
+    .prepare(
+      'SELECT * FROM auth_log WHERE (@event IS NULL OR event = @event) ORDER BY ts DESC, id DESC LIMIT @limit',
+    )
+    .all({ event, limit: Math.max(1, Math.min(1000, limit)) }) as AuthLogRow[];
 }
 
 /** Drop audit entries older than the cutoff and sessions past their limit. */

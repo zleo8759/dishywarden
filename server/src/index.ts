@@ -17,7 +17,7 @@ import {
   migrateTracerouteSetting,
   pruneAuthData,
 } from './db/dao.js';
-import { migrateRemoteLogin } from './auth/agent-access.js';
+import { prepareRemoteLogin } from './auth/agent-access.js';
 import { AUTH_LOG_KEEP_MS } from './auth/remote-auth.js';
 import { initWs } from './realtime/ws.js';
 import { registerRoutes } from './api/routes.js';
@@ -32,7 +32,6 @@ import { registerStatic } from './static.js';
 import { checkConnectionOrigin, hostName, parseAllowedHosts } from './auth/request-origin.js';
 import { startRelay, stopRelay } from './relay/index.js';
 import { installAccessControl } from './auth/access.js';
-import { installRemoteChangeAudit } from './auth/config-audit.js';
 import { trustedProxies } from './auth/proxies.js';
 import { secretKey } from './auth/secret-key.js';
 import { startProbes, stopProbes } from './probes/index.js';
@@ -51,7 +50,7 @@ async function main(): Promise<void> {
   // Creates ~/.config/sl-monitor/secret.key, or moves the key an earlier
   // version kept in the database there (auth/secret-key.ts).
   secretKey();
-  migrateRemoteLogin();
+  prepareRemoteLogin();
   if (initializeDefaultDevice()) deviceRegistry.rebuild();
   // Rows stored before data was separated by device go to the active group.
   adoptUnscopedRows();
@@ -72,8 +71,6 @@ async function main(): Promise<void> {
   });
   // Before any route: the access hook only sees routes registered after it.
   installAccessControl(app);
-  // Settings changed from outside: audit log + remote_config_changed.
-  installRemoteChangeAudit(app);
   // Shutting down (stopped from the settings page, or by a signal): a browser
   // that reloads in these last moments gets the "service is not running" page
   // (the same one the service worker shows once nothing answers at all); API

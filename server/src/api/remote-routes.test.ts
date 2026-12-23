@@ -24,8 +24,6 @@ const { closeDb, getDb } = await import('../db/connection.js');
 const { parseKeyToken } = await import('../auth/api-keys.js');
 const dao = await import('../db/dao.js');
 const remoteAuth = await import('../auth/remote-auth.js');
-const { installRemoteChangeAudit, resetRemoteChangeAlerts } =
-  await import('../auth/config-audit.js');
 
 after(() => {
   closeDb();
@@ -45,7 +43,6 @@ async function buildApp() {
   const app = Fastify({ trustProxy: (addr: string) => proxy(addr) });
   installAccessControl(app, {
     creds: {
-      mode: () => false,
       token: dao.getAgentToken,
       remote: () => dao.getRemoteLogin() === true,
     },
@@ -53,20 +50,10 @@ async function buildApp() {
     isTrustedProxy: proxy,
     onUndeclared: () => {},
   });
-  installRemoteChangeAudit(app);
   registerAuthRoutes(app);
   registerRemoteRoutes(app);
   app.get('/api/data', { config: { access: 'read' } }, async () => ({ data: 'data' }));
   app.put('/api/setting', { config: { access: 'admin' } }, async () => ({ data: 'saved' }));
-  app.put('/api/config/thing/:id', { config: { access: 'admin' } }, async () => ({ data: 'ok' }));
-  app.put('/api/config/refused', { config: { access: 'admin' } }, async () => ({
-    data: null,
-    error: 'validation.bad',
-  }));
-  app.put('/api/config/ui-lang', { config: { access: 'admin' } }, async () => ({ data: 'ok' }));
-  app.post('/api/notifications/test', { config: { access: 'admin' } }, async () => ({
-    data: { ok: true },
-  }));
   await app.ready();
   return app;
 }
@@ -108,7 +95,7 @@ async function pair(ip: string, scopes: string[], extra: object = {}) {
   });
 }
 
-test('pairing from outside gives a key held to its scope', async () => {
+test('pairing from outside gives a key that only reads', async () => {
   await setUp();
   const ip = nextOutside();
   const bad = await from(app, ip, 'POST', '/api/remote/pair', {
@@ -121,7 +108,8 @@ test('pairing from outside gives a key held to its scope', async () => {
   const plain = await from(app, nextOutside(), 'POST', '/api/remote/pair', {}, { proto: 'http' });
   assert.equal(plain.json().error, 'auth.httpsRequired');
 
-  const r = await pair(ip, ['read']);
+  // Asking for more, as 0.11.0 does, gives no more.
+  const r = await pair(ip, ['read', 'admin']);
   assert.equal(r.statusCode, 200, r.body);
   const { token, keyId, scopes, expiresAt } = r.json().data;
   assert.deepEqual(scopes, ['read']);
@@ -137,11 +125,11 @@ test('pairing from outside gives a key held to its scope', async () => {
     (await from(app, ip, 'GET', '/api/data', undefined, { key: token })).statusCode,
     200,
   );
-  // A read key never changes settings, from outside or from the LAN.
+  // It never changes settings, from outside or from the LAN.
   for (const where of [ip, LAN]) {
     const w = await from(app, where, 'PUT', '/api/setting', {}, { key: token });
     assert.equal(w.statusCode, 403, where);
-    assert.equal(w.json().error, 'auth.keyScope');
+    assert.equal(w.json().error, 'auth.loopbackOnly');
   }
   // A made-up key is refused with a reason, not treated as "no credentials".
   const fake = await from(app, ip, 'GET', '/api/data', undefined, {
@@ -152,22 +140,22 @@ test('pairing from outside gives a key held to its scope', async () => {
   await app.close();
 });
 
-test('an admin key changes settings; a new token or "sign out all" ends it', async () => {
+test('a key works while remote login is on; "sign out all" ends it', async () => {
   await setUp();
   const ip = nextOutside();
-  const { token, keyId } = (await pair(ip, ['read', 'admin'])).json().data;
-  const change = async () =>
-    (await from(app, ip, 'PUT', '/api/setting', {}, { key: token })).statusCode;
-  assert.equal(await change(), 200);
+  const { token, keyId } = (await pair(ip, ['read'])).json().data;
+  const read = async () =>
+    (await from(app, ip, 'GET', '/api/data', undefined, { key: token })).statusCode;
+  assert.equal(await read(), 200);
   const state = (await from(app, ip, 'GET', '/api/auth/state', undefined, { key: token })).json()
     .data;
-  assert.deepEqual(state.key, { id: keyId, scopes: ['read', 'admin'] });
+  assert.deepEqual(state.key, { id: keyId, scopes: ['read'] });
   dao.setRemoteLogin(false);
-  assert.equal(await change(), 401);
+  assert.equal(await read(), 401);
   dao.setRemoteLogin(true);
-  assert.equal(await change(), 200);
+  assert.equal(await read(), 200);
   await from(app, LOCAL, 'DELETE', '/api/auth/sessions');
-  assert.equal(await change(), 401);
+  assert.equal(await read(), 401);
   await app.close();
 });
 
@@ -233,57 +221,5 @@ test('pairing counts toward the login limits', async () => {
   assert.equal(limited.json().error, 'auth.rateLimited');
   const noName = await pair(nextOutside(), ['read'], { clientName: '' });
   assert.equal(noName.json().error, 'auth.badClientName');
-  await app.close();
-});
-
-test('settings changed from outside: audit log with field names, one alert per series', async () => {
-  await setUp();
-  resetRemoteChangeAlerts();
-  getDb().prepare('DELETE FROM auth_log').run();
-  getDb().prepare("DELETE FROM alert_event WHERE type = 'remote_config_changed'").run();
-  const ip = nextOutside();
-  const { token, keyId } = (await pair(ip, ['read', 'admin'])).json().data;
-  const body = { smtpPassword: 'hunter2-secret', enabled: true };
-  for (let i = 0; i < 2; i++) {
-    const r = await from(app, ip, 'PUT', '/api/config/thing/p1', body, { key: token });
-    assert.equal(r.statusCode, 200, r.body);
-  }
-  // Not changes: refused by the route, a test push, a read, from the LAN or this computer.
-  await from(app, ip, 'PUT', '/api/config/refused', body, { key: token });
-  await from(app, ip, 'POST', '/api/notifications/test', {}, { key: token });
-  await from(app, ip, 'PUT', '/api/config/ui-lang', {}, { key: token });
-  await from(app, ip, 'GET', '/api/data', undefined, { key: token });
-  await from(app, LAN, 'PUT', '/api/config/thing/p1', body, { key: token });
-  await from(app, LOCAL, 'PUT', '/api/config/thing/p1', body);
-
-  const rows = getDb()
-    .prepare("SELECT subject, zone, detail FROM auth_log WHERE event = 'config_changed'")
-    .all() as { subject: string; zone: string; detail: string }[];
-  assert.equal(rows.length, 2);
-  assert.equal(rows[0].subject, keyId);
-  assert.equal(rows[0].zone, 'remote');
-  assert.deepEqual(JSON.parse(rows[0].detail), {
-    route: 'PUT /api/config/thing/:id',
-    fields: ['smtpPassword', 'enabled'],
-    target: 'p1',
-    client: 'Office',
-  });
-  const alerts = () =>
-    getDb()
-      .prepare("SELECT payload_json FROM alert_event WHERE type = 'remote_config_changed'")
-      .all() as { payload_json: string }[];
-  assert.equal(alerts().length, 1);
-  const payload = JSON.parse(alerts()[0].payload_json);
-  assert.equal(payload.client, 'Office');
-  assert.equal(payload.ip, ip);
-  // Never a value.
-  assert.ok(
-    !JSON.stringify(rows).includes('hunter2') && !JSON.stringify(alerts()).includes('hunter2'),
-  );
-
-  // After the quiet period the next change alerts again.
-  resetRemoteChangeAlerts();
-  await from(app, ip, 'PUT', '/api/config/thing/p1', body, { key: token });
-  assert.equal(alerts().length, 2);
   await app.close();
 });

@@ -146,7 +146,7 @@ export function registerAgentPairRoutes(app: FastifyInstance): void {
       key = await agentRequest(spec, 'POST', '/api/remote/pair', {
         token: b.token,
         clientName,
-        scopes: b.allowAdmin === false ? ['read'] : ['read', 'admin'],
+        scopes: ['read'],
         noExpiry: b.noExpiry === true,
       });
     } catch (e) {
