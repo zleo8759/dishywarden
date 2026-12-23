@@ -2,23 +2,15 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import crypto from 'node:crypto';
-import {
-  getAuthApiKey,
-  getAuthUser,
-  insertAuthApiKey,
-  touchAuthApiKey,
-  type AuthApiKeyRow,
-} from '../db/dao.js';
+import { getAuthApiKey, insertAuthApiKey, touchAuthApiKey, type AuthApiKeyRow } from '../db/dao.js';
 
 /**
- * API keys for paired clients (remote-access design §5.4): another DishyWarden
- * that reads this one through the relay. A person pairs it once with password
- * and authenticator code; from then on it sends
- * `Authorization: Bearer dwk_<keyId>_<secret>` on every request.
+ * API keys for paired clients: another DishyWarden that reads this one through
+ * the relay. It is paired once with this server's API token (auth/remote-auth.ts);
+ * from then on it sends `Authorization: Bearer dwk_<keyId>_<secret>` on every
+ * request, and can be signed out without changing the token.
  *
- * Only the SHA-256 of the secret is stored. A key is `read` or `read`+`admin`;
- * an admin key from outside still needs a step-up (authenticator code, valid
- * 10 minutes) before it may change settings, like a login session.
+ * Only the SHA-256 of the secret is stored. A key is `read` or `read`+`admin`.
  */
 
 export type KeyScope = 'read' | 'admin';
@@ -35,7 +27,6 @@ export interface ApiKey {
   keyId: string;
   name: string;
   scopes: KeyScope[];
-  step_up_at: number | null;
 }
 
 export function parseScopes(json: string): KeyScope[] {
@@ -72,8 +63,6 @@ export function createApiKey(opts: {
   scopes: KeyScope[];
   expiresAt: number | null;
   now: number;
-  /** Pairing checked the authenticator: counts as a step-up. */
-  stepUp: boolean;
 }): { keyId: string; token: string } {
   const keyId = crypto.randomBytes(8).toString('hex');
   const secret = crypto.randomBytes(32).toString('base64url');
@@ -82,7 +71,6 @@ export function createApiKey(opts: {
     secret_hash: sha256Hex(secret),
     name: opts.name,
     scopes: JSON.stringify(opts.scopes),
-    step_up_at: opts.stepUp ? opts.now : null,
     created_at: opts.now,
     expires_at: opts.expiresAt,
     last_used_at: null,
@@ -98,9 +86,8 @@ export function keyLive(row: AuthApiKeyRow, now: number): boolean {
 }
 
 /**
- * The live key for a bearer token, or null (unknown, wrong secret, revoked,
- * expired, or no administrator account any more). Records use at most once a
- * minute.
+ * The live key for a bearer token, or null (unknown, wrong secret, revoked
+ * or expired). Records use at most once a minute.
  */
 export function apiKeyFor(
   token: string | undefined,
@@ -115,14 +102,13 @@ export function apiKeyFor(
   const b = Buffer.from(row.secret_hash, 'hex');
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   const now = opts.now ?? Date.now();
-  if (!keyLive(row, now) || !getAuthUser()?.totp_secret_enc) return null;
+  if (!keyLive(row, now)) return null;
   if (opts.touch !== false && now - (row.last_used_at ?? 0) >= TOUCH_EVERY_MS)
     touchAuthApiKey(row.key_id, now, opts.ip ?? null);
   return {
     keyId: row.key_id,
     name: row.name,
     scopes: parseScopes(row.scopes),
-    step_up_at: row.step_up_at,
   };
 }
 

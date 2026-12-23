@@ -76,8 +76,10 @@ import {
   deactivateDeviceGroup,
   getAgentMode,
   getAgentToken,
+  getRemoteLogin,
   setAgentMode,
   setAgentToken,
+  setRemoteLogin,
 } from '../db/dao.js';
 import { classifyAlert, FAULT_MODULES } from '../alerts/classify.js';
 import {
@@ -145,6 +147,10 @@ import {
   ensureRemoteGroupActive,
 } from '../grpc/agent-providers.js';
 import { generateAgentToken } from '../auth/agent-access.js';
+import { audit, revokeAll } from '../auth/remote-auth.js';
+import { recheckConnections } from '../realtime/ws.js';
+import { setRelayEnabled } from '../relay/index.js';
+import { ctxOf } from './auth-routes.js';
 import { fetchStarlinkTle } from '../tle/fetcher.js';
 import { getVisibleSatellites } from '../satellites/visible.js';
 import { getSatelliteSwitches } from '../satellites/switches.js';
@@ -522,7 +528,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     else done();
   });
 
-  // Login, step-up and the administrator account (api/auth-routes.ts).
+  // Remote login (api/auth-routes.ts).
   registerAuthRoutes(app);
   registerRelayRoutes(app);
   registerRemoteRoutes(app);
@@ -2214,33 +2220,42 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     deactivate(getDefaultDeviceGroupId()),
   );
 
-  // Agent access — THIS server acting as a remote agent. The operator enables
-  // agent mode in settings; a token is minted and shown (loopback only) for
-  // them to paste into the connecting server's agent group. The 'read' and
-  // 'admin' routes (status/obstruction/.../devices/activate) take this token
-  // from other computers while agent mode is on (auth/access.ts). These two routes are 'local':
-  // a remote caller (even with a valid agent token) may not read or rotate the
-  // token — the token gates data reads, not admin access to the agent config.
+  // Remote login and agent mode: the two switches and the one API token they
+  // share. The token is made when either is first switched on, and shown on this
+  // computer only. 'local': whoever holds the token may use this server, but not
+  // read or change the token, nor open the door to the outside.
+  const accessState = () => ({
+    mode: getAgentMode(),
+    remote: getRemoteLogin() === true,
+    token: getAgentToken(),
+  });
   app.get('/api/agent/access', { config: { access: 'local' } }, async () => ({
-    data: { mode: getAgentMode(), token: getAgentToken() },
+    data: accessState(),
   }));
 
   app.put('/api/agent/access', { config: { access: 'local' } }, async (req) => {
-    const body = (req.body ?? {}) as { mode?: boolean; regenerate?: boolean };
-    const mode = body.mode === true;
-    let token = getAgentToken();
-    if (mode) {
-      // Enabling: mint a token on first enable, or rotate when asked. Keeping an
-      // existing token on re-enable lets an already-deployed credential survive
-      // an accidental off+on (regenerate is the explicit rotate).
-      if (!token || body.regenerate) {
-        token = await generateAgentToken();
-        setAgentToken(token);
-      }
+    const body = (req.body ?? {}) as { mode?: unknown; remote?: unknown; regenerate?: unknown };
+    const ctx = ctxOf(req);
+    const mode = typeof body.mode === 'boolean' ? body.mode : getAgentMode();
+    const wasRemote = getRemoteLogin() === true;
+    const remote = typeof body.remote === 'boolean' ? body.remote : wasRemote;
+    // Switching off keeps the token, so an accidental off+on breaks no client;
+    // `regenerate` is the explicit change, and signs out every client.
+    if (body.regenerate === true || ((mode || remote) && !getAgentToken())) {
+      const token = await generateAgentToken();
+      setAgentToken(token);
+      revokeAll();
+      audit('token_new', ctx);
     }
-    // Disabling leaves the stored token in place so re-enabling is non-
-    // destructive; the data routes stop gating the moment mode flips off.
     setAgentMode(mode);
-    return { data: { mode, token } };
+    if (remote !== wasRemote) {
+      setRemoteLogin(remote);
+      audit(remote ? 'remote_on' : 'remote_off', ctx);
+      // The way in through the cloud server goes with it. Not awaited: it
+      // registers over the internet, and the page shows its state.
+      void setRelayEnabled(remote).catch((e) => console.error('[relay] switching failed', e));
+    }
+    recheckConnections();
+    return { data: accessState() };
   });
 }

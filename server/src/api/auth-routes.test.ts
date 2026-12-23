@@ -7,9 +7,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// The login flow end to end through Fastify (remote-access design §5): the
-// administrator account, binding the authenticator, password + code login,
-// sessions, step-up, the lockout and the per-address limit. A trusted proxy on
+// Remote login end to end through Fastify: the API token, sessions, the limits,
+// and moving an install with the former administrator account over. A trusted
+// proxy on
 // 127.0.0.1 stands in for the outside world: X-Forwarded-For names the caller
 // and X-Forwarded-Proto says whether it came over HTTPS.
 
@@ -22,8 +22,8 @@ const { installAccessControl } = await import('../auth/access.js');
 const { parseNetworks, trustedProxyCheck } = await import('../auth/zone.js');
 const { registerAuthRoutes } = await import('./auth-routes.js');
 const { closeDb, getDb } = await import('../db/connection.js');
-const { base32Decode, totpAt } = await import('../auth/totp.js');
 const remoteAuth = await import('../auth/remote-auth.js');
+const { migrateRemoteLogin } = await import('../auth/agent-access.js');
 const dao = await import('../db/dao.js');
 
 after(() => {
@@ -33,13 +33,17 @@ after(() => {
 
 beforeEach(() => remoteAuth.resetAuthMemory());
 
-const PASSWORD = 'a long enough password';
+const TOKEN = 'sl1.the-api-token-of-this-server';
 
 async function buildApp() {
   const proxy = trustedProxyCheck(parseNetworks('127.0.0.1'));
   const app = Fastify({ trustProxy: (addr: string) => proxy(addr) });
   installAccessControl(app, {
-    creds: { mode: () => false, token: () => null },
+    creds: {
+      mode: dao.getAgentMode,
+      token: dao.getAgentToken,
+      remote: () => dao.getRemoteLogin() === true,
+    },
     extraLan: parseNetworks(''),
     isTrustedProxy: proxy,
     onUndeclared: () => {},
@@ -80,278 +84,144 @@ let outside = 0;
 /** A fresh outside address per test, so the per-address limit does not carry over. */
 const nextOutside = () => `203.0.113.${++outside}`;
 
-/** Create the account and bind an authenticator; returns the secret. */
-async function setUp(app: App): Promise<{ secret: Buffer; recovery: string[] }> {
-  const acct = await from(app, LOCAL, 'PUT', '/api/auth/account', {
-    username: 'admin',
-    password: PASSWORD,
-  });
-  assert.equal(acct.statusCode, 200, acct.body);
-  const enroll = await from(app, LOCAL, 'POST', '/api/auth/totp/enroll');
-  assert.equal(enroll.statusCode, 200);
-  const { secret, uri } = enroll.json().data;
-  assert.ok(uri.startsWith('otpauth://totp/'));
-  const key = base32Decode(secret);
-  const confirm = await from(app, LOCAL, 'POST', '/api/auth/totp/confirm', {
-    code: totpAt(key, Date.now()),
-  });
-  assert.equal(confirm.statusCode, 200, confirm.body);
-  const recovery = confirm.json().data.recoveryCodes;
-  assert.equal(recovery.length, 10);
-  return { secret: key, recovery };
+/** Remote login on, with a known token and nobody signed in. */
+function setUp(): void {
+  dao.setAgentToken(TOKEN);
+  dao.setAgentMode(false);
+  dao.setRemoteLogin(true);
+  remoteAuth.revokeAll();
 }
 
-/**
- * A code the server will take now. Each time step works once (replay guard),
- * and a test may need several codes within one step, so forget the last step
- * first. The replay test below checks the guard itself.
- */
-function freshCode(secret: Buffer): string {
-  getDb().prepare('UPDATE auth_user SET totp_last_step = NULL').run();
-  return totpAt(secret, Date.now());
-}
+const login = (app: App, ip: string, token: unknown, remember = false) =>
+  from(app, ip, 'POST', '/api/auth/login', { token, remember });
+const cookieOf = (res: Awaited<ReturnType<typeof login>>) =>
+  String(res.headers['set-cookie']).split(';')[0]!;
 
-async function login(app: App, ip: string, code: string, remember = false) {
-  const p = await from(app, ip, 'POST', '/api/auth/login', {
-    username: 'admin',
-    password: PASSWORD,
-  });
-  assert.equal(p.statusCode, 200, p.body);
-  return from(app, ip, 'POST', '/api/auth/login/totp', {
-    challenge: p.json().data.challenge,
-    code,
-    remember,
-  });
-}
-
-function cookieOf(res: { headers: Record<string, unknown> }): string {
-  const set = String(res.headers['set-cookie'] ?? '');
-  return set.split(';')[0]!;
-}
-
-test('account and authenticator setup is this computer only', async () => {
+test('state: who must sign in, and whether they can', async () => {
   const app = await buildApp();
-  for (const ip of [LAN, nextOutside()]) {
-    const r = await from(app, ip, 'PUT', '/api/auth/account', {
-      username: 'x',
-      password: PASSWORD,
-    });
-    assert.equal(r.statusCode, 403, ip);
-    assert.equal((await from(app, ip, 'POST', '/api/auth/totp/enroll')).statusCode, 403);
-  }
-  const short = await from(app, LOCAL, 'PUT', '/api/auth/account', {
-    username: 'admin',
-    password: 'short',
-  });
-  assert.equal(short.json().error, 'auth.passwordTooShort');
-  const badName = await from(app, LOCAL, 'PUT', '/api/auth/account', {
-    username: ' admin',
-    password: PASSWORD,
-  });
-  assert.equal(badName.json().error, 'auth.badUsername');
+  setUp();
+  const state = async (ip: string) => (await from(app, ip, 'GET', '/api/auth/state')).json().data;
+  assert.deepEqual(
+    [(await state(LOCAL)).zone, (await state(LOCAL)).loginRequired],
+    ['local', false],
+  );
+  const out = await state(nextOutside());
+  assert.deepEqual([out.zone, out.loginRequired, out.enabled], ['remote', true, true]);
+  dao.setRemoteLogin(false);
+  assert.equal((await state(nextOutside())).enabled, false);
+  // Agent mode: the LAN signs in with the token, remote login on or off.
+  dao.setAgentMode(true);
+  const lan = await state(LAN);
+  assert.deepEqual([lan.loginRequired, lan.enabled], [true, true]);
+  assert.equal((await login(app, LAN, TOKEN)).statusCode, 200);
+  assert.equal((await login(app, nextOutside(), TOKEN)).json().error, 'auth.remoteOff');
   await app.close();
 });
 
-test('state: who must log in', async () => {
+test('signing in from outside with the token: read, change, listed, signed out', async () => {
   const app = await buildApp();
-  await setUp(app);
-  const local = (await from(app, LOCAL, 'GET', '/api/auth/state')).json().data;
-  assert.equal(local.zone, 'local');
-  assert.equal(local.loginRequired, false);
-  assert.equal(local.username, 'admin');
-  const remote = (await from(app, nextOutside(), 'GET', '/api/auth/state')).json().data;
-  assert.equal(remote.zone, 'remote');
-  assert.equal(remote.loginRequired, true);
-  assert.equal(remote.enrolled, true);
-  assert.equal(remote.username, null, 'no username before signing in');
-  await app.close();
-});
-
-test('login from outside: password, code, session cookie, read, step-up for changes', async () => {
-  const app = await buildApp();
-  const { secret } = await setUp(app);
+  setUp();
   const ip = nextOutside();
   assert.equal((await from(app, ip, 'GET', '/api/data')).statusCode, 401);
-
-  const res = await login(app, ip, freshCode(secret));
+  const res = await login(app, ip, ` ${TOKEN}\n`);
   assert.equal(res.statusCode, 200, res.body);
-  const set = String(res.headers['set-cookie']);
-  assert.match(set, /^dw_session=[\w-]{43}; Path=\/; HttpOnly; SameSite=Strict; Secure$/);
+  assert.match(
+    String(res.headers['set-cookie']),
+    /^dw_session=[\w-]{43}; Path=\/; HttpOnly; SameSite=Strict; Secure$/,
+  );
   const cookie = cookieOf(res);
-
   assert.equal((await from(app, ip, 'GET', '/api/data', undefined, { cookie })).statusCode, 200);
-  // Logging in counts as the step-up.
-  assert.equal(
-    (await from(app, ip, 'PUT', '/api/setting', {}, { cookie })).statusCode,
-    200,
-    'admin right after login',
-  );
-  // Ten minutes later a change needs a fresh code.
-  const s = dao.listAuthSessions()[0]!;
-  dao.stepUpAuthSession(s.id_hash, Date.now() - 11 * 60_000);
-  const stale = await from(app, ip, 'PUT', '/api/setting', {}, { cookie });
-  assert.equal(stale.statusCode, 401);
-  assert.equal(stale.json().error, 'auth.stepUpRequired');
-  const up = await from(
-    app,
-    ip,
-    'POST',
-    '/api/auth/step-up',
-    { code: freshCode(secret) },
-    { cookie },
-  );
-  assert.equal(up.statusCode, 200, up.body);
   assert.equal((await from(app, ip, 'PUT', '/api/setting', {}, { cookie })).statusCode, 200);
 
-  // The session list and log are admin reads.
   const list = await from(app, ip, 'GET', '/api/auth/sessions', undefined, { cookie });
   assert.equal(list.json().data.length, 1);
   assert.equal(list.json().data[0].current, true);
-  const log = (await from(app, LOCAL, 'GET', '/api/auth/log')).json().data;
+  assert.equal(list.json().data[0].ip, ip);
+  const log = await from(app, LOCAL, 'GET', '/api/auth/log');
   assert.ok(
-    log.some((e: { event: string; zone: string }) => e.event === 'login' && e.zone === 'remote'),
+    log
+      .json()
+      .data.some(
+        (e: { event: string; zone: string }) => e.event === 'login' && e.zone === 'remote',
+      ),
   );
+  assert.ok(!log.body.includes(TOKEN), 'the token is never logged');
 
-  // Logging out ends it.
   const out = await from(app, ip, 'POST', '/api/auth/logout', {}, { cookie });
   assert.match(String(out.headers['set-cookie']), /Max-Age=0/);
   assert.equal((await from(app, ip, 'GET', '/api/data', undefined, { cookie })).statusCode, 401);
   await app.close();
 });
 
-test('a used code cannot be used again (replay)', async () => {
+test('refused: a wrong or missing token, plain HTTP from outside, no token stored', async () => {
   const app = await buildApp();
-  const { secret } = await setUp(app);
-  const ip = nextOutside();
-  const code = freshCode(secret);
-  assert.equal((await login(app, ip, code)).statusCode, 200);
-  const again = await login(app, ip, code);
-  assert.equal(again.statusCode, 401);
-  assert.equal(again.json().error, 'auth.invalidCredentials');
-  await app.close();
-});
-
-test('wrong password and wrong user answer the same', async () => {
-  const app = await buildApp();
-  await setUp(app);
-  const ip = nextOutside();
-  const a = await from(app, ip, 'POST', '/api/auth/login', { username: 'admin', password: 'nope' });
-  const b = await from(app, ip, 'POST', '/api/auth/login', {
-    username: 'root',
-    password: PASSWORD,
-  });
-  assert.equal(a.statusCode, 401);
-  assert.deepEqual(a.json(), b.json());
-  assert.equal(a.json().error, 'auth.invalidCredentials');
-  await app.close();
-});
-
-test('plain HTTP from outside is refused before any secret is checked', async () => {
-  const app = await buildApp();
-  await setUp(app);
-  const r = await from(
+  setUp();
+  for (const bad of ['wrong', '', null, undefined, TOKEN + 'x', [TOKEN]]) {
+    const r = await login(app, nextOutside(), bad);
+    assert.equal(r.statusCode, 401, String(bad));
+    assert.equal(r.json().error, 'auth.invalidToken');
+  }
+  const plain = await from(
     app,
     nextOutside(),
     'POST',
     '/api/auth/login',
-    { username: 'admin', password: PASSWORD },
+    { token: TOKEN },
     { proto: 'http' },
   );
-  assert.equal(r.statusCode, 403);
-  assert.equal(r.json().error, 'auth.httpsRequired');
+  assert.equal(plain.statusCode, 403);
+  assert.equal(plain.json().error, 'auth.httpsRequired');
+  getDb().prepare("DELETE FROM app_config WHERE key = 'agent_token'").run();
+  assert.equal((await login(app, nextOutside(), '')).statusCode, 401);
   await app.close();
 });
 
-test('a recovery code works once', async () => {
+test('per-address limit, and one alert for a series of failures from outside', async () => {
   const app = await buildApp();
-  const { recovery } = await setUp(app);
+  setUp();
+  getDb().prepare('DELETE FROM alert_event').run();
   const ip = nextOutside();
-  const r = await login(app, ip, recovery[0]!.toUpperCase());
-  assert.equal(r.statusCode, 200, r.body);
-  assert.equal(r.json().data.usedRecoveryCode, true);
-  assert.equal((await login(app, ip, recovery[0]!)).statusCode, 401);
-  assert.equal(
-    (await from(app, LOCAL, 'GET', '/api/auth/account')).json().data.recoveryCodesLeft,
-    9,
-  );
-  await app.close();
-});
-
-test('per-address limit: 5 failures a minute', async () => {
-  const app = await buildApp();
-  await setUp(app);
-  const ip = nextOutside();
-  for (let i = 0; i < 5; i++) {
-    const r = await from(app, ip, 'POST', '/api/auth/login', { username: 'admin', password: 'x' });
-    assert.equal(r.statusCode, 401);
-  }
-  const limited = await from(app, ip, 'POST', '/api/auth/login', {
-    username: 'admin',
-    password: PASSWORD,
-  });
+  for (let i = 0; i < 5; i++) assert.equal((await login(app, ip, 'x')).statusCode, 401);
+  const limited = await login(app, ip, TOKEN);
   assert.equal(limited.statusCode, 429);
   assert.equal(limited.json().error, 'auth.rateLimited');
-  // Another address is not affected.
-  const other = await from(app, nextOutside(), 'POST', '/api/auth/login', {
-    username: 'admin',
-    password: PASSWORD,
-  });
-  assert.equal(other.statusCode, 200);
+  for (let i = 0; i < 5; i++) await login(app, nextOutside(), 'x');
+  const alerts = getDb()
+    .prepare("SELECT severity FROM alert_event WHERE type = 'remote_login_failed_burst'")
+    .all() as { severity: string }[];
+  assert.deepEqual(
+    alerts.map((a) => a.severity),
+    ['warning'],
+  );
+  // Nobody is locked out by a stranger's attempts.
+  assert.equal((await login(app, nextOutside(), TOKEN)).statusCode, 200);
   await app.close();
 });
 
-test('lockout: 10 failures from outside lock remote logins only', async () => {
+test('switching remote login off shuts out a signed-in browser; on again lets it back', async () => {
   const app = await buildApp();
-  const { secret } = await setUp(app);
-  // Spread over addresses so the per-address limit is not what stops them.
-  for (let i = 0; i < 10; i++) {
-    const r = await from(app, nextOutside(), 'POST', '/api/auth/login', {
-      username: 'admin',
-      password: 'wrong',
-    });
-    assert.equal(r.statusCode, 401);
-  }
-  const locked = await from(app, nextOutside(), 'POST', '/api/auth/login', {
-    username: 'admin',
-    password: PASSWORD,
-  });
-  assert.equal(locked.statusCode, 429);
-  assert.equal(locked.json().error, 'auth.locked');
-  // An alert was raised for it.
-  const alert = getDb()
-    .prepare("SELECT type, severity FROM alert_event WHERE type = 'remote_login_failed_burst'")
-    .get() as { type: string; severity: string } | undefined;
-  assert.equal(alert?.severity, 'warning');
-  // The LAN still gets in, and a success there clears the lock.
-  assert.equal((await login(app, LAN, freshCode(secret))).statusCode, 200);
-  const u = dao.getAuthUser()!;
-  assert.equal(u.locked_until, null);
-  assert.equal(u.failed_count, 0);
-  await app.close();
-});
-
-test('changing the password or binding again signs everyone out', async () => {
-  const app = await buildApp();
-  const { secret } = await setUp(app);
+  setUp();
   const ip = nextOutside();
-  const cookie = cookieOf(await login(app, ip, freshCode(secret)));
-  assert.equal((await from(app, ip, 'GET', '/api/data', undefined, { cookie })).statusCode, 200);
-  await from(app, LOCAL, 'PUT', '/api/auth/account', { username: 'admin', password: PASSWORD });
-  assert.equal((await from(app, ip, 'GET', '/api/data', undefined, { cookie })).statusCode, 401);
+  const cookie = cookieOf(await login(app, ip, TOKEN));
+  const read = async () =>
+    (await from(app, ip, 'GET', '/api/data', undefined, { cookie })).statusCode;
+  assert.equal(await read(), 200);
+  dao.setRemoteLogin(false);
+  assert.equal(await read(), 401);
+  dao.setRemoteLogin(true);
+  assert.equal(await read(), 200);
   await app.close();
 });
 
 test('session limits: idle 30 min, at most 12 h; remembered: idle 2 days, at most 7 days', async () => {
   const app = await buildApp();
-  const { secret } = await setUp(app);
+  setUp();
   const ip = nextOutside();
-  const plain = cookieOf(await login(app, ip, freshCode(secret)));
-  const id = plain.split('=')[1]!;
+  const id = cookieOf(await login(app, ip, TOKEN)).split('=')[1]!;
   const t0 = Date.now();
   assert.ok(remoteAuth.sessionFor(id, { now: t0 + 29 * 60_000, touch: false }));
   assert.equal(remoteAuth.sessionFor(id, { now: t0 + 31 * 60_000 }), null);
-
-  const res = await login(app, ip, freshCode(secret), true);
+  const res = await login(app, ip, TOKEN, true);
   assert.match(String(res.headers['set-cookie']), /Max-Age=604800/);
   const kept = cookieOf(res).split('=')[1]!;
   assert.ok(remoteAuth.sessionFor(kept, { now: t0 + 47 * 3_600_000, touch: false }));
@@ -359,14 +229,42 @@ test('session limits: idle 30 min, at most 12 h; remembered: idle 2 days, at mos
   await app.close();
 });
 
-test('revoking a session from the list ends it', async () => {
+test('signing out one client from the list, then all', async () => {
   const app = await buildApp();
-  const { secret } = await setUp(app);
+  setUp();
   const ip = nextOutside();
-  const cookie = cookieOf(await login(app, ip, freshCode(secret)));
+  const a = cookieOf(await login(app, ip, TOKEN));
   const list = (await from(app, LOCAL, 'GET', '/api/auth/sessions')).json().data;
   const del = await from(app, LOCAL, 'DELETE', `/api/auth/sessions/${list[0].id}`);
   assert.equal(del.json().data.removed, 1);
-  assert.equal((await from(app, ip, 'GET', '/api/data', undefined, { cookie })).statusCode, 401);
+  assert.equal((await from(app, ip, 'GET', '/api/data', undefined, { cookie: a })).statusCode, 401);
+  const b = cookieOf(await login(app, ip, TOKEN));
+  await from(app, LOCAL, 'DELETE', '/api/auth/sessions');
+  assert.equal((await from(app, ip, 'GET', '/api/data', undefined, { cookie: b })).statusCode, 401);
   await app.close();
+});
+
+test('an install with the former administrator account keeps remote login, with a token', () => {
+  const forget = () =>
+    getDb().prepare("DELETE FROM app_config WHERE key IN ('remote_login', 'agent_token')").run();
+  forget();
+  migrateRemoteLogin();
+  assert.equal(dao.getRemoteLogin(), false);
+  assert.equal(dao.getAgentToken(), null);
+  forget();
+  getDb()
+    .prepare(
+      `INSERT INTO auth_user (id, username, pw_hash, totp_secret_enc, created_at, updated_at)
+       VALUES (1, 'admin', 'x', 'sealed', 1, 1)`,
+    )
+    .run();
+  migrateRemoteLogin();
+  assert.equal(dao.getRemoteLogin(), true);
+  const token = dao.getAgentToken();
+  assert.match(token ?? '', /^sl1\./);
+  // Once only: switched off by the user, it stays off.
+  dao.setRemoteLogin(false);
+  migrateRemoteLogin();
+  assert.equal(dao.getRemoteLogin(), false);
+  assert.equal(dao.getAgentToken(), token);
 });

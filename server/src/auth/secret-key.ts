@@ -8,8 +8,8 @@ import { deleteConfig, getConfig } from '../db/dao.js';
 import { paths, restrictToOwner } from '../paths.js';
 
 /**
- * The master key for secrets this server keeps in its database (today the
- * agent token seal; the TOTP secrets of the remote-access login next).
+ * The master key for secrets this server keeps in its database (the
+ * API token seal, the keys of paired sites).
  *
  * It lives in ~/.config/sl-monitor/secret.key (0600), not in the database, so
  * someone holding only a copy of sl_monitor.db cannot open what it protects.

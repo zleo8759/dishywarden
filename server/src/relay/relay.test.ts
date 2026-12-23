@@ -191,7 +191,7 @@ let visitor: { port: number; close: () => void };
 async function buildApp() {
   const a = Fastify();
   installAccessControl(a, {
-    creds: { mode: () => false, token: () => null },
+    creds: { mode: () => false, token: () => null, remote: () => true },
     extraLan: parseNetworks(''),
     isTrustedProxy: () => false,
     session: () => null,

@@ -308,9 +308,8 @@ const remoteCache = new Map<string, { remoteId: string; ver: number; ts: number 
  *   if needed (side effect: switches the agent's active group — accepted, the
  *   name is the association key).
  * - Through the relay: the group must already be active on the site, and is
- *   named on every call with x-device-id. Activating is a settings change
- *   (`admin`, a step-up from outside), which a collector polling every second
- *   cannot do — and should not: it would switch what the site's own
+ *   named on every call with x-device-id. Activating is a settings change,
+ *   which a collector polling every second should not make: it would switch what the site's own
  *   dashboard shows.
  *
  * Throws honestly if no remote group has the name or it cannot be used.

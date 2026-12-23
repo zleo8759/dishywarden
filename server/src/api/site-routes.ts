@@ -10,11 +10,8 @@
  * and passes the reply back as it is.
  *
  * Only the routes in SITE_ROUTES go through: the settings the view shows
- * (alert rules, probes, notifications, the cloud heartbeat, data retention)
- * and the step-up. The site decides the rest: a read-only key gets
- * auth.keyScope, a change from outside without a recent code gets
- * auth.stepUpRequired — passed on as site.stepUpRequired, so the page asks for
- * the SITE's code and does not confuse it with a step-up for this server.
+ * (alert rules, probes, notifications, the cloud heartbeat, data retention).
+ * The site decides the rest: a read-only key gets auth.keyScope.
  * web/assets/js/core/api.js has the same list (a unit test keeps them equal).
  */
 
@@ -26,7 +23,6 @@ import { failure, storedRelaySpec } from './agent-pair-routes.js';
 /** METHOD path, `:id` for one path segment. Keep in step with core/api.js. */
 export const SITE_ROUTES = [
   'GET /api/auth/state',
-  'POST /api/auth/step-up',
   'GET /api/config/alert-rules',
   'PUT /api/config/alert-rules',
   'GET /api/config/heartbeat',
@@ -105,10 +101,9 @@ export function registerSiteRoutes(app: FastifyInstance): void {
           error: 'pair.unreachable',
           errorParams: { reason: `HTTP ${res.status}` },
         });
-      // The site's step-up, not this server's (see above). A Bearer caller is
-      // never asked to sign in; were it, that is not this browser's sign-in.
-      if (j.error === 'auth.stepUpRequired') j = { ...j, error: 'site.stepUpRequired' };
-      else if (j.error === 'auth.loginRequired') j = { ...j, error: 'auth.keyRevoked' };
+      // A Bearer caller is never asked to sign in; were it, that is not this
+      // browser's sign-in.
+      if (j.error === 'auth.loginRequired') j = { ...j, error: 'auth.keyRevoked' };
       return send(reply, res.status, j);
     },
   });

@@ -13,19 +13,16 @@ const API = (() => {
 
   // Login (remote-access design §11). A request from a browser that has to log
   // in and has not answers 401 auth.loginRequired: go to the login page, once,
-  // and come back here afterwards. An admin change from outside more than 10
-  // minutes after the last code answers auth.stepUpRequired: the app asks for
-  // a code (setStepUpHandler) and the request is sent again.
-  let stepUpHandler = null;
+  // and come back here afterwards.
   let leaving = false;
 
   // The site settings view (remote-access design §7): while a paired site is
   // selected on the settings page, the requests for the settings it shows go
   // to that site, through this server: /api/agent/remote/<group>/site/<path>.
   // Keep in step with SITE_ROUTES in server/src/api/site-routes.ts (a unit test
-  // compares them). GET /api/auth/state and POST /api/auth/step-up are
-  // forwarded too, but only when asked for by name (sitePath): this page's own
-  // sign-in state must not be replaced by the site's.
+  // compares them). GET /api/auth/state is forwarded
+  // too, but only when asked for by name (sitePath): this page's own sign-in
+  // state must not be replaced by the site's.
   // site-routes:begin
   const SITE_ROUTES = [
     'GET /api/config/alert-rules',
@@ -65,12 +62,6 @@ const API = (() => {
       return { url: path, site: '' };
     return { url: sitePath(site, path), site };
   }
-  /** The site a forwarded request was for, from its URL. */
-  function siteOf(url) {
-    const m = /^\/api\/agent\/remote\/([^/]+)\/site\//.exec(url);
-    return m ? decodeURIComponent(m[1]) : '';
-  }
-
   function goLogin() {
     if (leaving) return;
     if (/\/login\.html$/.test(location.pathname)) return;
@@ -79,30 +70,6 @@ const API = (() => {
     location.href = 'login.html?next=' + encodeURIComponent(back);
   }
 
-  /** Ask for a code once for every request waiting on it; true when given.
-   *  `forSite`: the code is the site's (the site settings view), not this server's. */
-  const stepUpPendingFor = {};
-  function askStepUp(forSite) {
-    if (!stepUpHandler) return Promise.resolve(false);
-    const k = forSite || '';
-    if (!stepUpPendingFor[k]) {
-      stepUpPendingFor[k] = Promise.resolve(stepUpHandler(k))
-        .catch(() => false)
-        .finally(() => {
-          delete stepUpPendingFor[k];
-        });
-    }
-    return stepUpPendingFor[k];
-  }
-
-  /** What to do about an auth error code: 'retry' after a step-up, else nothing. */
-  async function onAuthError(code, url) {
-    if (code === 'auth.loginRequired') goLogin();
-    else if (code === 'auth.stepUpRequired' && (await askStepUp(''))) return 'retry';
-    else if (code === 'site.stepUpRequired' && siteOf(url) && (await askStepUp(siteOf(url))))
-      return 'retry';
-    return null;
-  }
   // The device group this browser is looking at (several can be active). Sent
   // with every request as X-Device-Id so the server answers for that device;
   // empty means the server's default device.
@@ -116,7 +83,7 @@ const API = (() => {
    * Thin fetch wrapper that unwraps { data } and normalises errors.
    * Never sends Content-Type on bodyless requests (Fastify 400 otherwise).
    */
-  async function request(method, path, body, retried) {
+  async function request(method, path, body) {
     const to = target(method, path);
     const opts = { method, headers: to.site ? {} : withDevice({}) };
     if (body !== undefined && body !== null) {
@@ -142,13 +109,7 @@ const API = (() => {
     }
 
     if (!res.ok) {
-      if (
-        res.status === 401 &&
-        !retried &&
-        (await onAuthError(payload?.error, to.url)) === 'retry'
-      ) {
-        return request(method, path, body, true);
-      }
+      if (res.status === 401 && payload?.error === 'auth.loginRequired') goLogin();
       throw {
         code: payload?.error || 'HTTP_' + res.status,
         message: payload?.error || res.statusText,
@@ -189,11 +150,6 @@ const API = (() => {
     del(path) {
       return request('DELETE', path);
     },
-    /** fn(site) asks the user for an authenticator code — this server's, or
-     *  with a site id the site's — and resolves true once accepted. */
-    setStepUpHandler(fn) {
-      stepUpHandler = fn;
-    },
     /** Send the settings view's requests to this paired site ('' = this server). */
     setSite(id) {
       site = id || '';
@@ -213,7 +169,7 @@ const API = (() => {
      *
      * Returns { data, error, status }; never throws.
      */
-    async raw(method, path, body, retried) {
+    async raw(method, path, body, quiet) {
       const to = target(method, path);
       const opts = { method, headers: to.site ? {} : withDevice({}) };
       if (body !== undefined && body !== null) {
@@ -232,13 +188,7 @@ const API = (() => {
       } catch (e) {
         payload = null;
       }
-      if (
-        res.status === 401 &&
-        !retried &&
-        (await onAuthError(payload?.error, to.url)) === 'retry'
-      ) {
-        return this.raw(method, path, body, true);
-      }
+      if (res.status === 401 && !quiet && payload?.error === 'auth.loginRequired') goLogin();
       const data = payload && payload.data !== undefined ? payload.data : payload;
       let error = (payload && payload.error) || null;
       if (!error && !res.ok) error = 'HTTP_' + res.status;

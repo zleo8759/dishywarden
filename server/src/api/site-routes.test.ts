@@ -24,15 +24,15 @@ test('the page and the server forward the same routes', () => {
   const block = /site-routes:begin([\s\S]*?)site-routes:end/.exec(js);
   assert.ok(block, 'markers in core/api.js');
   const page = [...block[1].matchAll(/'([A-Z]+ \/api\/[^']+)'/g)].map((m) => m[1]);
-  // The page asks for these two by name (sitePath), never by rewriting.
-  const byName = ['GET /api/auth/state', 'POST /api/auth/step-up'];
+  // The page asks for this one by name (sitePath), never by rewriting.
+  const byName = ['GET /api/auth/state'];
   assert.deepEqual([...page].sort(), SITE_ROUTES.filter((r) => !byName.includes(r)).sort());
 });
 
 test('only the listed settings routes are allowed', () => {
   assert.ok(siteRouteAllowed('PUT', '/api/config/alert-rules'));
   assert.ok(siteRouteAllowed('POST', '/api/probes/a1b2c3d4/run'));
-  assert.ok(siteRouteAllowed('POST', '/api/auth/step-up'));
+  assert.ok(siteRouteAllowed('GET', '/api/auth/state'));
   for (const [m, p] of [
     ['DELETE', '/api/config/alert-rules'], // wrong method
     ['GET', '/api/devices'], // device groups: not in the view

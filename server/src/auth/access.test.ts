@@ -7,20 +7,19 @@ import Fastify from 'fastify';
 import {
   decideAccess,
   installAccessControl,
-  tokenMatches,
   zoneOfConnection,
   type AgentCredentials,
 } from './access.js';
+import { tokenMatches } from './remote-auth.js';
 import { parseNetworks, trustedProxyCheck } from './zone.js';
 
 const TOKEN = 'sl1.secret-token';
-const agentOn: AgentCredentials = { mode: () => true, token: () => TOKEN };
-const agentOff: AgentCredentials = { mode: () => false, token: () => TOKEN };
+const agentOn: AgentCredentials = { mode: () => true, token: () => TOKEN, remote: () => true };
+const agentOff: AgentCredentials = { mode: () => false, token: () => TOKEN, remote: () => true };
 
 const noSession = {};
 const withToken = (token?: string) => ({ token });
-const session = (stepUpAt: number | null) => ({ session: () => ({ step_up_at: stepUpAt }) });
-const NOW = 1_800_000_000_000;
+const session = { session: () => ({}) };
 
 test('public routes are open to every zone', () => {
   for (const zone of ['local', 'lan', 'remote'] as const) {
@@ -31,8 +30,8 @@ test('public routes are open to every zone', () => {
 test('local routes: this computer only; a token or session does not help', () => {
   assert.ok(decideAccess('local', 'local', noSession, agentOn).ok);
   for (const zone of ['lan', 'remote'] as const) {
-    for (const p of [withToken(TOKEN), session(NOW)]) {
-      const v = decideAccess('local', zone, p, agentOn, NOW);
+    for (const p of [withToken(TOKEN), session]) {
+      const v = decideAccess('local', zone, p, agentOn);
       assert.equal(v.ok, false);
       assert.equal(v.status, 403);
       assert.equal(v.error, 'auth.loopbackOnly');
@@ -53,45 +52,38 @@ test('agent mode off: LAN reads and changes without logging in, outside needs a 
   }
 });
 
-test('outside with a session: read always, admin only after a recent step-up', () => {
-  assert.ok(decideAccess('read', 'remote', session(null), agentOff, NOW).ok);
-  assert.ok(decideAccess('admin', 'remote', session(NOW - 9 * 60_000), agentOff, NOW).ok);
-  for (const at of [null, NOW - 10 * 60_000, NOW - 3_600_000]) {
-    const v = decideAccess('admin', 'remote', session(at), agentOff, NOW);
-    assert.deepEqual(v, { ok: false, status: 401, error: 'auth.stepUpRequired' }, String(at));
+test('outside with a session or a key: only while remote login is on', () => {
+  const key = { bearer: true, apiKey: () => ({ scopes: ['read' as const, 'admin' as const] }) };
+  for (const level of ['read', 'admin'] as const) {
+    assert.ok(decideAccess(level, 'remote', session, agentOff).ok);
+    assert.ok(decideAccess(level, 'remote', key, agentOff).ok);
+    for (const creds of [agentOff, agentOn]) {
+      const off = { ...creds, remote: () => false };
+      assert.equal(decideAccess(level, 'remote', session, off).error, 'auth.loginRequired');
+      assert.equal(decideAccess(level, 'remote', key, off).error, 'auth.remoteOff');
+    }
   }
-  // On the LAN (agent mode on) a session is enough for admin: no step-up.
-  assert.ok(decideAccess('admin', 'lan', session(null), agentOn, NOW).ok);
+  // On the LAN agent mode asks for a sign-in by itself.
+  assert.ok(decideAccess('admin', 'lan', session, { ...agentOn, remote: () => false }).ok);
 });
 
-test('API keys: held to their scope; admin from outside needs a step-up', () => {
-  const key = (scopes: ('read' | 'admin')[], stepUpAt: number | null) => ({
-    bearer: true,
-    apiKey: () => ({ scopes, step_up_at: stepUpAt }),
-  });
+test('API keys: held to their scope', () => {
+  const key = (scopes: ('read' | 'admin')[]) => ({ bearer: true, apiKey: () => ({ scopes }) });
   for (const creds of [agentOff, agentOn]) {
     for (const zone of ['lan', 'remote'] as const) {
-      assert.ok(decideAccess('read', zone, key(['read'], null), creds, NOW).ok);
-      assert.deepEqual(decideAccess('admin', zone, key(['read'], NOW), creds, NOW), {
+      assert.ok(decideAccess('read', zone, key(['read']), creds).ok);
+      assert.deepEqual(decideAccess('admin', zone, key(['read']), creds), {
         ok: false,
         status: 403,
         error: 'auth.keyScope',
       });
       // A bearer that no longer holds is refused with its reason.
       const gone = { bearer: true, apiKey: () => null };
-      assert.equal(decideAccess('read', zone, gone, creds, NOW).error, 'auth.keyRevoked');
+      assert.equal(decideAccess('read', zone, gone, creds).error, 'auth.keyRevoked');
+      assert.ok(decideAccess('admin', zone, key(['read', 'admin']), creds).ok);
+      // Never past `local`.
+      assert.equal(decideAccess('local', zone, key(['read', 'admin']), creds).ok, false);
     }
-    assert.ok(decideAccess('admin', 'lan', key(['read', 'admin'], null), creds, NOW).ok);
-    assert.equal(
-      decideAccess('admin', 'remote', key(['read', 'admin'], NOW - 11 * 60_000), creds, NOW).error,
-      'auth.stepUpRequired',
-    );
-    assert.ok(decideAccess('admin', 'remote', key(['read', 'admin'], NOW - 60_000), creds, NOW).ok);
-    // Never past `local`.
-    assert.equal(
-      decideAccess('local', 'remote', key(['read', 'admin'], NOW), creds, NOW).ok,
-      false,
-    );
   }
 });
 
@@ -99,7 +91,6 @@ test('agent mode on: token or session off this computer', () => {
   for (const level of ['read', 'admin'] as const) {
     assert.ok(decideAccess(level, 'local', noSession, agentOn).ok);
     for (const zone of ['lan', 'remote'] as const) {
-      // The token is not asked for a step-up (it is how another server reads this one).
       assert.ok(decideAccess(level, zone, withToken(TOKEN), agentOn).ok, `${level} ${zone}`);
       for (const sent of ['', 'wrong', TOKEN + 'x']) {
         const v = decideAccess(level, zone, withToken(sent), agentOn);
@@ -112,7 +103,7 @@ test('agent mode on: token or session off this computer', () => {
 });
 
 test('agent mode on without a stored token admits nobody from outside on a token', () => {
-  const noToken: AgentCredentials = { mode: () => true, token: () => null };
+  const noToken: AgentCredentials = { mode: () => true, token: () => null, remote: () => true };
   assert.equal(decideAccess('read', 'lan', withToken(''), noToken).ok, false);
   assert.equal(decideAccess('read', 'remote', withToken('null'), noToken).ok, false);
 });
@@ -157,11 +148,7 @@ async function buildApp(creds: AgentCredentials) {
   const app = Fastify();
   installAccessControl(app, {
     creds,
-    // A fake session store: the cookie value is the step-up time.
-    session: (req) => {
-      const m = /dw_session=(\d+)/.exec(String(req.headers.cookie ?? ''));
-      return m ? { step_up_at: Number(m[1]) } : null;
-    },
+    session: (req) => (/dw_session=good/.test(String(req.headers.cookie ?? '')) ? {} : null),
     extraLan: parseNetworks(''),
     isTrustedProxy: trustedProxyCheck(parseNetworks('')),
     onUndeclared: (m, u) => undeclared.push(`${m} ${u}`),
@@ -206,22 +193,19 @@ test('installAccessControl enforces declared levels per zone', async () => {
   await app.close();
 });
 
-test('installAccessControl: a session from outside reads; changes need a recent step-up', async () => {
+test('installAccessControl: a session from outside reads and changes, never local', async () => {
   const { app } = await buildApp(agentOff);
-  const now = Date.now();
-  const as = (stepUpAt: number, url: string, method: 'GET' | 'POST' = 'GET') =>
+  const as = (cookie: string, url: string, method: 'GET' | 'POST' = 'GET') =>
     app.inject({
       method,
       url,
       remoteAddress: '8.8.8.8',
-      headers: { cookie: `other=1; dw_session=${stepUpAt}` },
+      headers: { cookie: `other=1; ${cookie}` },
     });
-  assert.equal((await as(0, '/api/data')).statusCode, 200);
-  const stale = await as(now - 11 * 60_000, '/api/change', 'POST');
-  assert.equal(stale.statusCode, 401);
-  assert.equal(stale.json().error, 'auth.stepUpRequired');
-  assert.equal((await as(now, '/api/change', 'POST')).statusCode, 200);
-  assert.equal((await as(now, '/api/admin', 'POST')).statusCode, 403);
+  assert.equal((await as('dw_session=good', '/api/data')).statusCode, 200);
+  assert.equal((await as('dw_session=good', '/api/change', 'POST')).statusCode, 200);
+  assert.equal((await as('dw_session=good', '/api/admin', 'POST')).statusCode, 403);
+  assert.equal((await as('dw_session=bad', '/api/data')).statusCode, 401);
   await app.close();
 });
 

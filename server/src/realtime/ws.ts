@@ -43,7 +43,7 @@ export function initWs(server: Server): void {
   // data is what the 'read' access level guards on the HTTP side
   // (auth/access.ts), so the handshake gets the same check: from outside, a
   // login session (the browser sends its cookie with the handshake) or the
-  // agent token; from the LAN the same while agent mode is on.
+  // API token; from the LAN the same while agent mode is on.
   //
   // A session can end while the socket stays open (logout, expiry, "sign out
   // everywhere"), so every connection that needed credentials is checked again

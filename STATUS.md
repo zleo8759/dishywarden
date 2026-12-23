@@ -4,6 +4,17 @@
 
 ## Recently completed
 
+### Remote login with one API token (not released)
+
+- **Requested**: no administrator name and password; switching remote login on makes an API token, which is the credential; no separate switch for the cloud server; the clients in one list; the API token card moved under remote login.
+- **One token**: the token agent mode already had (`agent_token`). `PUT /api/agent/access { remote?, mode?, regenerate? }` (this computer only) sets both switches and makes the token on first use. A browser trades it for a session (`POST /api/auth/login { token, remember }`), another DishyWarden for a key of its own (`POST /api/remote/pair { token, … }`), so each shows in the list and can be signed out alone. Regenerating signs out all of them. Off refuses every client outside, but keeps token and pairings.
+- **Removed**: the account, Google Authenticator, recovery codes, the 10-minute code before changes from outside (step-up), the account lockout, `totp.ts`, `password.ts`, `qrcode.js`. **This lowers the protection**: the token alone gives full access from the internet, except what is this-computer-only. In exchange it is long and random, limited per address, only taken over HTTPS, and sign-ins and changes from outside still alert.
+- **Cloud relay** follows the switch. A cloud server without the relay answers 404 (`relay.notOpen`): shown as "waiting", retried, no tunnel-down alert. The same for a dish that has not answered.
+- **From 0.11.0**: a bound account turns into remote login on, with a token (`migrateRemoteLogin`); sessions and pairings go on, the relay stays as it was set. The tables `auth_user` and `auth_recovery_code` are left in place, unused, so a rollback still works.
+- **Not compatible**: a 0.11.0 console cannot pair with a site of this version, nor the other way round. Existing pairings keep working for reading; changing settings on a 0.11.0 site from a new console fails once its 10 minutes are over. The relay is not open yet, so no such pairs are expected.
+- The page sends its language when it opens; from outside this was logged and alerted as a settings change. No longer.
+- **Verification**: license, lint, format, typecheck, audits and all unit tests; every text in 7 languages. In a real browser (Linux, Chromium): switch on, token shown masked, wrong and right token from outside, no switches or token shown there, two clients listed, one signed out, switched off. The relay itself was not tried against the live cloud server.
+
 ### Transition package: `sl-monitor` 0.10.2 moves old installs to `dishywarden`
 
 - Installed copies up to 0.10.1 look for updates under the npm name `sl-monitor`, so they never saw `dishywarden`. `sl-monitor@0.10.2` is the present program under the old name; it looks for its own updates under `dishywarden` (`updatePackage` in `update/index.ts`). With automatic updates on, an install moves in two steps without user action: 0.10.1 → 0.10.2 → `dishywarden`.

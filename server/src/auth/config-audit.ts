@@ -6,22 +6,22 @@
  * request from the remote zone that changed something is written to the audit
  * log as `config_changed` — which route, which top-level fields (names only,
  * never values: the body can hold an SMTP password or a webhook token), and
- * who (the signed-in administrator, or the paired client and its key). The
+ * who (a signed-in browser, or the paired client and its key). The
  * first change of a series also raises `remote_config_changed` (info); further
  * changes by the same person or client within 10 minutes are only logged, so
  * saving a settings tab, which sends several requests, notifies once.
  *
- * Sign-in, step-up, sessions and keys have their own audit events; tests and
+ * Sign-in, sessions and keys have their own audit events; tests and
  * "run now" buttons change nothing; neither counts here.
  */
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { getAuthUser } from '../db/dao.js';
 import { headerValue, requestApiKey, requestSession } from './access.js';
 import { alertEvent, audit } from './remote-auth.js';
 
 /** admin routes that change no setting. */
 const NOT_CHANGES = new Set([
+  'PUT /api/config/ui-lang', // every page sends its language when it opens
   'POST /api/notifications/test',
   'POST /api/probes/:id/run',
   'POST /api/tools/heartbeat/test',
@@ -85,8 +85,7 @@ function noteChange(req: FastifyRequest, route: string): void {
   const now = Date.now();
   const key = req.headers.authorization ? requestApiKey(req) : null;
   const session = key ? null : requestSession(req);
-  const username = getAuthUser()?.username ?? null;
-  const subject = key ? key.keyId : session ? username : null;
+  const subject = key?.keyId ?? null;
   const params = (req.params ?? {}) as Record<string, unknown>;
   const target = typeof params.id === 'string' ? params.id.slice(0, 64) : undefined;
   const detail: Record<string, unknown> = { route, fields: fieldNames(req.body) };
@@ -100,7 +99,7 @@ function noteChange(req: FastifyRequest, route: string): void {
   };
   audit('config_changed', ctx, subject, detail);
 
-  const who = key ? `key:${key.keyId}` : `user:${subject ?? ''}`;
+  const who = key ? `key:${key.keyId}` : `session:${session?.id_hash ?? ''}`;
   const last = lastAlert.get(who);
   if (last !== undefined && now - last < ALERT_QUIET_MS) return;
   lastAlert.set(who, now);
@@ -108,7 +107,7 @@ function noteChange(req: FastifyRequest, route: string): void {
   alertEvent('remote_config_changed', 'info', ctx, {
     route,
     fields: detail.fields,
-    ...(key ? { client: key.name } : { username }),
+    ...(key ? { client: key.name } : {}),
   });
 }
 

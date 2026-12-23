@@ -392,15 +392,12 @@ const I18N = {
     ip_whitelist: '允许访问的 IP 白名单',
     token_auth: '启用 API Token 访问鉴权',
     anon_telemetry: '遥测数据匿名化上报',
-    tok_title: 'API Token 管理',
     tok_active: '已启用',
     tok_show: '显示',
     tok_hide: '隐藏',
     tok_copy: '复制',
     tok_regen: '重新生成',
-    tok_hint: 'Token 为敏感凭证，默认打码仅显示头尾；重新生成后旧 Token 立即失效，请妥善保存。',
-    agent_mode_desc:
-      '启用 Agent 模式后，本服务器可作为远程 Agent 被其他监控实例连接。非本机请求将需要通过 Token 认证。',
+    tok_hint: '持有 Token 的人可以查看数据并修改设置，请像密码一样保管。默认只显示头尾。',
     token_copied: 'Token 已复制到剪贴板',
     token_regenerated: 'Token 已重新生成，旧 Token 已失效',
     retention: '历史数据留存设置 (Retention)',
@@ -708,22 +705,22 @@ const I18N = {
     'alm.solution.lan_unreachable':
       '检查该设备（路由器、网关等）的电源和网线；确认本机仍连接在同一局域网内',
     'alm.type.remote_login': '外网登录',
-    'alm.cause.remote_login': '有人从外网用管理员账户登录了本机',
+    'alm.cause.remote_login': '有人从外网用 API Token 登录了本机',
     'alm.solution.remote_login':
-      '如果不是你本人操作，请立即在本机修改密码并重新绑定身份验证器，这会让所有已登录的设备退出',
+      '如果不是你本人操作，请立即在本机的设置 → 远程登录中重新生成 API Token，这会让所有客户端退出',
     'alm.type.remote_login_failed_burst': '外网登录多次失败',
-    'alm.cause.remote_login_failed_burst': '外网连续多次登录失败，远程登录已被暂时锁定',
+    'alm.cause.remote_login_failed_burst': '外网连续多次用错误的 API Token 尝试登录',
     'alm.solution.remote_login_failed_burst':
-      '如果不是你本人操作，说明有人在尝试猜密码。在设置 → 远程访问中查看登录记录；必要时修改为更强的密码。本机和局域网登录不受锁定影响',
+      '如果不是你本人操作，说明有人在尝试登录。Token 很长，基本不可能被猜中，同一地址的尝试次数也有限制。可以在设置 → 远程登录中查看登录记录，不需要外网登录时请关闭它',
     'alm.type.relay_tunnel_down': '云中继隧道断开',
     'alm.cause.relay_tunnel_down':
-      '已开启远程访问，但与云服务器的隧道已断开超过 5 分钟，从外部暂时无法访问',
+      '已开启远程登录，但与云服务器的隧道已断开超过 5 分钟，从外部暂时无法访问',
     'alm.solution.relay_tunnel_down':
-      '检查这台电脑能否上网、云服务器是否正常；在设置 → 远程访问中查看连接状态和错误信息。隧道会自动重连',
+      '检查这台电脑能否上网、云服务器是否正常；在设置 → 远程登录中查看连接状态和错误信息。隧道会自动重连',
     'alm.type.relay_cert_error': '中继证书申请失败',
     'alm.cause.relay_cert_error': '中继地址的证书申请或续期失败，或者证书不到 7 天就要过期',
     'alm.solution.relay_cert_error':
-      '在设置 → 远程访问中查看失败原因。证书机构访问不到时，确认隧道在线、云服务器的 *.relay 域名解析正常（灰云）；修好后点"立即申请证书"',
+      '在设置 → 远程登录中查看失败原因。证书机构访问不到时，确认隧道在线、云服务器的 *.relay 域名解析正常（灰云）；修好后点"立即申请证书"',
     'alm.type.relay_quota_warning': '中继流量即将用完',
     'alm.cause.relay_quota_warning': '本月经云中继的流量已用到 80%，或者已经用完并被限速',
     'alm.solution.relay_quota_warning':
@@ -732,16 +729,17 @@ const I18N = {
     'alm.cause.relay_cert_unexpected':
       '证书透明度日志里出现了一张中继地址的证书，它的公钥不是这台电脑的。有人可能在冒充本站',
     'alm.solution.relay_cert_unexpected':
-      '暂时不要从外部登录。在本机的设置 → 远程访问中更换地址，并联系云服务器管理员检查。告警详情里有证书编号，可在 crt.sh 查看',
+      '暂时不要从外部登录。在本机的设置 → 远程登录中更换地址，并联系云服务器管理员检查。告警详情里有证书编号，可在 crt.sh 查看',
     'alm.type.relay_pin_mismatch': '远程站点的证书公钥变了',
     'alm.cause.relay_pin_mismatch':
       '通过云中继接入的站点出示的证书公钥，和配对时记录的不一致。为防止被冒充，已停止连接这个站点',
     'alm.solution.relay_pin_mismatch':
-      '先到站点本机的设置 → 远程访问查看现在的公钥指纹。和设备组列表里显示的新指纹一致（例如站点重装过），再点"核对并重新信任"；不一致就不要信任，联系站点的管理员',
+      '先到站点本机的设置 → 远程登录查看现在的公钥指纹。和设备组列表里显示的新指纹一致（例如站点重装过），再点"核对并重新信任"；不一致就不要信任，联系站点的管理员',
     'alm.type.remote_config_changed': '外网修改了设置',
-    'alm.cause.remote_config_changed': '有人从外网（登录的管理员或配对的客户端）修改了本机的设置',
+    'alm.cause.remote_config_changed':
+      '有人从局域网以外（已登录的浏览器或已配对的客户端）修改了本机的设置',
     'alm.solution.remote_config_changed':
-      '如果不是你本人或你配对的电脑改的，请在设置 → 远程访问查看审计日志，吊销对应的客户端或退出所有设备，并修改管理员密码。',
+      '如果不是你本人或你配对的电脑所为，请在设置 → 远程登录中查看登录记录，并重新生成 API Token，这会让所有客户端退出',
     pb_title: '网络探针',
     pb_sub:
       '从本服务器所在的网络按间隔主动探测。公网 Ping 全部失败、局域网 Ping 失败或双路 DNS 失败，连续 3 次即产生告警。',
@@ -880,61 +878,21 @@ const I18N = {
     saved: '设置已保存',
     save_failed: '保存失败',
     'auth.loopbackOnly': '此操作仅允许本机访问',
-    'auth.tokenRequired': 'Agent 模式已启用，此操作需要 Agent 令牌',
+    'auth.tokenRequired': 'API Token 不正确或已更换',
     'auth.loginRequired': '请先登录',
-    'auth.stepUpRequired': '这项修改需要再次输入身份验证器的动态码',
-    'auth.invalidCredentials': '用户名、密码或动态码不正确',
-    'auth.locked': '从外网登录失败次数过多，已暂时锁定。请稍后再试，或在本机或局域网内登录',
     'auth.rateLimited': '尝试次数过多，请稍后再试',
     'auth.httpsRequired': '从外网登录必须使用 HTTPS 连接',
-    'auth.noAccount': '请先设置管理员账户',
-    'auth.badUsername': '用户名需为 1 到 64 个字符，不能有首尾空格、冒号或控制字符',
-    'auth.passwordTooShort': '密码至少需要 10 个字符',
-    'auth.enrollExpired': '绑定已超时，请重新开始',
-    'auth.passwordMismatch': '两次输入的密码不一致',
-    'auth.loginExpired': '登录已超时，请重新输入密码',
-    ra_title: '远程访问',
-    ra_desc: '设置管理员账户并绑定 Google 身份验证器。从外网访问时，需要用密码加动态码登录。',
-    ra_account: '管理员账户',
-    ra_account_sub: '只有一个管理员账户，只能在运行 DishyWarden 的这台电脑上设置。',
-    ra_ready: '已启用',
-    ra_no_totp: '未绑定验证器',
-    ra_not_set: '未设置',
-    ra_local_only: '账户和身份验证器只能在运行 DishyWarden 的电脑上修改。',
-    ra_username: '用户名',
-    ra_password: '密码',
-    ra_password2: '确认密码',
-    ra_password_hint: '至少 10 个字符。修改密码后，所有已登录的设备都会退出。',
-    ra_change: '修改账户',
-    ra_create: '创建账户',
-    ra_delete: '删除账户',
-    ra_change_confirm: '修改后所有已登录的设备都会退出，确定吗？',
-    ra_delete_confirm: '删除账户后将无法从外网登录，所有已登录的设备都会退出。确定删除吗？',
-    ra_deleted: '账户已删除',
-    ra_totp: 'Google 身份验证器',
-    ra_totp_bound: '已绑定，剩余 {n} 个恢复码',
-    ra_totp_none: '未绑定。绑定后才能从外网登录。',
-    ra_bind: '绑定',
-    ra_rebind: '重新绑定',
-    ra_rebind_confirm: '重新绑定后，旧的验证器和恢复码都会失效，所有已登录的设备都会退出。确定吗？',
-    ra_scan: '用 Google 身份验证器扫描二维码。',
-    ra_manual_key: '无法扫描时，手动输入这个密钥：',
-    ra_enter_code: '输入验证器显示的 6 位动态码',
-    ra_verify: '验证',
-    ra_recovery_title: '恢复码（只显示这一次）',
-    ra_recovery_hint:
-      '手机丢失时，可以用恢复码代替动态码登录，每个只能用一次。请下载或抄写后妥善保存。',
-    ra_recovery_download: '下载恢复码',
-    ra_recovery_saved: '我已保存',
-    ra_recovery_file_head: 'DishyWarden 恢复码。每个只能使用一次，请妥善保存。',
+    ra_title: '远程登录',
+    ra_desc:
+      '开启后自动生成 API Token。从外网打开本页，或用另一台 DishyWarden 接入时，凭这个 Token 登录。',
+    ra_local_only: '远程登录和 API Token 只能在运行 DishyWarden 的电脑上设置。',
     ra_lan_hint:
       '局域网内访问不需要登录（开启 Agent 模式时除外）。如果把 HOST 设为 0.0.0.0，局域网内的任何设备都能管理本机。',
-    ra_sessions: '已登录的设备',
+    ra_sessions: '远程登录的客户端',
     ra_signout_all: '全部退出',
-    ra_signout_all_confirm: '让所有已登录的设备退出，确定吗？',
-    ra_signed_out_all: '所有设备都已退出',
-    ra_no_sessions: '当前没有已登录的设备',
-    ra_col_device: '设备',
+    ra_signout_all_confirm: '让所有客户端退出，确定吗？它们需要用 API Token 重新登录。',
+    ra_signed_out_all: '所有客户端都已退出',
+    ra_no_sessions: '当前没有登录的客户端',
     ra_col_ip: 'IP 地址',
     ra_col_signed_in: '登录时间',
     ra_col_last_seen: '最近活动',
@@ -949,19 +907,11 @@ const I18N = {
     ra_zone_lan: '局域网',
     ra_zone_remote: '外网',
     ra_sign_out: '退出登录',
-    ra_stepup_title: '需要验证',
-    ra_stepup_hint:
-      '从外网修改设置前，请输入身份验证器当前显示的动态码。验证后 10 分钟内不再询问。',
-    ra_code: '动态码',
     ra_login_title: '登录',
-    ra_next: '下一步',
     ra_sign_in: '登录',
     ra_remember: '在这台设备上保持登录 7 天',
-    ra_enter_recovery: '输入一个恢复码',
-    ra_use_code: '改用动态码',
-    ra_use_recovery: '使用恢复码',
     ra_login_not_set:
-      '这台 DishyWarden 还没有设置远程登录。请在运行它的电脑上，进入"设置 → 远程访问"设置账户并绑定身份验证器。',
+      '这台 DishyWarden 还没有开启远程登录。请在运行它的电脑上，进入"设置 → 远程登录"开启。',
     ra_login_lan_hint: 'Agent 模式已开启，局域网内访问也需要登录。',
     ra_ev_login: '登录成功',
     ra_ev_login_failed: '登录失败',
@@ -977,13 +927,12 @@ const I18N = {
     ra_ev_relay_on: '开启云中继',
     ra_ev_relay_off: '关闭云中继',
     ra_ev_relay_rotate: '更换中继地址',
-    ra_relay: '通过云服务器远程访问',
+    ra_relay: '云服务器通道',
     ra_relay_sub:
       '不需要公网 IP 或端口映射。云服务器只转发加密数据，看不到内容；证书私钥只在这台电脑上。',
-    ra_relay_local_only: '只能在运行本服务的这台电脑上开启或关闭。',
-    ra_relay_need_account: '还没有设置管理员账户并绑定身份验证器：开启后从外部也无法登录。',
     ra_relay_state: '状态',
     ra_relay_st_off: '已关闭',
+    ra_relay_st_waiting: '等待中',
     ra_relay_st_online: '已连接',
     ra_relay_st_connecting: '正在连接',
     ra_relay_st_retrying: '连接中断，正在重试',
@@ -999,7 +948,6 @@ const I18N = {
     ra_relay_rotate_confirm:
       '换一个新的访问地址？旧地址会立即失效，已保存的书签和已配对的客户端需要更新。',
     ra_relay_rotated: '已更换访问地址',
-    ra_relay_off_confirm: '关闭后，从外部将无法访问这台电脑上的服务。确定关闭？',
     ra_relay_copied: '地址已复制',
     ra_relay_copy_failed: '复制失败',
     'relay.noDevice': '还没有连上星链天线：需要天线通过 gRPC 应答一次后才能注册',
@@ -1050,26 +998,18 @@ const I18N = {
     'connTest.sug.agentKeyRevoked':
       '站点不再接受这台电脑的凭据（被吊销或已过期）。请编辑设备组并重新配对',
     'connTest.sug.relaySiteOffline':
-      '云中继能连上，但站点没有连到中继。请检查站点能否上网，以及站点上是否开启了远程访问',
+      '云中继能连上，但站点没有连到中继。请检查站点能否上网，以及站点上是否开启了远程登录',
     'connTest.sug.agentCertUntrusted':
-      '站点的证书不受信任（可能还没签发或已过期）。请在站点的设置 → 远程访问中查看证书状态',
+      '站点的证书不受信任（可能还没签发或已过期）。请在站点的设置 → 远程登录中查看证书状态',
     ra_relay_spki: '证书公钥指纹（本地客户端配对时核对）：',
-    ra_keys: '已配对的客户端',
-    ra_keys_hint:
-      '通过云中继接入本站的其他 DishyWarden。吊销后立即失效，已连接的实时推送在 1 分钟内断开。',
-    ra_keys_empty: '还没有配对的客户端',
     ra_col_client: '客户端',
     ra_col_scope: '权限',
-    ra_col_paired: '配对时间',
-    ra_col_last_used: '最近使用',
     ra_col_expires: '有效期至',
-    ra_key_revoked: '已吊销',
-    ra_key_expired: '已过期',
     ra_key_never: '永不过期',
     ra_scope_admin: '查看和修改配置',
     ra_scope_read: '只读',
-    ra_key_revoke_confirm: '吊销客户端"{name}"？它将立即无法读取本站数据，需要重新配对。',
-    ra_key_revoked_done: '已吊销',
+    ra_key_revoke_confirm: '让客户端"{name}"退出？它将立即无法访问，需要用 API Token 重新配对。',
+    ra_key_revoked_done: '客户端已退出',
     ra_ev_paired: '客户端配对',
     ra_ev_key_revoked: '吊销客户端',
     pair_mode: '连接方式',
@@ -1079,16 +1019,14 @@ const I18N = {
     pair_fingerprint: '公钥指纹',
     pair_scope: '权限',
     pair_again: '重新配对',
-    pair_intro:
-      '输入站点的中继地址（在站点本机的设置 → 远程访问中可以复制），然后用站点的管理员账户和身份验证器完成配对。',
+    pair_intro: '输入站点的访问地址和 API Token。两者都可以在站点本机的"设置 → 远程登录"中复制。',
     pair_url: '站点地址',
     pair_check: '检查证书',
     pair_issuer: '签发机构',
     pair_valid_to: '有效期至',
-    pair_not_enrolled: '这个站点还没有设置管理员账户和身份验证器，无法配对。请先在站点本机设置。',
+    pair_not_enrolled: '这个站点没有开启远程登录，或版本较旧，无法配对。请先在站点本机升级并开启。',
     pair_confirm_pin: '我已核对：这个指纹和站点设置页上显示的一致',
-    pair_code: '动态码',
-    pair_allow_admin: '允许从这台电脑修改站点的配置（每次修改前仍需输入动态码）',
+    pair_allow_admin: '允许从这台电脑修改站点的配置',
     pair_no_expiry: '永不过期（默认 1 年后过期）',
     pair_do: '配对',
     pair_done: '配对成功。凭据已加密保存在这台电脑上，保存设备组后生效。',
@@ -1101,7 +1039,7 @@ const I18N = {
     pair_pin_changed: '证书公钥已变化',
     pair_trust: '核对并重新信任',
     pair_trust_confirm:
-      '站点"{name}"现在出示的公钥指纹是：\n\n{pin}\n\n请到站点本机的设置 → 远程访问核对。完全一致才点"确定"。',
+      '站点"{name}"现在出示的公钥指纹是：\n\n{pin}\n\n请到站点本机的设置 → 远程登录核对。完全一致才点"确定"。',
     pair_trusted: '已重新信任',
     pair_live_on: '实时推送：已连接',
     pair_live_off: '实时推送：未连接（改用轮询）',
@@ -1113,14 +1051,10 @@ const I18N = {
     site_loading: '正在连接站点…',
     site_retry: '重试',
     site_note: '保存后立即在站点上生效，每次修改都会记入站点的审计日志。',
-    site_stepup_until: '站点的动态码验证有效至 {time}。',
-    site_stepup_needed: '修改前需要输入站点身份验证器的动态码，验证后 10 分钟内有效。',
     site_read_only:
       '这个配对只能查看，不能修改站点的设置。如需修改，请在设备组里重新配对，并勾选"允许从这台电脑修改站点的配置"。',
-    site_stepup_hint: '输入站点「{name}」的管理员身份验证器上的 6 位动态码。',
     'site.notAllowed': '站点端设置视图不能修改这一项',
     'site.notPaired': '这个设备组没有通过云中继配对站点',
-    'site.stepUpRequired': '站点要求输入动态码',
     ra_ev_config_changed: '远程修改设置',
     NETWORK: '无法连接监控服务',
     notify_preset_applied: '已套用规则预设',
@@ -1264,6 +1198,26 @@ const I18N = {
       '已连上远程实例，但它连接自己的天线失败，具体原因见上方错误信息。请在远程实例上检查该设备组的天线地址和网络。',
     'connTest.sug.agentFailed':
       'Agent 连接失败。请检查：(1) Agent 主机和端口，(2) Agent 是否在运行，(3) Agent 令牌（如果开启了 Agent 模式）。',
+    'auth.invalidToken': 'API Token 不正确',
+    'auth.remoteOff': '这台 DishyWarden 没有开启远程登录',
+    'relay.notOpen':
+      '云服务器尚未开放中继，暂时没有云端访问地址。局域网和 HTTPS 反向代理登录不受影响，开放后会自动连接',
+    ra_enable_sub:
+      '同时会尝试建立云服务器通道，不需要公网 IP。只能在运行 DishyWarden 的这台电脑上开关。',
+    ra_off_confirm:
+      '关闭后，从外网将无法登录，已登录的外网客户端也无法继续访问。重新开启后 Token 不变。确定关闭？',
+    ra_token: 'API Token',
+    ra_regen_confirm:
+      '更换 API Token 后，旧 Token 立即失效，所有客户端都会退出，需要用新 Token 重新登录。确定更换？',
+    ra_agent_label: '局域网访问也需要 Token（Agent 模式）',
+    ra_agent_sub:
+      '开启后，局域网内的浏览器也要登录，其他 DishyWarden 可以在局域网内用这个 Token 直接接入本机。',
+    ra_col_kind: '类型',
+    ra_kind_browser: '浏览器',
+    ra_login_token_hint: 'Token 在运行 DishyWarden 的电脑上：设置 → 远程登录。',
+    ra_ev_remote_on: '开启远程登录',
+    ra_ev_remote_off: '关闭远程登录',
+    ra_ev_token_new: '生成新的 API Token',
   },
 
   en: {
@@ -1639,16 +1593,13 @@ const I18N = {
     ip_whitelist: 'Allowed IP whitelist',
     token_auth: 'Enable API Token auth',
     anon_telemetry: 'Anonymize telemetry',
-    tok_title: 'API Token Management',
     tok_active: 'Enabled',
     tok_show: 'Show',
     tok_hide: 'Hide',
     tok_copy: 'Copy',
     tok_regen: 'Regenerate',
     tok_hint:
-      'The token is a sensitive credential — masked by default, showing only head & tail. Regenerating invalidates the old token immediately; store it safely.',
-    agent_mode_desc:
-      'When agent mode is enabled, this server acts as a remote agent that other monitor instances can connect to. Non-localhost requests will require token authentication.',
+      'Whoever has the token can view data and change settings: keep it like a password. Only its head and tail are shown.',
     token_copied: 'Token copied to clipboard',
     token_regenerated: 'Token regenerated — old token is now invalid',
     retention: 'Retention Settings',
@@ -1991,25 +1942,24 @@ const I18N = {
     'alm.solution.lan_unreachable':
       'Check the power and cabling of that device (router, gateway…); confirm this machine is still on the same local network',
     'alm.type.remote_login': 'Sign-in from the internet',
-    'alm.cause.remote_login':
-      'Someone signed in to the administrator account from outside the local network',
+    'alm.cause.remote_login': 'Someone signed in with the API token from outside the local network',
     'alm.solution.remote_login':
-      'If it was not you, change the password and bind the authenticator again on this computer at once; that signs out every device',
+      'If it was not you, regenerate the API token in Settings → Remote login on this computer at once; that signs out every client',
     'alm.type.remote_login_failed_burst': 'Repeated failed sign-ins from the internet',
     'alm.cause.remote_login_failed_burst':
-      'Sign-ins from outside the local network failed many times in a row, so remote sign-in is locked for a while',
+      'Sign-ins from outside the local network failed many times in a row with a wrong API token',
     'alm.solution.remote_login_failed_burst':
-      'If it was not you, someone is guessing the password. Check the sign-in log in Settings → Remote access and pick a stronger password if needed. Sign-in on this computer and the LAN is not locked',
+      'If it was not you, someone is trying to get in. The token is far too long to guess and attempts are limited per address. Check the sign-in log in Settings → Remote login, and switch it off if you do not need it',
     'alm.type.relay_tunnel_down': 'Cloud relay tunnel down',
     'alm.cause.relay_tunnel_down':
-      'Remote access is on, but the tunnel to the cloud server has been down for more than 5 minutes: the site cannot be reached from outside',
+      'Remote login is on, but the tunnel to the cloud server has been down for more than 5 minutes: the site cannot be reached from outside',
     'alm.solution.relay_tunnel_down':
-      'Check that this computer is online and the cloud server is up; Settings → Remote access shows the state and the error. The tunnel reconnects by itself',
+      'Check that this computer is online and the cloud server is up; Settings → Remote login shows the state and the error. The tunnel reconnects by itself',
     'alm.type.relay_cert_error': 'Relay certificate request failed',
     'alm.cause.relay_cert_error':
       'Getting or renewing the certificate for the relay address failed, or the certificate expires within 7 days',
     'alm.solution.relay_cert_error':
-      'See the reason in Settings → Remote access. If the CA could not reach the site, check that the tunnel is up and the cloud server\'s *.relay DNS records resolve (DNS only, not proxied); then click "Get certificate now"',
+      'See the reason in Settings → Remote login. If the CA could not reach the site, check that the tunnel is up and the cloud server\'s *.relay DNS records resolve (DNS only, not proxied); then click "Get certificate now"',
     'alm.type.relay_quota_warning': 'Relay traffic nearly used up',
     'alm.cause.relay_quota_warning':
       "This month's traffic through the cloud relay has reached 80%, or is used up and now throttled",
@@ -2019,17 +1969,17 @@ const I18N = {
     'alm.cause.relay_cert_unexpected':
       "Certificate-transparency logs list a certificate for the relay address whose key is not this computer's. Someone may be posing as this site",
     'alm.solution.relay_cert_unexpected':
-      "Do not sign in from outside for now. On this computer, change the address in Settings → Remote access and ask the cloud server's administrator to check. The alert details give the certificate's id on crt.sh",
+      "Do not sign in from outside for now. On this computer, change the address in Settings → Remote login and ask the cloud server's administrator to check. The alert details give the certificate's id on crt.sh",
     'alm.type.relay_pin_mismatch': "Remote site's certificate key changed",
     'alm.cause.relay_pin_mismatch':
       'The site reached through the cloud relay presented a certificate key other than the one recorded when it was paired. To avoid an impostor, this server stopped connecting to it',
     'alm.solution.relay_pin_mismatch':
-      'On the site itself, look up the current key fingerprint in Settings → Remote access. Only if it matches the new fingerprint shown in the device group list (the site was reinstalled, say) click "Check and trust"; otherwise do not trust it and contact the site\'s administrator',
+      'On the site itself, look up the current key fingerprint in Settings → Remote login. Only if it matches the new fingerprint shown in the device group list (the site was reinstalled, say) click "Check and trust"; otherwise do not trust it and contact the site\'s administrator',
     'alm.type.remote_config_changed': 'Settings changed from the internet',
     'alm.cause.remote_config_changed':
-      'Someone outside the local network (the signed-in administrator or a paired client) changed the settings of this computer',
+      'Someone outside the local network (a signed-in browser or a paired client) changed settings of this computer',
     'alm.solution.remote_config_changed':
-      'If it was not you or a computer you paired, check the audit log under Settings › Remote access, sign out the client or every device, and change the administrator password.',
+      'If it was not you or a computer you paired, check the log in Settings → Remote login and regenerate the API token; that signs out every client',
     pb_title: 'Network probes',
     pb_sub:
       "Active checks sent on an interval from this server's network. An alert is raised after 3 failures in a row when every public ping fails, a LAN ping fails, or a dual DNS probe fails.",
@@ -2175,68 +2125,22 @@ const I18N = {
     saved: 'Settings saved',
     save_failed: 'Save failed',
     'auth.loopbackOnly': 'This action is allowed from this machine only',
-    'auth.tokenRequired': 'Agent mode is on — this action needs an Agent token',
+    'auth.tokenRequired': 'The API token is wrong or was replaced',
     'auth.loginRequired': 'Please sign in',
-    'auth.stepUpRequired': 'This change needs a fresh code from your authenticator',
-    'auth.invalidCredentials': 'Wrong username, password or code',
-    'auth.locked':
-      'Too many failed sign-ins from outside the local network; remote sign-in is locked for now. Try again later, or sign in on this computer or the LAN',
     'auth.rateLimited': 'Too many attempts. Try again later',
     'auth.httpsRequired': 'Signing in from outside the local network needs an HTTPS connection',
-    'auth.noAccount': 'Set up the administrator account first',
-    'auth.badUsername':
-      'The username must be 1 to 64 characters, without leading or trailing spaces, colons or control characters',
-    'auth.passwordTooShort': 'The password must have at least 10 characters',
-    'auth.enrollExpired': 'The binding timed out. Start again',
-    'auth.passwordMismatch': 'The passwords do not match',
-    'auth.loginExpired': 'The sign-in timed out. Enter the password again',
-    ra_title: 'Remote access',
+    ra_title: 'Remote login',
     ra_desc:
-      'Set up the administrator account and bind Google Authenticator. From outside the local network, signing in takes the password plus a code.',
-    ra_account: 'Administrator account',
-    ra_account_sub:
-      'There is one administrator account. It can only be set up on the computer DishyWarden runs on.',
-    ra_ready: 'Enabled',
-    ra_no_totp: 'No authenticator',
-    ra_not_set: 'Not set up',
+      'Switching it on creates an API token. Use it to sign in from outside the local network, or to connect another DishyWarden.',
     ra_local_only:
-      'The account and authenticator can only be changed on the computer DishyWarden runs on.',
-    ra_username: 'Username',
-    ra_password: 'Password',
-    ra_password2: 'Confirm password',
-    ra_password_hint: 'At least 10 characters. Changing the password signs out every device.',
-    ra_change: 'Change account',
-    ra_create: 'Create account',
-    ra_delete: 'Delete account',
-    ra_change_confirm: 'Every signed-in device will be signed out. Continue?',
-    ra_delete_confirm:
-      'Without the account, nobody can sign in from outside the local network, and every signed-in device is signed out. Delete it?',
-    ra_deleted: 'Account deleted',
-    ra_totp: 'Google Authenticator',
-    ra_totp_bound: 'Bound · {n} recovery codes left',
-    ra_totp_none: 'Not bound. Signing in from outside needs it.',
-    ra_bind: 'Bind',
-    ra_rebind: 'Bind again',
-    ra_rebind_confirm:
-      'The old authenticator and recovery codes will stop working and every signed-in device will be signed out. Continue?',
-    ra_scan: 'Scan the QR code with Google Authenticator.',
-    ra_manual_key: 'If you cannot scan it, enter this key by hand:',
-    ra_enter_code: 'Enter the 6-digit code from the authenticator',
-    ra_verify: 'Verify',
-    ra_recovery_title: 'Recovery codes (shown only this once)',
-    ra_recovery_hint:
-      'If you lose your phone, sign in with a recovery code instead of a code from the app. Each works once. Download or write them down and keep them safe.',
-    ra_recovery_download: 'Download codes',
-    ra_recovery_saved: 'I have saved them',
-    ra_recovery_file_head: 'DishyWarden recovery codes. Each can be used once. Keep them safe.',
+      'Remote login and the API token can only be set on the computer DishyWarden runs on.',
     ra_lan_hint:
       'On the local network no sign-in is needed (unless agent mode is on). With HOST set to 0.0.0.0, any device on the LAN can manage this server.',
-    ra_sessions: 'Signed-in devices',
+    ra_sessions: 'Remote clients',
     ra_signout_all: 'Sign out everywhere',
-    ra_signout_all_confirm: 'Sign out every signed-in device?',
-    ra_signed_out_all: 'Every device has been signed out',
-    ra_no_sessions: 'No device is signed in',
-    ra_col_device: 'Device',
+    ra_signout_all_confirm: 'Sign out every client? They will need the API token to sign in again.',
+    ra_signed_out_all: 'Every client has been signed out',
+    ra_no_sessions: 'No client is signed in',
     ra_col_ip: 'IP address',
     ra_col_signed_in: 'Signed in',
     ra_col_last_seen: 'Last active',
@@ -2251,19 +2155,11 @@ const I18N = {
     ra_zone_lan: 'LAN',
     ra_zone_remote: 'Internet',
     ra_sign_out: 'Sign out',
-    ra_stepup_title: 'Verification needed',
-    ra_stepup_hint:
-      'Before changing settings from outside the local network, enter the code your authenticator shows now. You will not be asked again for 10 minutes.',
-    ra_code: 'Code',
     ra_login_title: 'Sign in',
-    ra_next: 'Next',
     ra_sign_in: 'Sign in',
     ra_remember: 'Keep me signed in on this device for 7 days',
-    ra_enter_recovery: 'Enter a recovery code',
-    ra_use_code: 'Use a code from the app',
-    ra_use_recovery: 'Use a recovery code',
     ra_login_not_set:
-      'Remote sign-in is not set up on this DishyWarden. On the computer it runs on, open Settings → Remote access to create the account and bind an authenticator.',
+      'Remote login is off on this DishyWarden. On the computer it runs on, switch it on under Settings → Remote login.',
     ra_login_lan_hint: 'Agent mode is on, so the local network needs a sign-in too.',
     ra_ev_login: 'Signed in',
     ra_ev_login_failed: 'Sign-in failed',
@@ -2279,14 +2175,12 @@ const I18N = {
     ra_ev_relay_on: 'Cloud relay on',
     ra_ev_relay_off: 'Cloud relay off',
     ra_ev_relay_rotate: 'Relay address changed',
-    ra_relay: 'Remote access through the cloud server',
+    ra_relay: 'Way in through the cloud server',
     ra_relay_sub:
       'No public IP or port forwarding needed. The cloud server only passes encrypted data along and cannot read it; the certificate key stays on this computer.',
-    ra_relay_local_only: 'Can be switched on or off only on the computer running this service.',
-    ra_relay_need_account:
-      'No administrator account with an authenticator yet: nobody will be able to sign in from outside.',
     ra_relay_state: 'Status',
     ra_relay_st_off: 'Off',
+    ra_relay_st_waiting: 'Waiting',
     ra_relay_st_online: 'Connected',
     ra_relay_st_connecting: 'Connecting',
     ra_relay_st_retrying: 'Connection lost, retrying',
@@ -2302,8 +2196,6 @@ const I18N = {
     ra_relay_rotate_confirm:
       'Get a new address? The old one stops working at once; bookmarks and paired clients need the new one.',
     ra_relay_rotated: 'Address changed',
-    ra_relay_off_confirm:
-      'Once off, the service on this computer cannot be reached from outside. Switch off?',
     ra_relay_copied: 'Address copied',
     ra_relay_copy_failed: 'Copy failed',
     'relay.noDevice':
@@ -2362,25 +2254,17 @@ const I18N = {
     'connTest.sug.relaySiteOffline':
       'The cloud relay answers, but the site is not connected to it. Check that the site is online and has remote access switched on',
     'connTest.sug.agentCertUntrusted':
-      "The site's certificate is not trusted (not issued yet, or expired). See the certificate state in the site's Settings → Remote access",
+      "The site's certificate is not trusted (not issued yet, or expired). See the certificate state in the site's Settings → Remote login",
     ra_relay_spki: 'Certificate key fingerprint (to compare when pairing a client): ',
-    ra_keys: 'Paired clients',
-    ra_keys_hint:
-      'Other DishyWarden servers reading this one through the cloud relay. Revoking takes effect at once; live updates already connected stop within a minute.',
-    ra_keys_empty: 'No paired clients yet',
     ra_col_client: 'Client',
     ra_col_scope: 'Access',
-    ra_col_paired: 'Paired',
-    ra_col_last_used: 'Last used',
     ra_col_expires: 'Expires',
-    ra_key_revoked: 'Revoked',
-    ra_key_expired: 'Expired',
     ra_key_never: 'Never',
     ra_scope_admin: 'View and change settings',
     ra_scope_read: 'Read only',
     ra_key_revoke_confirm:
-      'Revoke the client "{name}"? It loses access at once and has to be paired again.',
-    ra_key_revoked_done: 'Revoked',
+      'Sign out the client "{name}"? It loses access at once and has to be paired again with the API token.',
+    ra_key_revoked_done: 'Client signed out',
     ra_ev_paired: 'Client paired',
     ra_ev_key_revoked: 'Client revoked',
     pair_mode: 'Connection',
@@ -2391,18 +2275,16 @@ const I18N = {
     pair_scope: 'Access',
     pair_again: 'Pair again',
     pair_intro:
-      "Enter the site's relay address (copy it from Settings → Remote access on the site), then pair with the site's administrator account and authenticator.",
+      "Enter the site's address and its API token. Copy both from Settings → Remote login on the site.",
     pair_url: 'Site address',
     pair_check: 'Check certificate',
     pair_issuer: 'Issued by',
     pair_valid_to: 'Valid until',
     pair_not_enrolled:
-      'This site has no administrator account with an authenticator yet, so it cannot be paired. Set one up on the site first.',
+      'Remote login is off on this site, or its version is older, so it cannot be paired. Update the site and switch it on there first.',
     pair_confirm_pin:
       "I have checked: this fingerprint matches the one on the site's settings page",
-    pair_code: 'Code',
-    pair_allow_admin:
-      "Allow changing the site's settings from this computer (each change still asks for a code)",
+    pair_allow_admin: "Allow changing the site's settings from this computer",
     pair_no_expiry: 'Never expire (otherwise after 1 year)',
     pair_do: 'Pair',
     pair_done:
@@ -2417,7 +2299,7 @@ const I18N = {
     pair_pin_changed: 'Certificate key changed',
     pair_trust: 'Check and trust',
     pair_trust_confirm:
-      'The site "{name}" now presents this key fingerprint:\n\n{pin}\n\nCompare it with Settings → Remote access on the site itself. Click OK only if it matches exactly.',
+      'The site "{name}" now presents this key fingerprint:\n\n{pin}\n\nCompare it with Settings → Remote login on the site itself. Click OK only if it matches exactly.',
     pair_trusted: 'Trusted',
     pair_live_on: 'Live updates: connected',
     pair_live_off: 'Live updates: not connected (polling instead)',
@@ -2430,16 +2312,10 @@ const I18N = {
     site_retry: 'Retry',
     site_note:
       "Changes take effect on the site as soon as they are saved, and each one is written to the site's audit log.",
-    site_stepup_until: "The site's code is valid until {time}.",
-    site_stepup_needed:
-      "Changing a setting asks for a code from the site's authenticator; it is then valid for 10 minutes.",
     site_read_only:
       'This pairing can only view the site\'s settings. To change them, pair the device group again with "Allow changing the site\'s settings from this computer" ticked.',
-    site_stepup_hint:
-      'Enter the 6-digit code from the authenticator of the administrator of site "{name}".',
     'site.notAllowed': 'This cannot be changed from the site settings view',
     'site.notPaired': 'This device group is not paired with a site through the cloud relay',
-    'site.stepUpRequired': 'The site asks for a code',
     ra_ev_config_changed: 'Settings changed from outside',
     NETWORK: 'Cannot reach the monitor service',
     notify_preset_applied: 'Routing preset applied',
@@ -2586,6 +2462,27 @@ const I18N = {
       "The remote instance was reached, but it failed to reach its own dish; the error above gives its reason. Check that group's dish address and network on the remote instance.",
     'connTest.sug.agentFailed':
       'Agent connection failed. Check: (1) agent host:port, (2) agent is running, (3) agent token (if agent mode is on).',
+    'auth.invalidToken': 'Wrong API token',
+    'auth.remoteOff': 'Remote login is off on this DishyWarden',
+    'relay.notOpen':
+      'The cloud server does not offer the relay yet, so there is no cloud address for now. Signing in over the LAN or an HTTPS reverse proxy still works; it connects by itself once the relay opens',
+    ra_enable_sub:
+      'Also sets up the way in through the cloud server, so no public IP is needed. Can be switched only on the computer DishyWarden runs on.',
+    ra_off_confirm:
+      'Nobody will be able to sign in from outside, and clients outside lose access. The token stays the same when you switch it on again. Switch off?',
+    ra_token: 'API token',
+    ra_regen_confirm:
+      'The old token stops working at once and every client is signed out; they need the new one to sign in again. Replace it?',
+    ra_agent_label: 'Require the token on the local network too (agent mode)',
+    ra_agent_sub:
+      'Browsers on the LAN then have to sign in as well, and other DishyWarden servers on the LAN can connect to this one with the token.',
+    ra_col_kind: 'Type',
+    ra_kind_browser: 'Browser',
+    ra_login_token_hint:
+      'Find the token on the computer DishyWarden runs on: Settings → Remote login.',
+    ra_ev_remote_on: 'Remote login on',
+    ra_ev_remote_off: 'Remote login off',
+    ra_ev_token_new: 'New API token',
   },
 
   ja: {
@@ -2908,16 +2805,13 @@ const I18N = {
     data_perm: 'データ権限設定',
     access_level: 'アクセスレベル',
     token_auth: 'API Token 認証を有効化',
-    tok_title: 'API トークン管理',
     tok_active: '有効',
     tok_show: '表示',
     tok_hide: '非表示',
     tok_copy: 'コピー',
     tok_regen: '再生成',
     tok_hint:
-      'Token は認証情報です。デフォルトでは先頭と末尾のみ表示されます。再生成すると古い Token はすぐに無効になります。安全に保管してください。',
-    agent_mode_desc:
-      'Agent モードを有効にすると、このサーバーはリモート Agent として動作します。非ローカルホストのリクエストには Token 認証が必要です。',
+      'トークンを持つ人はデータの閲覧と設定変更ができます。パスワードと同様に管理してください。先頭と末尾のみ表示しています。',
     token_copied: 'Token をクリップボードにコピーしました',
     token_regenerated: 'Token を再生成しました。古い Token は無効になりました。',
     retention: '履歴データ保持設定',
@@ -3422,24 +3316,24 @@ const I18N = {
     'alm.solution.lan_unreachable':
       '該当機器（ルーター、ゲートウェイなど）の電源と配線を確認し、このマシンが同じ LAN に接続されていることを確認してください',
     'alm.type.remote_login': 'インターネットからのログイン',
-    'alm.cause.remote_login': 'ローカルネットワーク外から管理者アカウントにログインがありました',
+    'alm.cause.remote_login': 'ローカルネットワーク外から API トークンでログインがありました',
     'alm.solution.remote_login':
-      '心当たりがない場合は、すぐにこのコンピューターでパスワードを変更し、認証アプリを再登録してください。すべての端末がログアウトされます',
+      '心当たりがない場合は、すぐにこのコンピューターの 設定 → リモートログイン で API トークンを再生成してください。すべてのクライアントがログアウトされます',
     'alm.type.remote_login_failed_burst': 'インターネットからのログイン失敗が続いています',
     'alm.cause.remote_login_failed_burst':
-      '外部からのログインが連続して失敗したため、外部からのログインを一時的にロックしました',
+      '外部から誤った API トークンでのログインが連続して失敗しました',
     'alm.solution.remote_login_failed_burst':
-      '心当たりがない場合、誰かがパスワードを推測しています。設定 → リモートアクセスでログイン履歴を確認し、必要ならより強いパスワードに変更してください。このコンピューターと LAN からのログインはロックされません',
+      '心当たりがない場合、誰かがログインを試みています。トークンは長く推測は事実上不可能で、アドレスごとの試行回数も制限されています。設定 → リモートログイン でログイン履歴を確認し、不要ならオフにしてください',
     'alm.type.relay_tunnel_down': 'クラウド中継のトンネル切断',
     'alm.cause.relay_tunnel_down':
-      'リモートアクセスはオンですが、クラウドサーバーとのトンネルが 5 分以上切れています。外部からアクセスできません',
+      'リモートログインはオンですが、クラウドサーバーとのトンネルが 5 分以上切れています。外部からアクセスできません',
     'alm.solution.relay_tunnel_down':
-      'このコンピューターがインターネットにつながっているか、クラウドサーバーが動いているか確認してください。設定 → リモートアクセスで状態とエラーを確認できます。トンネルは自動で再接続します',
+      'このコンピューターがインターネットにつながっているか、クラウドサーバーが動いているか確認してください。設定 → リモートログインで状態とエラーを確認できます。トンネルは自動で再接続します',
     'alm.type.relay_cert_error': '中継証明書の取得に失敗',
     'alm.cause.relay_cert_error':
       '中継アドレスの証明書の取得または更新に失敗したか、証明書の期限まで 7 日を切りました',
     'alm.solution.relay_cert_error':
-      '設定 → リモートアクセスで原因を確認してください。認証局から到達できない場合は、トンネルが接続中で、クラウドサーバーの *.relay の DNS が正しく引けること（プロキシなし）を確認し、「今すぐ証明書を取得」を押してください',
+      '設定 → リモートログインで原因を確認してください。認証局から到達できない場合は、トンネルが接続中で、クラウドサーバーの *.relay の DNS が正しく引けること（プロキシなし）を確認し、「今すぐ証明書を取得」を押してください',
     'alm.type.relay_quota_warning': '中継の通信量が上限に近い',
     'alm.cause.relay_quota_warning':
       '今月のクラウド中継の通信量が 80% に達したか、上限を超えて速度制限中です',
@@ -3449,17 +3343,17 @@ const I18N = {
     'alm.cause.relay_cert_unexpected':
       '証明書の透明性ログに、このコンピューターの鍵ではない中継アドレスの証明書が見つかりました。誰かがこのサイトになりすましている可能性があります',
     'alm.solution.relay_cert_unexpected':
-      '当面は外部からログインしないでください。このコンピューターで設定 → リモートアクセスからアドレスを変更し、クラウドサーバーの管理者に確認を依頼してください。アラートの詳細に crt.sh の証明書番号があります',
+      '当面は外部からログインしないでください。このコンピューターで設定 → リモートログインからアドレスを変更し、クラウドサーバーの管理者に確認を依頼してください。アラートの詳細に crt.sh の証明書番号があります',
     'alm.type.relay_pin_mismatch': 'リモートサイトの証明書の鍵が変わりました',
     'alm.cause.relay_pin_mismatch':
       'クラウド中継経由のサイトが、ペアリング時に記録したものと違う証明書の鍵を提示しました。なりすまし防止のため、このサイトへの接続を止めました',
     'alm.solution.relay_pin_mismatch':
-      'サイト本体の 設定 → リモートアクセス で現在の鍵のフィンガープリントを確認してください。デバイスグループ一覧に表示された新しいフィンガープリントと一致する場合（サイトを再インストールした等）だけ「確認して信頼」を押してください。一致しなければ信頼せず、サイトの管理者に連絡してください',
+      'サイト本体の 設定 → リモートログイン で現在の鍵のフィンガープリントを確認してください。デバイスグループ一覧に表示された新しいフィンガープリントと一致する場合（サイトを再インストールした等）だけ「確認して信頼」を押してください。一致しなければ信頼せず、サイトの管理者に連絡してください',
     'alm.type.remote_config_changed': '外部から設定が変更されました',
     'alm.cause.remote_config_changed':
-      'ローカルネットワークの外から（ログインした管理者またはペアリングしたクライアントが）このコンピューターの設定を変更しました',
+      'ローカルネットワークの外から（ログイン中のブラウザーまたはペアリングしたクライアントが）このコンピューターの設定を変更しました',
     'alm.solution.remote_config_changed':
-      '自分やペアリングしたコンピューターによる変更でない場合は、設定 › リモートアクセスで監査ログを確認し、該当クライアントまたはすべてのデバイスをサインアウトして、管理者パスワードを変更してください。',
+      '自分やペアリングしたコンピューターによる変更でない場合は、設定 → リモートログイン で履歴を確認し、API トークンを再生成してください。すべてのクライアントがログアウトされます',
     pb_title: 'ネットワークプローブ',
     pb_sub:
       'このサーバーのネットワークから一定間隔で能動的に検査します。公開 Ping がすべて失敗、LAN Ping が失敗、またはデュアル DNS が失敗し、3 回連続するとアラートを発生させます。',
@@ -3597,69 +3491,23 @@ const I18N = {
     saved: '設定を保存しました',
     save_failed: '保存に失敗しました',
     'auth.loopbackOnly': 'この操作はこのマシンからのみ実行できます',
-    'auth.tokenRequired': 'Agent モードが有効です。この操作には Agent トークンが必要です',
+    'auth.tokenRequired': 'API トークンが正しくないか、更新されています',
     'auth.loginRequired': 'ログインしてください',
-    'auth.stepUpRequired': 'この変更には認証アプリの新しいコードが必要です',
-    'auth.invalidCredentials': 'ユーザー名、パスワード、またはコードが正しくありません',
-    'auth.locked':
-      '外部からのログイン失敗が多すぎるため、外部からのログインを一時的にロックしました。しばらくしてから再試行するか、このコンピューターまたは LAN 内からログインしてください',
     'auth.rateLimited': '試行回数が多すぎます。しばらくしてから再試行してください',
     'auth.httpsRequired': '外部からのログインには HTTPS 接続が必要です',
-    'auth.noAccount': '先に管理者アカウントを設定してください',
-    'auth.badUsername': 'ユーザー名は 1〜64 文字で、前後の空白、コロン、制御文字は使えません',
-    'auth.passwordTooShort': 'パスワードは 10 文字以上必要です',
-    'auth.enrollExpired': '登録の有効期限が切れました。最初からやり直してください',
-    'auth.passwordMismatch': 'パスワードが一致しません',
-    'auth.loginExpired': 'ログインの有効期限が切れました。パスワードを再入力してください',
-    ra_title: 'リモートアクセス',
+    ra_title: 'リモートログイン',
     ra_desc:
-      '管理者アカウントを設定し、Google Authenticator を登録します。外部からはパスワードとコードでログインします。',
-    ra_account: '管理者アカウント',
-    ra_account_sub:
-      '管理者アカウントは 1 つだけで、DishyWarden を実行しているコンピューターでのみ設定できます。',
-    ra_ready: '有効',
-    ra_no_totp: '認証アプリ未登録',
-    ra_not_set: '未設定',
+      'オンにすると API トークンが自動で作成されます。外部からこのページを開くときや、別の DishyWarden を接続するときに使います。',
     ra_local_only:
-      'アカウントと認証アプリは DishyWarden を実行しているコンピューターでのみ変更できます。',
-    ra_username: 'ユーザー名',
-    ra_password: 'パスワード',
-    ra_password2: 'パスワード（確認）',
-    ra_password_hint:
-      '10 文字以上。パスワードを変更すると、ログイン中のすべての端末がログアウトされます。',
-    ra_change: 'アカウントを変更',
-    ra_create: 'アカウントを作成',
-    ra_delete: 'アカウントを削除',
-    ra_change_confirm: 'ログイン中のすべての端末がログアウトされます。続けますか？',
-    ra_delete_confirm:
-      'アカウントを削除すると外部からログインできなくなり、ログイン中のすべての端末がログアウトされます。削除しますか？',
-    ra_deleted: 'アカウントを削除しました',
-    ra_totp: 'Google Authenticator',
-    ra_totp_bound: '登録済み · 残りの回復コード {n} 個',
-    ra_totp_none: '未登録です。外部からのログインに必要です。',
-    ra_bind: '登録',
-    ra_rebind: '再登録',
-    ra_rebind_confirm:
-      '古い認証アプリと回復コードは使えなくなり、ログイン中のすべての端末がログアウトされます。続けますか？',
-    ra_scan: 'Google Authenticator で QR コードを読み取ってください。',
-    ra_manual_key: '読み取れない場合は、このキーを手動で入力してください：',
-    ra_enter_code: '認証アプリに表示される 6 桁のコードを入力',
-    ra_verify: '確認',
-    ra_recovery_title: '回復コード（この一度だけ表示）',
-    ra_recovery_hint:
-      'スマートフォンを紛失したときは、コードの代わりに回復コードでログインできます。各コードは 1 回だけ使えます。ダウンロードするか書き留めて、安全に保管してください。',
-    ra_recovery_download: '回復コードをダウンロード',
-    ra_recovery_saved: '保存しました',
-    ra_recovery_file_head:
-      'DishyWarden 回復コード。各コードは 1 回だけ使えます。安全に保管してください。',
+      'リモートログインと API トークンは、DishyWarden が動いているコンピューターでのみ設定できます。',
     ra_lan_hint:
       'LAN 内からはログイン不要です（Agent モードが有効な場合を除く）。HOST を 0.0.0.0 にすると、LAN 内のどの端末からもこのサーバーを管理できます。',
-    ra_sessions: 'ログイン中の端末',
+    ra_sessions: 'リモートクライアント',
     ra_signout_all: 'すべてログアウト',
-    ra_signout_all_confirm: 'ログイン中のすべての端末をログアウトしますか？',
-    ra_signed_out_all: 'すべての端末をログアウトしました',
-    ra_no_sessions: 'ログイン中の端末はありません',
-    ra_col_device: '端末',
+    ra_signout_all_confirm:
+      'すべてのクライアントをログアウトしますか？再ログインには API トークンが必要です。',
+    ra_signed_out_all: 'すべてのクライアントをログアウトしました',
+    ra_no_sessions: 'ログイン中のクライアントはありません',
     ra_col_ip: 'IP アドレス',
     ra_col_signed_in: 'ログイン日時',
     ra_col_last_seen: '最終アクティブ',
@@ -3674,19 +3522,11 @@ const I18N = {
     ra_zone_lan: 'LAN',
     ra_zone_remote: 'インターネット',
     ra_sign_out: 'ログアウト',
-    ra_stepup_title: '確認が必要です',
-    ra_stepup_hint:
-      '外部から設定を変更する前に、認証アプリに表示されている現在のコードを入力してください。確認後 10 分間は再入力不要です。',
-    ra_code: 'コード',
     ra_login_title: 'ログイン',
-    ra_next: '次へ',
     ra_sign_in: 'ログイン',
     ra_remember: 'この端末で 7 日間ログインしたままにする',
-    ra_enter_recovery: '回復コードを入力',
-    ra_use_code: '認証アプリのコードを使う',
-    ra_use_recovery: '回復コードを使う',
     ra_login_not_set:
-      'この DishyWarden ではリモートログインが設定されていません。実行しているコンピューターで「設定 → リモートアクセス」を開き、アカウントを作成して認証アプリを登録してください。',
+      'この DishyWarden ではリモートログインがオフです。動作しているコンピューターの 設定 → リモートログイン でオンにしてください。',
     ra_login_lan_hint: 'Agent モードが有効なため、LAN 内からもログインが必要です。',
     ra_ev_login: 'ログイン成功',
     ra_ev_login_failed: 'ログイン失敗',
@@ -3702,14 +3542,12 @@ const I18N = {
     ra_ev_relay_on: 'クラウド中継オン',
     ra_ev_relay_off: 'クラウド中継オフ',
     ra_ev_relay_rotate: '中継アドレス変更',
-    ra_relay: 'クラウドサーバー経由のリモートアクセス',
+    ra_relay: 'クラウドサーバー経由の接続',
     ra_relay_sub:
       'グローバル IP やポート転送は不要です。クラウドサーバーは暗号化されたデータを中継するだけで内容は読めません。証明書の秘密鍵はこのコンピューターにだけあります。',
-    ra_relay_local_only: 'このサービスを実行しているコンピューターでのみオン／オフできます。',
-    ra_relay_need_account:
-      '管理者アカウントと認証アプリがまだ設定されていません：外部からはログインできません。',
     ra_relay_state: '状態',
     ra_relay_st_off: 'オフ',
+    ra_relay_st_waiting: '待機中',
     ra_relay_st_online: '接続済み',
     ra_relay_st_connecting: '接続中',
     ra_relay_st_retrying: '切断、再試行中',
@@ -3725,8 +3563,6 @@ const I18N = {
     ra_relay_rotate_confirm:
       '新しいアドレスにしますか？古いアドレスはすぐに使えなくなり、ブックマークやペアリング済みクライアントの更新が必要です。',
     ra_relay_rotated: 'アドレスを変更しました',
-    ra_relay_off_confirm:
-      'オフにすると外部からこのコンピューターのサービスにアクセスできなくなります。オフにしますか？',
     ra_relay_copied: 'アドレスをコピーしました',
     ra_relay_copy_failed: 'コピーできませんでした',
     'relay.noDevice': 'アンテナがまだ応答していません：登録には gRPC で一度応答する必要があります',
@@ -3782,27 +3618,19 @@ const I18N = {
     'connTest.sug.agentKeyRevoked':
       'サイトがこのコンピューターの認証情報を受け付けなくなりました（失効または期限切れ）。デバイスグループを編集してペアリングし直してください',
     'connTest.sug.relaySiteOffline':
-      'クラウド中継には届きますが、サイトが中継に接続していません。サイトがオンラインか、リモートアクセスがオンかを確認してください',
+      'クラウド中継には届きますが、サイトが中継に接続していません。サイトがオンラインか、リモートログインがオンかを確認してください',
     'connTest.sug.agentCertUntrusted':
-      'サイトの証明書が信頼できません（未発行または期限切れ）。サイトの 設定 → リモートアクセス で証明書の状態を確認してください',
+      'サイトの証明書が信頼できません（未発行または期限切れ）。サイトの 設定 → リモートログイン で証明書の状態を確認してください',
     ra_relay_spki: '証明書の鍵のフィンガープリント（クライアントのペアリング時に照合）：',
-    ra_keys: 'ペアリング済みのクライアント',
-    ra_keys_hint:
-      'クラウド中継経由でこのサイトを読む他の DishyWarden です。失効はすぐに有効になり、接続中のライブ更新も 1 分以内に切断されます。',
-    ra_keys_empty: 'ペアリング済みのクライアントはまだありません',
     ra_col_client: 'クライアント',
     ra_col_scope: '権限',
-    ra_col_paired: 'ペアリング日時',
-    ra_col_last_used: '最終使用',
     ra_col_expires: '有効期限',
-    ra_key_revoked: '失効',
-    ra_key_expired: '期限切れ',
     ra_key_never: '無期限',
     ra_scope_admin: '閲覧と設定変更',
     ra_scope_read: '読み取りのみ',
     ra_key_revoke_confirm:
-      'クライアント「{name}」を失効させますか？すぐにアクセスできなくなり、再度ペアリングが必要になります。',
-    ra_key_revoked_done: '失効させました',
+      'クライアント「{name}」をログアウトしますか？すぐにアクセスできなくなり、API トークンでの再ペアリングが必要です。',
+    ra_key_revoked_done: 'クライアントをログアウトしました',
     ra_ev_paired: 'クライアントをペアリング',
     ra_ev_key_revoked: 'クライアントを失効',
     pair_mode: '接続方法',
@@ -3813,17 +3641,15 @@ const I18N = {
     pair_scope: '権限',
     pair_again: 'ペアリングし直す',
     pair_intro:
-      'サイトの中継アドレス（サイト本体の 設定 → リモートアクセス からコピーできます）を入力し、サイトの管理者アカウントと認証アプリでペアリングします。',
+      'サイトのアドレスと API トークンを入力します。どちらもサイト本体の 設定 → リモートログイン からコピーできます。',
     pair_url: 'サイトのアドレス',
     pair_check: '証明書を確認',
     pair_issuer: '発行者',
     pair_valid_to: '有効期限',
     pair_not_enrolled:
-      'このサイトには認証アプリ付きの管理者アカウントがまだないため、ペアリングできません。先にサイト本体で設定してください。',
+      'このサイトはリモートログインがオフか、バージョンが古いためペアリングできません。先にサイト本体を更新してオンにしてください。',
     pair_confirm_pin: '確認しました：このフィンガープリントはサイトの設定ページの表示と一致します',
-    pair_code: 'コード',
-    pair_allow_admin:
-      'このコンピューターからサイトの設定変更を許可する（変更のたびにコードが必要です）',
+    pair_allow_admin: 'このコンピューターからサイトの設定変更を許可する',
     pair_no_expiry: '無期限にする（既定は 1 年）',
     pair_do: 'ペアリング',
     pair_done:
@@ -3838,7 +3664,7 @@ const I18N = {
     pair_pin_changed: '証明書の鍵が変わりました',
     pair_trust: '確認して信頼',
     pair_trust_confirm:
-      'サイト「{name}」が現在提示している鍵のフィンガープリント：\n\n{pin}\n\nサイト本体の 設定 → リモートアクセス と照合し、完全に一致する場合だけ OK を押してください。',
+      'サイト「{name}」が現在提示している鍵のフィンガープリント：\n\n{pin}\n\nサイト本体の 設定 → リモートログイン と照合し、完全に一致する場合だけ OK を押してください。',
     pair_trusted: '信頼し直しました',
     pair_live_on: 'ライブ更新：接続中',
     pair_live_off: 'ライブ更新：未接続（ポーリングで取得）',
@@ -3850,15 +3676,10 @@ const I18N = {
     site_loading: 'サイトに接続しています…',
     site_retry: '再試行',
     site_note: '保存するとすぐにサイトに反映され、変更ごとにサイトの監査ログに記録されます。',
-    site_stepup_until: 'サイトのコード認証は {time} まで有効です。',
-    site_stepup_needed: '変更にはサイトの認証アプリのコードが必要です。認証後 10 分間有効です。',
     site_read_only:
       'このペアリングは表示のみで、サイトの設定は変更できません。変更するには、「このコンピューターからサイトの設定変更を許可する」にチェックを入れてデバイスグループを再ペアリングしてください。',
-    site_stepup_hint:
-      'サイト「{name}」の管理者の認証アプリに表示される 6 桁のコードを入力してください。',
     'site.notAllowed': 'サイト設定ビューからは変更できない項目です',
     'site.notPaired': 'このデバイスグループはクラウドリレー経由でサイトとペアリングされていません',
-    'site.stepUpRequired': 'サイトがコードを求めています',
     ra_ev_config_changed: '外部から設定を変更',
     NETWORK: '監視サービスに接続できません',
     notify_preset_applied: 'ルーティングプリセットを適用しました',
@@ -3907,6 +3728,27 @@ const I18N = {
     'validation.notifyTemplateJson': 'Webhook テンプレートの出力が有効な JSON ではありません',
     'sat.needLatLon': '緯度と経度を入力してください',
     'cal.noAlignmentData': '校正データがありません',
+    'auth.invalidToken': 'API トークンが正しくありません',
+    'auth.remoteOff': 'この DishyWarden ではリモートログインがオフです',
+    'relay.notOpen':
+      'クラウドサーバーの中継はまだ提供されていないため、クラウド経由のアドレスはありません。LAN や HTTPS リバースプロキシからのログインは使えます。提供が始まると自動で接続します',
+    ra_enable_sub:
+      'クラウドサーバー経由の接続も用意するため、グローバル IP は不要です。DishyWarden が動いているコンピューターでのみ切り替えできます。',
+    ra_off_confirm:
+      '外部からログインできなくなり、外部のクライアントもアクセスできなくなります。再度オンにしてもトークンは変わりません。オフにしますか？',
+    ra_token: 'API トークン',
+    ra_regen_confirm:
+      '古いトークンはすぐに無効になり、すべてのクライアントがログアウトされます。新しいトークンで再ログインが必要です。更新しますか？',
+    ra_agent_label: 'LAN からのアクセスにもトークンを要求（Agent モード）',
+    ra_agent_sub:
+      'オンにすると LAN 内のブラウザーもログインが必要になり、LAN 内の他の DishyWarden はこのトークンで直接接続できます。',
+    ra_col_kind: '種類',
+    ra_kind_browser: 'ブラウザー',
+    ra_login_token_hint:
+      'トークンは DishyWarden が動いているコンピューターの 設定 → リモートログイン で確認できます。',
+    ra_ev_remote_on: 'リモートログインをオン',
+    ra_ev_remote_off: 'リモートログインをオフ',
+    ra_ev_token_new: '新しい API トークン',
   },
 
   ko: {
@@ -4191,16 +4033,13 @@ const I18N = {
     data_perm: '데이터 권한 설정',
     access_level: '접근 레벨',
     token_auth: 'API 토큰 인증 활성화',
-    tok_title: 'API 토큰 관리',
     tok_active: '활성',
     tok_show: '표시',
     tok_hide: '숨기기',
     tok_copy: '복사',
     tok_regen: '재생성',
     tok_hint:
-      '토큰은 민감한 자격 증명입니다. 기본적으로 시작과 끝만 표시됩니다. 재생성하면 이전 토큰이 즉시 무효화됩니다. 안전하게 보관하세요.',
-    agent_mode_desc:
-      '에이전트 모드를 활성화하면 이 서버가 원격 에이전트로 작동합니다. 비-로컬호스트 요청에는 토큰 인증이 필요합니다.',
+      '토큰이 있으면 데이터를 보고 설정을 바꿀 수 있으니 비밀번호처럼 보관하세요. 앞뒤 일부만 표시됩니다.',
     token_copied: '토큰이 클립보드에 복사되었습니다',
     token_regenerated: '토큰이 재생성되었습니다. 이전 토큰은 무효화되었습니다.',
     retention: '이력 데이터 보존 설정',
@@ -4742,24 +4581,24 @@ const I18N = {
     'alm.solution.lan_unreachable':
       '해당 장치(라우터, 게이트웨이 등)의 전원과 케이블을 확인하고, 이 기기가 같은 LAN에 연결되어 있는지 확인하세요',
     'alm.type.remote_login': '인터넷에서 로그인',
-    'alm.cause.remote_login': '로컬 네트워크 외부에서 관리자 계정으로 로그인했습니다',
+    'alm.cause.remote_login': '로컬 네트워크 외부에서 API 토큰으로 로그인했습니다',
     'alm.solution.remote_login':
-      '본인이 아니라면 즉시 이 컴퓨터에서 비밀번호를 바꾸고 인증 앱을 다시 등록하세요. 모든 기기가 로그아웃됩니다',
+      '본인이 아니라면 즉시 이 컴퓨터의 설정 → 원격 로그인에서 API 토큰을 다시 생성하세요. 모든 클라이언트가 로그아웃됩니다',
     'alm.type.remote_login_failed_burst': '인터넷에서 로그인 실패 반복',
     'alm.cause.remote_login_failed_burst':
-      '외부 로그인이 연속으로 실패하여 원격 로그인이 일시적으로 잠겼습니다',
+      '외부에서 잘못된 API 토큰으로 로그인이 연속 실패했습니다',
     'alm.solution.remote_login_failed_burst':
-      '본인이 아니라면 누군가 비밀번호를 추측하고 있습니다. 설정 → 원격 접근에서 로그인 기록을 확인하고 필요하면 더 강한 비밀번호로 바꾸세요. 이 컴퓨터와 LAN 로그인은 잠기지 않습니다',
+      '본인이 아니라면 누군가 로그인을 시도하고 있습니다. 토큰은 추측하기에 너무 길고 주소별 시도 횟수도 제한됩니다. 설정 → 원격 로그인에서 로그인 기록을 확인하고 필요 없으면 끄세요',
     'alm.type.relay_tunnel_down': '클라우드 중계 터널 끊김',
     'alm.cause.relay_tunnel_down':
-      '원격 접속이 켜져 있지만 클라우드 서버와의 터널이 5분 넘게 끊겨 외부에서 접속할 수 없습니다',
+      '원격 로그인이 켜져 있지만 클라우드 서버와의 터널이 5분 넘게 끊겨 외부에서 접속할 수 없습니다',
     'alm.solution.relay_tunnel_down':
-      '이 컴퓨터가 인터넷에 연결되어 있는지, 클라우드 서버가 정상인지 확인하세요. 설정 → 원격 접속에서 상태와 오류를 볼 수 있습니다. 터널은 자동으로 다시 연결됩니다',
+      '이 컴퓨터가 인터넷에 연결되어 있는지, 클라우드 서버가 정상인지 확인하세요. 설정 → 원격 로그인에서 상태와 오류를 볼 수 있습니다. 터널은 자동으로 다시 연결됩니다',
     'alm.type.relay_cert_error': '중계 인증서 발급 실패',
     'alm.cause.relay_cert_error':
       '중계 주소의 인증서 발급 또는 갱신에 실패했거나, 인증서 만료까지 7일이 남지 않았습니다',
     'alm.solution.relay_cert_error':
-      '설정 → 원격 접속에서 원인을 확인하세요. 인증 기관이 접근하지 못했다면 터널이 연결되어 있고 클라우드 서버의 *.relay DNS가 정상(프록시 끔)인지 확인한 뒤 "지금 인증서 받기"를 누르세요',
+      '설정 → 원격 로그인에서 원인을 확인하세요. 인증 기관이 접근하지 못했다면 터널이 연결되어 있고 클라우드 서버의 *.relay DNS가 정상(프록시 끔)인지 확인한 뒤 "지금 인증서 받기"를 누르세요',
     'alm.type.relay_quota_warning': '중계 트래픽 한도 임박',
     'alm.cause.relay_quota_warning':
       '이번 달 클라우드 중계 트래픽이 80%에 도달했거나, 한도를 넘어 속도가 제한되었습니다',
@@ -4769,17 +4608,17 @@ const I18N = {
     'alm.cause.relay_cert_unexpected':
       '인증서 투명성 로그에 이 컴퓨터의 키가 아닌 중계 주소 인증서가 있습니다. 누군가 이 사이트를 사칭하고 있을 수 있습니다',
     'alm.solution.relay_cert_unexpected':
-      '당분간 외부에서 로그인하지 마세요. 이 컴퓨터의 설정 → 원격 접속에서 주소를 바꾸고 클라우드 서버 관리자에게 확인을 요청하세요. 알림 상세에 crt.sh 인증서 번호가 있습니다',
+      '당분간 외부에서 로그인하지 마세요. 이 컴퓨터의 설정 → 원격 로그인에서 주소를 바꾸고 클라우드 서버 관리자에게 확인을 요청하세요. 알림 상세에 crt.sh 인증서 번호가 있습니다',
     'alm.type.relay_pin_mismatch': '원격 사이트의 인증서 키가 바뀌었습니다',
     'alm.cause.relay_pin_mismatch':
       '클라우드 중계로 연결한 사이트가 페어링 때 기록한 것과 다른 인증서 키를 제시했습니다. 사칭을 막기 위해 이 사이트에 연결하지 않습니다',
     'alm.solution.relay_pin_mismatch':
-      '사이트 컴퓨터의 설정 → 원격 접속에서 현재 키 지문을 확인하세요. 장치 그룹 목록에 표시된 새 지문과 같을 때만(사이트를 다시 설치한 경우 등) "확인 후 신뢰"를 누르세요. 다르면 신뢰하지 말고 사이트 관리자에게 연락하세요',
+      '사이트 컴퓨터의 설정 → 원격 로그인에서 현재 키 지문을 확인하세요. 장치 그룹 목록에 표시된 새 지문과 같을 때만(사이트를 다시 설치한 경우 등) "확인 후 신뢰"를 누르세요. 다르면 신뢰하지 말고 사이트 관리자에게 연락하세요',
     'alm.type.remote_config_changed': '외부에서 설정이 변경됨',
     'alm.cause.remote_config_changed':
-      '로컬 네트워크 밖에서(로그인한 관리자 또는 페어링된 클라이언트가) 이 컴퓨터의 설정을 변경했습니다',
+      '로컬 네트워크 밖에서(로그인한 브라우저 또는 페어링된 클라이언트가) 이 컴퓨터의 설정을 변경했습니다',
     'alm.solution.remote_config_changed':
-      '본인이나 페어링한 컴퓨터가 변경한 것이 아니라면 설정 › 원격 접근에서 감사 로그를 확인하고, 해당 클라이언트 또는 모든 기기를 로그아웃한 뒤 관리자 비밀번호를 변경하세요.',
+      '본인이나 페어링한 컴퓨터가 변경한 것이 아니라면 설정 → 원격 로그인에서 기록을 확인하고 API 토큰을 다시 생성하세요. 모든 클라이언트가 로그아웃됩니다',
     pb_title: '네트워크 프로브',
     pb_sub:
       '이 서버의 네트워크에서 일정 간격으로 능동 검사를 수행합니다. 공용 Ping이 모두 실패하거나, LAN Ping 또는 이중 DNS가 3회 연속 실패하면 알림이 발생합니다.',
@@ -4915,67 +4754,23 @@ const I18N = {
     saved: '설정을 저장했습니다',
     save_failed: '저장하지 못했습니다',
     'auth.loopbackOnly': '이 작업은 이 컴퓨터에서만 할 수 있습니다',
-    'auth.tokenRequired': 'Agent 모드가 켜져 있습니다. 이 작업에는 Agent 토큰이 필요합니다',
+    'auth.tokenRequired': 'API 토큰이 올바르지 않거나 변경되었습니다',
     'auth.loginRequired': '로그인하세요',
-    'auth.stepUpRequired': '이 변경에는 인증 앱의 새 코드가 필요합니다',
-    'auth.invalidCredentials': '사용자 이름, 비밀번호 또는 코드가 올바르지 않습니다',
-    'auth.locked':
-      '외부에서 로그인 실패가 너무 많아 외부 로그인이 일시적으로 잠겼습니다. 잠시 후 다시 시도하거나 이 컴퓨터 또는 LAN에서 로그인하세요',
     'auth.rateLimited': '시도 횟수가 너무 많습니다. 잠시 후 다시 시도하세요',
     'auth.httpsRequired': '외부에서 로그인하려면 HTTPS 연결이 필요합니다',
-    'auth.noAccount': '먼저 관리자 계정을 설정하세요',
-    'auth.badUsername': '사용자 이름은 1~64자이며 앞뒤 공백, 콜론, 제어 문자를 쓸 수 없습니다',
-    'auth.passwordTooShort': '비밀번호는 10자 이상이어야 합니다',
-    'auth.enrollExpired': '등록 시간이 초과되었습니다. 처음부터 다시 하세요',
-    'auth.passwordMismatch': '비밀번호가 일치하지 않습니다',
-    'auth.loginExpired': '로그인 시간이 초과되었습니다. 비밀번호를 다시 입력하세요',
-    ra_title: '원격 접근',
+    ra_title: '원격 로그인',
     ra_desc:
-      '관리자 계정을 설정하고 Google Authenticator를 등록합니다. 외부에서는 비밀번호와 코드로 로그인합니다.',
-    ra_account: '관리자 계정',
-    ra_account_sub:
-      '관리자 계정은 하나뿐이며 DishyWarden이 실행되는 컴퓨터에서만 설정할 수 있습니다.',
-    ra_ready: '사용 중',
-    ra_no_totp: '인증 앱 미등록',
-    ra_not_set: '미설정',
-    ra_local_only: '계정과 인증 앱은 DishyWarden이 실행되는 컴퓨터에서만 변경할 수 있습니다.',
-    ra_username: '사용자 이름',
-    ra_password: '비밀번호',
-    ra_password2: '비밀번호 확인',
-    ra_password_hint: '10자 이상. 비밀번호를 바꾸면 로그인된 모든 기기가 로그아웃됩니다.',
-    ra_change: '계정 변경',
-    ra_create: '계정 만들기',
-    ra_delete: '계정 삭제',
-    ra_change_confirm: '로그인된 모든 기기가 로그아웃됩니다. 계속할까요?',
-    ra_delete_confirm:
-      '계정을 삭제하면 외부에서 로그인할 수 없고 로그인된 모든 기기가 로그아웃됩니다. 삭제할까요?',
-    ra_deleted: '계정을 삭제했습니다',
-    ra_totp: 'Google Authenticator',
-    ra_totp_bound: '등록됨 · 복구 코드 {n}개 남음',
-    ra_totp_none: '등록되지 않았습니다. 외부 로그인에 필요합니다.',
-    ra_bind: '등록',
-    ra_rebind: '다시 등록',
-    ra_rebind_confirm:
-      '기존 인증 앱과 복구 코드는 더 이상 쓸 수 없고 로그인된 모든 기기가 로그아웃됩니다. 계속할까요?',
-    ra_scan: 'Google Authenticator로 QR 코드를 스캔하세요.',
-    ra_manual_key: '스캔할 수 없으면 이 키를 직접 입력하세요:',
-    ra_enter_code: '인증 앱에 표시된 6자리 코드 입력',
-    ra_verify: '확인',
-    ra_recovery_title: '복구 코드 (이번 한 번만 표시)',
-    ra_recovery_hint:
-      '휴대폰을 잃어버리면 앱 코드 대신 복구 코드로 로그인할 수 있습니다. 각 코드는 한 번만 쓸 수 있습니다. 다운로드하거나 적어서 안전하게 보관하세요.',
-    ra_recovery_download: '복구 코드 다운로드',
-    ra_recovery_saved: '저장했습니다',
-    ra_recovery_file_head:
-      'DishyWarden 복구 코드. 각 코드는 한 번만 쓸 수 있습니다. 안전하게 보관하세요.',
+      '켜면 API 토큰이 자동으로 만들어집니다. 외부에서 이 페이지를 열거나 다른 DishyWarden을 연결할 때 이 토큰으로 로그인합니다.',
+    ra_local_only:
+      '원격 로그인과 API 토큰은 DishyWarden이 실행 중인 컴퓨터에서만 설정할 수 있습니다.',
     ra_lan_hint:
       'LAN에서는 로그인이 필요 없습니다(Agent 모드가 켜진 경우 제외). HOST를 0.0.0.0으로 설정하면 LAN의 모든 기기가 이 서버를 관리할 수 있습니다.',
-    ra_sessions: '로그인된 기기',
+    ra_sessions: '원격 클라이언트',
     ra_signout_all: '모두 로그아웃',
-    ra_signout_all_confirm: '로그인된 모든 기기를 로그아웃할까요?',
-    ra_signed_out_all: '모든 기기를 로그아웃했습니다',
-    ra_no_sessions: '로그인된 기기가 없습니다',
-    ra_col_device: '기기',
+    ra_signout_all_confirm:
+      '모든 클라이언트를 로그아웃할까요? 다시 로그인하려면 API 토큰이 필요합니다.',
+    ra_signed_out_all: '모든 클라이언트가 로그아웃되었습니다',
+    ra_no_sessions: '로그인된 클라이언트가 없습니다',
     ra_col_ip: 'IP 주소',
     ra_col_signed_in: '로그인 시각',
     ra_col_last_seen: '최근 활동',
@@ -4990,19 +4785,11 @@ const I18N = {
     ra_zone_lan: 'LAN',
     ra_zone_remote: '인터넷',
     ra_sign_out: '로그아웃',
-    ra_stepup_title: '확인 필요',
-    ra_stepup_hint:
-      '외부에서 설정을 바꾸기 전에 인증 앱에 지금 표시된 코드를 입력하세요. 확인 후 10분 동안은 다시 묻지 않습니다.',
-    ra_code: '코드',
     ra_login_title: '로그인',
-    ra_next: '다음',
     ra_sign_in: '로그인',
     ra_remember: '이 기기에서 7일 동안 로그인 유지',
-    ra_enter_recovery: '복구 코드 입력',
-    ra_use_code: '앱 코드 사용',
-    ra_use_recovery: '복구 코드 사용',
     ra_login_not_set:
-      '이 DishyWarden에는 원격 로그인이 설정되지 않았습니다. 실행 중인 컴퓨터에서 설정 → 원격 접근을 열어 계정을 만들고 인증 앱을 등록하세요.',
+      '이 DishyWarden은 원격 로그인이 꺼져 있습니다. 실행 중인 컴퓨터의 설정 → 원격 로그인에서 켜세요.',
     ra_login_lan_hint: 'Agent 모드가 켜져 있어 LAN에서도 로그인이 필요합니다.',
     ra_ev_login: '로그인 성공',
     ra_ev_login_failed: '로그인 실패',
@@ -5018,14 +4805,12 @@ const I18N = {
     ra_ev_relay_on: '클라우드 중계 켜짐',
     ra_ev_relay_off: '클라우드 중계 꺼짐',
     ra_ev_relay_rotate: '중계 주소 변경',
-    ra_relay: '클라우드 서버를 통한 원격 접속',
+    ra_relay: '클라우드 서버 경로',
     ra_relay_sub:
       '공인 IP나 포트 포워딩이 필요 없습니다. 클라우드 서버는 암호화된 데이터를 전달만 하며 내용을 볼 수 없습니다. 인증서 개인 키는 이 컴퓨터에만 있습니다.',
-    ra_relay_local_only: '이 서비스를 실행하는 컴퓨터에서만 켜고 끌 수 있습니다.',
-    ra_relay_need_account:
-      '관리자 계정과 인증 앱이 아직 설정되지 않았습니다: 외부에서 로그인할 수 없습니다.',
     ra_relay_state: '상태',
     ra_relay_st_off: '꺼짐',
+    ra_relay_st_waiting: '대기 중',
     ra_relay_st_online: '연결됨',
     ra_relay_st_connecting: '연결 중',
     ra_relay_st_retrying: '연결 끊김, 재시도 중',
@@ -5041,7 +4826,6 @@ const I18N = {
     ra_relay_rotate_confirm:
       '새 주소로 바꿀까요? 이전 주소는 즉시 사용할 수 없게 되며, 북마크와 페어링된 클라이언트를 업데이트해야 합니다.',
     ra_relay_rotated: '주소가 변경되었습니다',
-    ra_relay_off_confirm: '끄면 외부에서 이 컴퓨터의 서비스에 접속할 수 없습니다. 끌까요?',
     ra_relay_copied: '주소가 복사되었습니다',
     ra_relay_copy_failed: '복사 실패',
     'relay.noDevice': '안테나가 아직 응답하지 않았습니다: 등록하려면 gRPC로 한 번 응답해야 합니다',
@@ -5096,27 +4880,19 @@ const I18N = {
     'connTest.sug.agentKeyRevoked':
       '사이트가 이 컴퓨터의 자격 증명을 더 이상 받지 않습니다(취소 또는 만료). 장치 그룹을 편집해 다시 페어링하세요',
     'connTest.sug.relaySiteOffline':
-      '클라우드 중계에는 연결되지만 사이트가 중계에 연결되어 있지 않습니다. 사이트가 온라인인지, 원격 접속이 켜져 있는지 확인하세요',
+      '클라우드 중계에는 연결되지만 사이트가 중계에 연결되어 있지 않습니다. 사이트가 온라인인지, 원격 로그인이 켜져 있는지 확인하세요',
     'connTest.sug.agentCertUntrusted':
-      '사이트 인증서를 신뢰할 수 없습니다(아직 발급 전이거나 만료). 사이트의 설정 → 원격 접속에서 인증서 상태를 확인하세요',
+      '사이트 인증서를 신뢰할 수 없습니다(아직 발급 전이거나 만료). 사이트의 설정 → 원격 로그인에서 인증서 상태를 확인하세요',
     ra_relay_spki: '인증서 키 지문(클라이언트 페어링 때 대조): ',
-    ra_keys: '페어링된 클라이언트',
-    ra_keys_hint:
-      '클라우드 중계를 통해 이 사이트를 읽는 다른 DishyWarden입니다. 취소는 즉시 적용되며, 연결된 실시간 업데이트도 1분 안에 끊깁니다.',
-    ra_keys_empty: '페어링된 클라이언트가 아직 없습니다',
     ra_col_client: '클라이언트',
     ra_col_scope: '권한',
-    ra_col_paired: '페어링 시각',
-    ra_col_last_used: '마지막 사용',
     ra_col_expires: '만료',
-    ra_key_revoked: '취소됨',
-    ra_key_expired: '만료됨',
     ra_key_never: '만료 없음',
     ra_scope_admin: '보기 및 설정 변경',
     ra_scope_read: '읽기 전용',
     ra_key_revoke_confirm:
-      '클라이언트 "{name}"을(를) 취소할까요? 즉시 접근할 수 없게 되며 다시 페어링해야 합니다.',
-    ra_key_revoked_done: '취소했습니다',
+      '클라이언트 "{name}"을(를) 로그아웃할까요? 즉시 접근할 수 없으며 API 토큰으로 다시 페어링해야 합니다.',
+    ra_key_revoked_done: '클라이언트가 로그아웃되었습니다',
     ra_ev_paired: '클라이언트 페어링',
     ra_ev_key_revoked: '클라이언트 취소',
     pair_mode: '연결 방식',
@@ -5127,16 +4903,15 @@ const I18N = {
     pair_scope: '권한',
     pair_again: '다시 페어링',
     pair_intro:
-      '사이트의 중계 주소(사이트 컴퓨터의 설정 → 원격 접속에서 복사)를 입력하고, 사이트의 관리자 계정과 인증 앱으로 페어링하세요.',
+      '사이트 주소와 API 토큰을 입력하세요. 둘 다 사이트 컴퓨터의 설정 → 원격 로그인에서 복사할 수 있습니다.',
     pair_url: '사이트 주소',
     pair_check: '인증서 확인',
     pair_issuer: '발급자',
     pair_valid_to: '유효 기간',
     pair_not_enrolled:
-      '이 사이트에는 인증 앱이 연결된 관리자 계정이 아직 없어 페어링할 수 없습니다. 먼저 사이트 컴퓨터에서 설정하세요.',
+      '이 사이트는 원격 로그인이 꺼져 있거나 버전이 오래되어 페어링할 수 없습니다. 먼저 사이트에서 업데이트하고 켜세요.',
     pair_confirm_pin: '확인했습니다: 이 지문은 사이트 설정 페이지에 표시된 것과 같습니다',
-    pair_code: '코드',
-    pair_allow_admin: '이 컴퓨터에서 사이트 설정 변경 허용(변경할 때마다 코드 필요)',
+    pair_allow_admin: '이 컴퓨터에서 사이트 설정 변경 허용',
     pair_no_expiry: '만료 없음(기본은 1년 후 만료)',
     pair_do: '페어링',
     pair_done:
@@ -5151,7 +4926,7 @@ const I18N = {
     pair_pin_changed: '인증서 키가 바뀜',
     pair_trust: '확인 후 신뢰',
     pair_trust_confirm:
-      '사이트 "{name}"이(가) 지금 제시하는 키 지문:\n\n{pin}\n\n사이트 컴퓨터의 설정 → 원격 접속과 대조하고, 완전히 같을 때만 확인을 누르세요.',
+      '사이트 "{name}"이(가) 지금 제시하는 키 지문:\n\n{pin}\n\n사이트 컴퓨터의 설정 → 원격 로그인과 대조하고, 완전히 같을 때만 확인을 누르세요.',
     pair_trusted: '다시 신뢰했습니다',
     pair_live_on: '실시간 업데이트: 연결됨',
     pair_live_off: '실시간 업데이트: 연결 안 됨(폴링으로 대체)',
@@ -5163,15 +4938,10 @@ const I18N = {
     site_loading: '사이트에 연결하는 중…',
     site_retry: '다시 시도',
     site_note: '저장하면 즉시 사이트에 적용되며, 변경할 때마다 사이트의 감사 로그에 기록됩니다.',
-    site_stepup_until: '사이트 코드 인증은 {time}까지 유효합니다.',
-    site_stepup_needed:
-      '설정을 변경하려면 사이트 인증 앱의 코드가 필요합니다. 인증 후 10분 동안 유효합니다.',
     site_read_only:
       '이 페어링은 보기 전용이라 사이트 설정을 변경할 수 없습니다. 변경하려면 "이 컴퓨터에서 사이트 설정 변경 허용"을 선택하고 장치 그룹을 다시 페어링하세요.',
-    site_stepup_hint: '사이트 "{name}" 관리자의 인증 앱에 표시된 6자리 코드를 입력하세요.',
     'site.notAllowed': '사이트 설정 화면에서는 변경할 수 없는 항목입니다',
     'site.notPaired': '이 장치 그룹은 클라우드 릴레이를 통해 사이트와 페어링되지 않았습니다',
-    'site.stepUpRequired': '사이트에서 코드를 요구합니다',
     ra_ev_config_changed: '외부에서 설정 변경',
     NETWORK: '모니터 서비스에 연결할 수 없습니다',
     notify_preset_applied: '라우팅 프리셋을 적용했습니다',
@@ -5219,6 +4989,26 @@ const I18N = {
     'validation.notifyTemplateJson': 'Webhook 템플릿의 결과가 올바른 JSON이 아닙니다',
     'sat.needLatLon': '위도와 경도를 입력하세요',
     'cal.noAlignmentData': '보정 데이터가 없습니다',
+    'auth.invalidToken': 'API 토큰이 올바르지 않습니다',
+    'auth.remoteOff': '이 DishyWarden은 원격 로그인이 꺼져 있습니다',
+    'relay.notOpen':
+      '클라우드 서버의 중계가 아직 열리지 않아 클라우드 주소가 없습니다. LAN이나 HTTPS 리버스 프록시를 통한 로그인은 가능하며, 열리면 자동으로 연결됩니다',
+    ra_enable_sub:
+      '클라우드 서버 경로도 함께 준비하므로 공인 IP가 필요 없습니다. DishyWarden이 실행 중인 컴퓨터에서만 켜고 끌 수 있습니다.',
+    ra_off_confirm:
+      '외부에서 로그인할 수 없고 외부 클라이언트의 접근도 중단됩니다. 다시 켜도 토큰은 그대로입니다. 끌까요?',
+    ra_token: 'API 토큰',
+    ra_regen_confirm:
+      '이전 토큰은 즉시 무효화되고 모든 클라이언트가 로그아웃됩니다. 새 토큰으로 다시 로그인해야 합니다. 변경할까요?',
+    ra_agent_label: 'LAN 접근에도 토큰 요구(Agent 모드)',
+    ra_agent_sub:
+      '켜면 LAN의 브라우저도 로그인해야 하며, LAN의 다른 DishyWarden이 이 토큰으로 직접 연결할 수 있습니다.',
+    ra_col_kind: '유형',
+    ra_kind_browser: '브라우저',
+    ra_login_token_hint: '토큰은 DishyWarden이 실행 중인 컴퓨터의 설정 → 원격 로그인에 있습니다.',
+    ra_ev_remote_on: '원격 로그인 켬',
+    ra_ev_remote_off: '원격 로그인 끔',
+    ra_ev_token_new: '새 API 토큰',
   },
 
   vi: {
@@ -5504,16 +5294,13 @@ const I18N = {
     data_perm: 'Quyền dữ liệu',
     access_level: 'Mức truy cập',
     token_auth: 'Bật xác thực Token API',
-    tok_title: 'Quản lý Token API',
     tok_active: 'Đã bật',
     tok_show: 'Hiện',
     tok_hide: 'Ẩn',
     tok_copy: 'Sao chép',
     tok_regen: 'Tạo lại',
     tok_hint:
-      'Token là thông tin nhạy cảm — mặc định chỉ hiển thị đầu và cuối. Tạo lại sẽ vô hiệu hóa token cũ ngay lập tức; hãy lưu trữ an toàn.',
-    agent_mode_desc:
-      'Bật chế độ Agent để máy chủ này hoạt động như một Agent từ xa. Các yêu cầu không phải localhost sẽ cần xác thực token.',
+      'Ai có token đều xem được dữ liệu và đổi được cài đặt: hãy giữ như mật khẩu. Chỉ hiển thị phần đầu và cuối.',
     token_copied: 'Đã sao chép token vào clipboard',
     token_regenerated: 'Đã tạo lại token. Token cũ đã bị vô hiệu hóa.',
     retention: 'Cài đặt lưu trữ',
@@ -6067,24 +5854,24 @@ const I18N = {
     'alm.solution.lan_unreachable':
       'Kiểm tra nguồn và cáp của thiết bị đó (bộ định tuyến, cổng mạng…); xác nhận máy này vẫn ở cùng mạng nội bộ',
     'alm.type.remote_login': 'Đăng nhập từ Internet',
-    'alm.cause.remote_login': 'Có người đăng nhập tài khoản quản trị từ bên ngoài mạng cục bộ',
+    'alm.cause.remote_login': 'Có người đăng nhập bằng token API từ bên ngoài mạng cục bộ',
     'alm.solution.remote_login':
-      'Nếu không phải bạn, hãy đổi mật khẩu và liên kết lại ứng dụng xác thực trên máy này ngay; việc đó sẽ đăng xuất mọi thiết bị',
+      'Nếu không phải bạn, hãy tạo lại token API ngay trong Cài đặt → Đăng nhập từ xa trên máy này; việc đó đăng xuất mọi máy khách',
     'alm.type.remote_login_failed_burst': 'Đăng nhập từ Internet thất bại nhiều lần',
     'alm.cause.remote_login_failed_burst':
-      'Đăng nhập từ bên ngoài thất bại liên tiếp nhiều lần nên tạm thời bị khóa',
+      'Đăng nhập từ bên ngoài thất bại liên tiếp nhiều lần do sai token API',
     'alm.solution.remote_login_failed_burst':
-      'Nếu không phải bạn, có người đang đoán mật khẩu. Xem nhật ký đăng nhập trong Cài đặt → Truy cập từ xa và đổi mật khẩu mạnh hơn nếu cần. Đăng nhập trên máy này và trong LAN không bị khóa',
+      'Nếu không phải bạn, có người đang thử đăng nhập. Token quá dài để đoán và số lần thử theo địa chỉ bị giới hạn. Xem nhật ký trong Cài đặt → Đăng nhập từ xa và tắt nếu không cần',
     'alm.type.relay_tunnel_down': 'Mất đường hầm chuyển tiếp',
     'alm.cause.relay_tunnel_down':
-      'Truy cập từ xa đang bật nhưng đường hầm tới máy chủ đám mây đã mất hơn 5 phút: không thể truy cập từ bên ngoài',
+      'Đăng nhập từ xa đang bật nhưng đường hầm tới máy chủ đám mây đã mất hơn 5 phút: không thể truy cập từ bên ngoài',
     'alm.solution.relay_tunnel_down':
-      'Kiểm tra máy tính này có Internet và máy chủ đám mây còn chạy; xem trạng thái và lỗi trong Cài đặt → Truy cập từ xa. Đường hầm tự kết nối lại',
+      'Kiểm tra máy tính này có Internet và máy chủ đám mây còn chạy; xem trạng thái và lỗi trong Cài đặt → Đăng nhập từ xa. Đường hầm tự kết nối lại',
     'alm.type.relay_cert_error': 'Không lấy được chứng chỉ chuyển tiếp',
     'alm.cause.relay_cert_error':
       'Việc cấp hoặc gia hạn chứng chỉ cho địa chỉ chuyển tiếp thất bại, hoặc chứng chỉ sẽ hết hạn trong vòng 7 ngày',
     'alm.solution.relay_cert_error':
-      'Xem nguyên nhân trong Cài đặt → Truy cập từ xa. Nếu tổ chức cấp chứng chỉ không truy cập được, hãy kiểm tra đường hầm đang kết nối và bản ghi DNS *.relay của máy chủ đám mây (chỉ DNS, không proxy), rồi bấm "Lấy chứng chỉ ngay"',
+      'Xem nguyên nhân trong Cài đặt → Đăng nhập từ xa. Nếu tổ chức cấp chứng chỉ không truy cập được, hãy kiểm tra đường hầm đang kết nối và bản ghi DNS *.relay của máy chủ đám mây (chỉ DNS, không proxy), rồi bấm "Lấy chứng chỉ ngay"',
     'alm.type.relay_quota_warning': 'Sắp hết lưu lượng chuyển tiếp',
     'alm.cause.relay_quota_warning':
       'Lưu lượng qua máy chủ chuyển tiếp tháng này đã đạt 80%, hoặc đã hết và đang bị giới hạn tốc độ',
@@ -6094,17 +5881,17 @@ const I18N = {
     'alm.cause.relay_cert_unexpected':
       'Nhật ký minh bạch chứng chỉ có một chứng chỉ cho địa chỉ chuyển tiếp mà khóa không phải của máy tính này. Có thể ai đó đang giả mạo trang này',
     'alm.solution.relay_cert_unexpected':
-      'Tạm thời đừng đăng nhập từ bên ngoài. Trên máy tính này, đổi địa chỉ trong Cài đặt → Truy cập từ xa và nhờ quản trị viên máy chủ đám mây kiểm tra. Chi tiết cảnh báo có mã chứng chỉ trên crt.sh',
+      'Tạm thời đừng đăng nhập từ bên ngoài. Trên máy tính này, đổi địa chỉ trong Cài đặt → Đăng nhập từ xa và nhờ quản trị viên máy chủ đám mây kiểm tra. Chi tiết cảnh báo có mã chứng chỉ trên crt.sh',
     'alm.type.relay_pin_mismatch': 'Khóa chứng chỉ của trạm từ xa đã thay đổi',
     'alm.cause.relay_pin_mismatch':
       'Trạm kết nối qua máy chủ chuyển tiếp đám mây đưa ra khóa chứng chỉ khác với khóa đã ghi lại khi ghép nối. Để tránh bị giả mạo, máy chủ này đã ngừng kết nối tới trạm đó',
     'alm.solution.relay_pin_mismatch':
-      'Trên chính máy của trạm, xem dấu vân tay khóa hiện tại trong Cài đặt → Truy cập từ xa. Chỉ khi nó trùng với dấu vân tay mới hiển thị trong danh sách nhóm thiết bị (ví dụ trạm vừa cài lại) mới bấm "Kiểm tra và tin cậy"; nếu không trùng thì đừng tin cậy và liên hệ người quản trị trạm',
+      'Trên chính máy của trạm, xem dấu vân tay khóa hiện tại trong Cài đặt → Đăng nhập từ xa. Chỉ khi nó trùng với dấu vân tay mới hiển thị trong danh sách nhóm thiết bị (ví dụ trạm vừa cài lại) mới bấm "Kiểm tra và tin cậy"; nếu không trùng thì đừng tin cậy và liên hệ người quản trị trạm',
     'alm.type.remote_config_changed': 'Cài đặt bị thay đổi từ internet',
     'alm.cause.remote_config_changed':
-      'Có người ở ngoài mạng nội bộ (quản trị viên đã đăng nhập hoặc một máy khách đã ghép nối) đã thay đổi cài đặt của máy này',
+      'Có người ở ngoài mạng nội bộ (trình duyệt đã đăng nhập hoặc máy khách đã ghép nối) đã thay đổi cài đặt của máy này',
     'alm.solution.remote_config_changed':
-      'Nếu không phải bạn hoặc máy bạn đã ghép nối, hãy xem nhật ký kiểm tra ở Cài đặt › Truy cập từ xa, đăng xuất máy khách đó hoặc mọi thiết bị, rồi đổi mật khẩu quản trị.',
+      'Nếu không phải bạn hoặc máy bạn đã ghép nối, hãy xem nhật ký trong Cài đặt → Đăng nhập từ xa và tạo lại token API; việc đó đăng xuất mọi máy khách',
     pb_title: 'Đầu dò mạng',
     pb_sub:
       'Kiểm tra chủ động theo chu kỳ từ mạng của máy chủ này. Cảnh báo được tạo sau 3 lần thất bại liên tiếp khi mọi ping công cộng đều thất bại, một ping LAN thất bại hoặc đầu dò DNS kép thất bại.',
@@ -6239,67 +6026,21 @@ const I18N = {
     saved: 'Đã lưu cài đặt',
     save_failed: 'Lưu thất bại',
     'auth.loopbackOnly': 'Thao tác này chỉ được phép từ chính máy này',
-    'auth.tokenRequired': 'Chế độ Agent đang bật — thao tác này cần token Agent',
+    'auth.tokenRequired': 'Token API không đúng hoặc đã được thay',
     'auth.loginRequired': 'Vui lòng đăng nhập',
-    'auth.stepUpRequired': 'Thay đổi này cần một mã mới từ ứng dụng xác thực',
-    'auth.invalidCredentials': 'Tên người dùng, mật khẩu hoặc mã không đúng',
-    'auth.locked':
-      'Đăng nhập từ bên ngoài thất bại quá nhiều lần nên tạm thời bị khóa. Hãy thử lại sau, hoặc đăng nhập trên máy này hay trong mạng LAN',
     'auth.rateLimited': 'Thử quá nhiều lần. Vui lòng thử lại sau',
     'auth.httpsRequired': 'Đăng nhập từ bên ngoài mạng cục bộ cần kết nối HTTPS',
-    'auth.noAccount': 'Hãy thiết lập tài khoản quản trị trước',
-    'auth.badUsername':
-      'Tên người dùng dài 1 đến 64 ký tự, không có khoảng trắng đầu/cuối, dấu hai chấm hay ký tự điều khiển',
-    'auth.passwordTooShort': 'Mật khẩu phải có ít nhất 10 ký tự',
-    'auth.enrollExpired': 'Quá thời gian liên kết. Hãy bắt đầu lại',
-    'auth.passwordMismatch': 'Hai mật khẩu không khớp',
-    'auth.loginExpired': 'Phiên đăng nhập đã hết hạn. Hãy nhập lại mật khẩu',
-    ra_title: 'Truy cập từ xa',
+    ra_title: 'Đăng nhập từ xa',
     ra_desc:
-      'Thiết lập tài khoản quản trị và liên kết Google Authenticator. Từ bên ngoài mạng cục bộ, đăng nhập cần mật khẩu và mã.',
-    ra_account: 'Tài khoản quản trị',
-    ra_account_sub: 'Chỉ có một tài khoản quản trị, chỉ thiết lập được trên máy chạy DishyWarden.',
-    ra_ready: 'Đã bật',
-    ra_no_totp: 'Chưa có ứng dụng xác thực',
-    ra_not_set: 'Chưa thiết lập',
-    ra_local_only: 'Chỉ có thể thay đổi tài khoản và ứng dụng xác thực trên máy chạy DishyWarden.',
-    ra_username: 'Tên người dùng',
-    ra_password: 'Mật khẩu',
-    ra_password2: 'Xác nhận mật khẩu',
-    ra_password_hint: 'Ít nhất 10 ký tự. Đổi mật khẩu sẽ đăng xuất mọi thiết bị.',
-    ra_change: 'Đổi tài khoản',
-    ra_create: 'Tạo tài khoản',
-    ra_delete: 'Xóa tài khoản',
-    ra_change_confirm: 'Mọi thiết bị đang đăng nhập sẽ bị đăng xuất. Tiếp tục?',
-    ra_delete_confirm:
-      'Không có tài khoản thì không ai đăng nhập được từ bên ngoài, và mọi thiết bị đang đăng nhập sẽ bị đăng xuất. Xóa?',
-    ra_deleted: 'Đã xóa tài khoản',
-    ra_totp: 'Google Authenticator',
-    ra_totp_bound: 'Đã liên kết · còn {n} mã khôi phục',
-    ra_totp_none: 'Chưa liên kết. Cần có để đăng nhập từ bên ngoài.',
-    ra_bind: 'Liên kết',
-    ra_rebind: 'Liên kết lại',
-    ra_rebind_confirm:
-      'Ứng dụng xác thực và mã khôi phục cũ sẽ không dùng được nữa, mọi thiết bị đang đăng nhập sẽ bị đăng xuất. Tiếp tục?',
-    ra_scan: 'Quét mã QR bằng Google Authenticator.',
-    ra_manual_key: 'Nếu không quét được, hãy nhập khóa này bằng tay:',
-    ra_enter_code: 'Nhập mã 6 chữ số trong ứng dụng xác thực',
-    ra_verify: 'Xác minh',
-    ra_recovery_title: 'Mã khôi phục (chỉ hiện lần này)',
-    ra_recovery_hint:
-      'Nếu mất điện thoại, có thể đăng nhập bằng mã khôi phục thay cho mã trong ứng dụng. Mỗi mã chỉ dùng được một lần. Hãy tải về hoặc chép lại và cất giữ cẩn thận.',
-    ra_recovery_download: 'Tải mã khôi phục',
-    ra_recovery_saved: 'Tôi đã lưu',
-    ra_recovery_file_head:
-      'Mã khôi phục DishyWarden. Mỗi mã chỉ dùng được một lần. Hãy cất giữ cẩn thận.',
+      'Khi bật, một token API được tạo tự động. Dùng token này để đăng nhập từ bên ngoài hoặc kết nối một DishyWarden khác.',
+    ra_local_only: 'Đăng nhập từ xa và token API chỉ thiết lập được trên máy chạy DishyWarden.',
     ra_lan_hint:
       'Trong mạng LAN không cần đăng nhập (trừ khi bật chế độ Agent). Khi đặt HOST là 0.0.0.0, mọi thiết bị trong LAN đều quản lý được máy chủ này.',
-    ra_sessions: 'Thiết bị đang đăng nhập',
+    ra_sessions: 'Máy khách từ xa',
     ra_signout_all: 'Đăng xuất tất cả',
-    ra_signout_all_confirm: 'Đăng xuất mọi thiết bị đang đăng nhập?',
-    ra_signed_out_all: 'Đã đăng xuất mọi thiết bị',
-    ra_no_sessions: 'Không có thiết bị nào đang đăng nhập',
-    ra_col_device: 'Thiết bị',
+    ra_signout_all_confirm: 'Đăng xuất mọi máy khách? Chúng sẽ cần token API để đăng nhập lại.',
+    ra_signed_out_all: 'Đã đăng xuất mọi máy khách',
+    ra_no_sessions: 'Chưa có máy khách nào đăng nhập',
     ra_col_ip: 'Địa chỉ IP',
     ra_col_signed_in: 'Đăng nhập lúc',
     ra_col_last_seen: 'Hoạt động gần nhất',
@@ -6314,19 +6055,11 @@ const I18N = {
     ra_zone_lan: 'LAN',
     ra_zone_remote: 'Internet',
     ra_sign_out: 'Đăng xuất',
-    ra_stepup_title: 'Cần xác minh',
-    ra_stepup_hint:
-      'Trước khi đổi cài đặt từ bên ngoài mạng cục bộ, hãy nhập mã ứng dụng xác thực đang hiển thị. Trong 10 phút sau sẽ không hỏi lại.',
-    ra_code: 'Mã',
     ra_login_title: 'Đăng nhập',
-    ra_next: 'Tiếp',
     ra_sign_in: 'Đăng nhập',
     ra_remember: 'Giữ đăng nhập trên thiết bị này trong 7 ngày',
-    ra_enter_recovery: 'Nhập một mã khôi phục',
-    ra_use_code: 'Dùng mã trong ứng dụng',
-    ra_use_recovery: 'Dùng mã khôi phục',
     ra_login_not_set:
-      'DishyWarden này chưa thiết lập đăng nhập từ xa. Trên máy chạy nó, mở Cài đặt → Truy cập từ xa để tạo tài khoản và liên kết ứng dụng xác thực.',
+      'DishyWarden này chưa bật đăng nhập từ xa. Hãy bật trong Cài đặt → Đăng nhập từ xa trên máy đang chạy nó.',
     ra_login_lan_hint: 'Chế độ Agent đang bật nên trong mạng LAN cũng cần đăng nhập.',
     ra_ev_login: 'Đăng nhập thành công',
     ra_ev_login_failed: 'Đăng nhập thất bại',
@@ -6342,14 +6075,12 @@ const I18N = {
     ra_ev_relay_on: 'Bật chuyển tiếp đám mây',
     ra_ev_relay_off: 'Tắt chuyển tiếp đám mây',
     ra_ev_relay_rotate: 'Đổi địa chỉ chuyển tiếp',
-    ra_relay: 'Truy cập từ xa qua máy chủ đám mây',
+    ra_relay: 'Đường vào qua máy chủ đám mây',
     ra_relay_sub:
       'Không cần IP công khai hay chuyển tiếp cổng. Máy chủ đám mây chỉ chuyển dữ liệu đã mã hóa và không đọc được nội dung; khóa riêng của chứng chỉ chỉ nằm trên máy tính này.',
-    ra_relay_local_only: 'Chỉ có thể bật hoặc tắt trên máy tính đang chạy dịch vụ này.',
-    ra_relay_need_account:
-      'Chưa có tài khoản quản trị kèm ứng dụng xác thực: sẽ không ai đăng nhập được từ bên ngoài.',
     ra_relay_state: 'Trạng thái',
     ra_relay_st_off: 'Tắt',
+    ra_relay_st_waiting: 'Đang chờ',
     ra_relay_st_online: 'Đã kết nối',
     ra_relay_st_connecting: 'Đang kết nối',
     ra_relay_st_retrying: 'Mất kết nối, đang thử lại',
@@ -6365,8 +6096,6 @@ const I18N = {
     ra_relay_rotate_confirm:
       'Đổi sang địa chỉ mới? Địa chỉ cũ ngừng hoạt động ngay; dấu trang và các máy khách đã ghép đôi cần cập nhật.',
     ra_relay_rotated: 'Đã đổi địa chỉ',
-    ra_relay_off_confirm:
-      'Sau khi tắt, không thể truy cập dịch vụ trên máy tính này từ bên ngoài. Tắt?',
     ra_relay_copied: 'Đã sao chép địa chỉ',
     ra_relay_copy_failed: 'Sao chép thất bại',
     'relay.noDevice': 'Chảo chưa phản hồi: chảo phải trả lời qua gRPC một lần trước khi đăng ký',
@@ -6423,25 +6152,17 @@ const I18N = {
     'connTest.sug.relaySiteOffline':
       'Máy chủ chuyển tiếp trả lời nhưng trạm không kết nối tới nó. Kiểm tra trạm có mạng và đã bật truy cập từ xa',
     'connTest.sug.agentCertUntrusted':
-      'Chứng chỉ của trạm không đáng tin (chưa được cấp hoặc đã hết hạn). Xem trạng thái chứng chỉ trong Cài đặt → Truy cập từ xa trên trạm',
+      'Chứng chỉ của trạm không đáng tin (chưa được cấp hoặc đã hết hạn). Xem trạng thái chứng chỉ trong Cài đặt → Đăng nhập từ xa trên trạm',
     ra_relay_spki: 'Dấu vân tay khóa chứng chỉ (để đối chiếu khi ghép nối máy khách): ',
-    ra_keys: 'Máy khách đã ghép nối',
-    ra_keys_hint:
-      'Các máy DishyWarden khác đọc trạm này qua máy chủ chuyển tiếp đám mây. Thu hồi có hiệu lực ngay; cập nhật trực tiếp đang kết nối sẽ ngắt trong vòng 1 phút.',
-    ra_keys_empty: 'Chưa có máy khách nào được ghép nối',
     ra_col_client: 'Máy khách',
     ra_col_scope: 'Quyền',
-    ra_col_paired: 'Ghép nối lúc',
-    ra_col_last_used: 'Dùng lần cuối',
     ra_col_expires: 'Hết hạn',
-    ra_key_revoked: 'Đã thu hồi',
-    ra_key_expired: 'Đã hết hạn',
     ra_key_never: 'Không hết hạn',
     ra_scope_admin: 'Xem và đổi cài đặt',
     ra_scope_read: 'Chỉ đọc',
     ra_key_revoke_confirm:
-      'Thu hồi máy khách "{name}"? Nó mất quyền truy cập ngay và phải ghép nối lại.',
-    ra_key_revoked_done: 'Đã thu hồi',
+      'Đăng xuất máy khách "{name}"? Nó mất quyền truy cập ngay và phải ghép nối lại bằng token API.',
+    ra_key_revoked_done: 'Đã đăng xuất máy khách',
     ra_ev_paired: 'Ghép nối máy khách',
     ra_ev_key_revoked: 'Thu hồi máy khách',
     pair_mode: 'Cách kết nối',
@@ -6452,17 +6173,16 @@ const I18N = {
     pair_scope: 'Quyền',
     pair_again: 'Ghép nối lại',
     pair_intro:
-      'Nhập địa chỉ chuyển tiếp của trạm (sao chép trong Cài đặt → Truy cập từ xa trên trạm), rồi ghép nối bằng tài khoản quản trị và ứng dụng xác thực của trạm.',
+      'Nhập địa chỉ và token API của trạm. Sao chép cả hai trong Cài đặt → Đăng nhập từ xa trên trạm.',
     pair_url: 'Địa chỉ trạm',
     pair_check: 'Kiểm tra chứng chỉ',
     pair_issuer: 'Cấp bởi',
     pair_valid_to: 'Hiệu lực đến',
     pair_not_enrolled:
-      'Trạm này chưa có tài khoản quản trị kèm ứng dụng xác thực nên chưa thể ghép nối. Hãy thiết lập trên trạm trước.',
+      'Trạm này chưa bật đăng nhập từ xa hoặc dùng phiên bản cũ nên không thể ghép nối. Hãy cập nhật và bật trên trạm trước.',
     pair_confirm_pin:
       'Tôi đã đối chiếu: dấu vân tay này trùng với dấu vân tay trên trang cài đặt của trạm',
-    pair_code: 'Mã',
-    pair_allow_admin: 'Cho phép đổi cài đặt của trạm từ máy này (mỗi lần đổi vẫn cần nhập mã)',
+    pair_allow_admin: 'Cho phép đổi cài đặt của trạm từ máy này',
     pair_no_expiry: 'Không hết hạn (mặc định hết hạn sau 1 năm)',
     pair_do: 'Ghép nối',
     pair_done:
@@ -6477,7 +6197,7 @@ const I18N = {
     pair_pin_changed: 'Khóa chứng chỉ đã đổi',
     pair_trust: 'Kiểm tra và tin cậy',
     pair_trust_confirm:
-      'Trạm "{name}" hiện đưa ra dấu vân tay khóa:\n\n{pin}\n\nHãy đối chiếu với Cài đặt → Truy cập từ xa trên chính trạm. Chỉ bấm OK nếu trùng khớp hoàn toàn.',
+      'Trạm "{name}" hiện đưa ra dấu vân tay khóa:\n\n{pin}\n\nHãy đối chiếu với Cài đặt → Đăng nhập từ xa trên chính trạm. Chỉ bấm OK nếu trùng khớp hoàn toàn.',
     pair_trusted: 'Đã tin cậy lại',
     pair_live_on: 'Cập nhật trực tiếp: đã kết nối',
     pair_live_off: 'Cập nhật trực tiếp: chưa kết nối (đang hỏi định kỳ)',
@@ -6490,15 +6210,10 @@ const I18N = {
     site_retry: 'Thử lại',
     site_note:
       'Thay đổi có hiệu lực trên trạm ngay khi lưu, và mỗi lần đều được ghi vào nhật ký kiểm tra của trạm.',
-    site_stepup_until: 'Mã của trạm còn hiệu lực đến {time}.',
-    site_stepup_needed:
-      'Đổi cài đặt cần mã từ ứng dụng xác thực của trạm; sau đó có hiệu lực trong 10 phút.',
     site_read_only:
       'Ghép nối này chỉ xem được cài đặt của trạm. Để thay đổi, hãy ghép nối lại nhóm thiết bị và chọn "Cho phép đổi cài đặt của trạm từ máy này".',
-    site_stepup_hint: 'Nhập mã 6 số trên ứng dụng xác thực của quản trị viên trạm "{name}".',
     'site.notAllowed': 'Mục này không thể đổi từ chế độ cài đặt trạm',
     'site.notPaired': 'Nhóm thiết bị này chưa được ghép nối với trạm qua relay đám mây',
-    'site.stepUpRequired': 'Trạm yêu cầu nhập mã',
     ra_ev_config_changed: 'Đổi cài đặt từ bên ngoài',
     NETWORK: 'Không thể kết nối tới dịch vụ giám sát',
     notify_preset_applied: 'Đã áp dụng mẫu định tuyến',
@@ -6546,6 +6261,26 @@ const I18N = {
     'validation.notifyTemplateJson': 'Mẫu webhook không tạo ra JSON hợp lệ',
     'sat.needLatLon': 'Cần nhập vĩ độ và kinh độ',
     'cal.noAlignmentData': 'Không có dữ liệu hiệu chuẩn',
+    'auth.invalidToken': 'Token API không đúng',
+    'auth.remoteOff': 'Đăng nhập từ xa đang tắt trên DishyWarden này',
+    'relay.notOpen':
+      'Máy chủ đám mây chưa mở chuyển tiếp nên hiện chưa có địa chỉ đám mây. Đăng nhập qua LAN hoặc proxy ngược HTTPS vẫn dùng được; khi mở sẽ tự kết nối',
+    ra_enable_sub:
+      'Đồng thời thiết lập đường vào qua máy chủ đám mây nên không cần IP công khai. Chỉ bật/tắt được trên máy chạy DishyWarden.',
+    ra_off_confirm:
+      'Sẽ không thể đăng nhập từ bên ngoài và các máy khách bên ngoài mất quyền truy cập. Khi bật lại, token vẫn giữ nguyên. Tắt?',
+    ra_token: 'Token API',
+    ra_regen_confirm:
+      'Token cũ ngừng hoạt động ngay và mọi máy khách bị đăng xuất; cần token mới để đăng nhập lại. Thay token?',
+    ra_agent_label: 'Yêu cầu token cả trong mạng LAN (chế độ Agent)',
+    ra_agent_sub:
+      'Khi bật, trình duyệt trong LAN cũng phải đăng nhập, và các DishyWarden khác trong LAN có thể kết nối bằng token này.',
+    ra_col_kind: 'Loại',
+    ra_kind_browser: 'Trình duyệt',
+    ra_login_token_hint: 'Token nằm trên máy chạy DishyWarden: Cài đặt → Đăng nhập từ xa.',
+    ra_ev_remote_on: 'Bật đăng nhập từ xa',
+    ra_ev_remote_off: 'Tắt đăng nhập từ xa',
+    ra_ev_token_new: 'Token API mới',
   },
 
   fr: {
@@ -6836,16 +6571,13 @@ const I18N = {
     data_perm: 'Permissions de données',
     access_level: "Niveau d'accès",
     token_auth: 'Activer authentification par Token API',
-    tok_title: 'Gestion du Token API',
     tok_active: 'Activé',
     tok_show: 'Afficher',
     tok_hide: 'Masquer',
     tok_copy: 'Copier',
     tok_regen: 'Régénérer',
     tok_hint:
-      "Le token est sensible — masqué par défaut, seuls le début et la fin sont visibles. La régénération invalide l'ancien token immédiatement ; conservez-le en sécurité.",
-    agent_mode_desc:
-      'Activez le mode Agent pour que ce serveur agisse comme un Agent distant. Les requêtes non-localhost nécessiteront une authentification par token.',
+      'Quiconque possède le token peut consulter les données et modifier les paramètres : gardez-le comme un mot de passe. Seuls le début et la fin sont affichés.',
     token_copied: 'Token copié dans le presse-papiers',
     token_regenerated: "Token régénéré. L'ancien token est maintenant invalide.",
     retention: 'Paramètres de rétention',
@@ -7423,24 +7155,24 @@ const I18N = {
       "Vérifiez l'alimentation et le câblage de cet appareil (routeur, passerelle…) ; confirmez que cette machine est toujours sur le même réseau local",
     'alm.type.remote_login': 'Connexion depuis Internet',
     'alm.cause.remote_login':
-      'Quelqu’un s’est connecté au compte administrateur depuis l’extérieur du réseau local',
+      'Quelqu’un s’est connecté avec le token API depuis l’extérieur du réseau local',
     'alm.solution.remote_login':
-      'Si ce n’était pas vous, changez tout de suite le mot de passe et associez de nouveau l’authentificateur sur cet ordinateur ; cela déconnecte tous les appareils',
+      'Si ce n’était pas vous, régénérez tout de suite le token API dans Paramètres → Connexion à distance sur cet ordinateur ; cela déconnecte tous les clients',
     'alm.type.remote_login_failed_burst': 'Échecs répétés de connexion depuis Internet',
     'alm.cause.remote_login_failed_burst':
-      'Les connexions depuis l’extérieur ont échoué de nombreuses fois d’affilée : la connexion à distance est bloquée un moment',
+      'De nombreuses connexions depuis l’extérieur ont échoué d’affilée avec un mauvais token API',
     'alm.solution.remote_login_failed_burst':
-      'Si ce n’était pas vous, quelqu’un essaie de deviner le mot de passe. Consultez le journal des connexions dans Réglages → Accès à distance et choisissez un mot de passe plus fort si besoin. La connexion sur cet ordinateur et le réseau local n’est pas bloquée',
+      'Si ce n’était pas vous, quelqu’un essaie d’entrer. Le token est bien trop long pour être deviné et les essais sont limités par adresse. Consultez le journal dans Paramètres → Connexion à distance, et désactivez-la si elle est inutile',
     'alm.type.relay_tunnel_down': 'Tunnel du relais coupé',
     'alm.cause.relay_tunnel_down':
       "L'accès à distance est activé, mais le tunnel vers le serveur cloud est coupé depuis plus de 5 minutes : le site est injoignable de l'extérieur",
     'alm.solution.relay_tunnel_down':
-      "Vérifiez que cet ordinateur a accès à Internet et que le serveur cloud fonctionne ; Paramètres → Accès à distance indique l'état et l'erreur. Le tunnel se reconnecte tout seul",
+      "Vérifiez que cet ordinateur a accès à Internet et que le serveur cloud fonctionne ; Paramètres → Connexion à distance indique l'état et l'erreur. Le tunnel se reconnecte tout seul",
     'alm.type.relay_cert_error': 'Échec du certificat du relais',
     'alm.cause.relay_cert_error':
       "L'obtention ou le renouvellement du certificat de l'adresse du relais a échoué, ou le certificat expire dans moins de 7 jours",
     'alm.solution.relay_cert_error':
-      "Voyez la cause dans Paramètres → Accès à distance. Si l'autorité n'a pas pu joindre le site, vérifiez que le tunnel est connecté et que les enregistrements DNS *.relay du serveur cloud répondent (DNS seul, sans proxy), puis cliquez sur « Obtenir le certificat »",
+      "Voyez la cause dans Paramètres → Connexion à distance. Si l'autorité n'a pas pu joindre le site, vérifiez que le tunnel est connecté et que les enregistrements DNS *.relay du serveur cloud répondent (DNS seul, sans proxy), puis cliquez sur « Obtenir le certificat »",
     'alm.type.relay_quota_warning': 'Trafic du relais presque épuisé',
     'alm.cause.relay_quota_warning':
       'Le trafic du mois via le relais a atteint 80 %, ou il est épuisé et bridé',
@@ -7450,17 +7182,17 @@ const I18N = {
     'alm.cause.relay_cert_unexpected':
       "Les journaux de transparence des certificats contiennent un certificat pour l'adresse du relais dont la clé n'est pas celle de cet ordinateur. Quelqu'un se fait peut-être passer pour ce site",
     'alm.solution.relay_cert_unexpected':
-      "Ne vous connectez pas de l'extérieur pour l'instant. Sur cet ordinateur, changez l'adresse dans Paramètres → Accès à distance et demandez à l'administrateur du serveur cloud de vérifier. Le détail de l'alerte donne le numéro du certificat sur crt.sh",
+      "Ne vous connectez pas de l'extérieur pour l'instant. Sur cet ordinateur, changez l'adresse dans Paramètres → Connexion à distance et demandez à l'administrateur du serveur cloud de vérifier. Le détail de l'alerte donne le numéro du certificat sur crt.sh",
     'alm.type.relay_pin_mismatch': 'La clé du certificat du site distant a changé',
     'alm.cause.relay_pin_mismatch':
       "Le site joint par le relais cloud a présenté une clé de certificat différente de celle enregistrée lors de l'appairage. Pour éviter une usurpation, ce serveur a cessé de s'y connecter",
     'alm.solution.relay_pin_mismatch':
-      "Sur le site lui-même, relevez l'empreinte actuelle de la clé dans Paramètres → Accès à distance. Seulement si elle correspond à la nouvelle empreinte affichée dans la liste des groupes d'appareils (site réinstallé, par exemple), cliquez sur « Vérifier et faire confiance » ; sinon, ne lui faites pas confiance et contactez l'administrateur du site",
+      "Sur le site lui-même, relevez l'empreinte actuelle de la clé dans Paramètres → Connexion à distance. Seulement si elle correspond à la nouvelle empreinte affichée dans la liste des groupes d'appareils (site réinstallé, par exemple), cliquez sur « Vérifier et faire confiance » ; sinon, ne lui faites pas confiance et contactez l'administrateur du site",
     'alm.type.remote_config_changed': 'Paramètres modifiés depuis Internet',
     'alm.cause.remote_config_changed':
-      "Quelqu'un hors du réseau local (l'administrateur connecté ou un client appairé) a modifié les paramètres de cet ordinateur",
+      "Quelqu'un hors du réseau local (un navigateur connecté ou un client appairé) a modifié les paramètres de cet ordinateur",
     'alm.solution.remote_config_changed':
-      "Si ce n'était ni vous ni un ordinateur que vous avez appairé, consultez le journal d'audit sous Paramètres › Accès à distance, déconnectez ce client ou tous les appareils, et changez le mot de passe administrateur.",
+      "Si ce n'était ni vous ni un ordinateur que vous avez appairé, consultez le journal dans Paramètres → Connexion à distance et régénérez le token API ; cela déconnecte tous les clients",
     pb_title: 'Sondes réseau',
     pb_sub:
       "Tests actifs envoyés à intervalle régulier depuis le réseau de ce serveur. Une alerte est déclenchée après 3 échecs consécutifs lorsque tous les pings publics échouent, qu'un ping LAN échoue ou qu'une sonde DNS double échoue.",
@@ -7606,71 +7338,23 @@ const I18N = {
     saved: 'Paramètres enregistrés',
     save_failed: "Échec de l'enregistrement",
     'auth.loopbackOnly': "Cette action n'est autorisée que depuis cette machine",
-    'auth.tokenRequired': 'Le mode Agent est activé — cette action nécessite un jeton Agent',
+    'auth.tokenRequired': 'Le token API est incorrect ou a été remplacé',
     'auth.loginRequired': 'Veuillez vous connecter',
-    'auth.stepUpRequired':
-      'Cette modification demande un nouveau code de l’application d’authentification',
-    'auth.invalidCredentials': 'Nom d’utilisateur, mot de passe ou code incorrect',
-    'auth.locked':
-      'Trop d’échecs de connexion depuis l’extérieur : la connexion à distance est bloquée pour l’instant. Réessayez plus tard, ou connectez-vous sur cet ordinateur ou depuis le réseau local',
     'auth.rateLimited': 'Trop de tentatives. Réessayez plus tard',
     'auth.httpsRequired': 'La connexion depuis l’extérieur du réseau local exige HTTPS',
-    'auth.noAccount': 'Créez d’abord le compte administrateur',
-    'auth.badUsername':
-      'Le nom d’utilisateur doit compter 1 à 64 caractères, sans espace au début ou à la fin, ni deux-points, ni caractère de contrôle',
-    'auth.passwordTooShort': 'Le mot de passe doit compter au moins 10 caractères',
-    'auth.enrollExpired': 'L’association a expiré. Recommencez',
-    'auth.passwordMismatch': 'Les mots de passe ne correspondent pas',
-    'auth.loginExpired': 'La connexion a expiré. Saisissez de nouveau le mot de passe',
-    ra_title: 'Accès à distance',
+    ra_title: 'Connexion à distance',
     ra_desc:
-      'Créez le compte administrateur et associez Google Authenticator. Depuis l’extérieur du réseau local, la connexion demande le mot de passe et un code.',
-    ra_account: 'Compte administrateur',
-    ra_account_sub:
-      'Il n’y a qu’un compte administrateur, qui ne se configure que sur l’ordinateur où tourne DishyWarden.',
-    ra_ready: 'Activé',
-    ra_no_totp: 'Pas d’authentificateur',
-    ra_not_set: 'Non configuré',
+      'L’activation crée un token API. Il sert à se connecter depuis l’extérieur ou à relier un autre DishyWarden.',
     ra_local_only:
-      'Le compte et l’authentificateur ne se modifient que sur l’ordinateur où tourne DishyWarden.',
-    ra_username: 'Nom d’utilisateur',
-    ra_password: 'Mot de passe',
-    ra_password2: 'Confirmer le mot de passe',
-    ra_password_hint:
-      'Au moins 10 caractères. Changer le mot de passe déconnecte tous les appareils.',
-    ra_change: 'Modifier le compte',
-    ra_create: 'Créer le compte',
-    ra_delete: 'Supprimer le compte',
-    ra_change_confirm: 'Tous les appareils connectés seront déconnectés. Continuer ?',
-    ra_delete_confirm:
-      'Sans compte, personne ne peut se connecter depuis l’extérieur et tous les appareils connectés sont déconnectés. Supprimer ?',
-    ra_deleted: 'Compte supprimé',
-    ra_totp: 'Google Authenticator',
-    ra_totp_bound: 'Associé · {n} codes de secours restants',
-    ra_totp_none: 'Non associé. Nécessaire pour se connecter depuis l’extérieur.',
-    ra_bind: 'Associer',
-    ra_rebind: 'Associer de nouveau',
-    ra_rebind_confirm:
-      'L’ancien authentificateur et les anciens codes de secours cesseront de fonctionner et tous les appareils connectés seront déconnectés. Continuer ?',
-    ra_scan: 'Scannez le code QR avec Google Authenticator.',
-    ra_manual_key: 'Si vous ne pouvez pas le scanner, saisissez cette clé à la main :',
-    ra_enter_code: 'Saisissez le code à 6 chiffres de l’application',
-    ra_verify: 'Vérifier',
-    ra_recovery_title: 'Codes de secours (affichés cette seule fois)',
-    ra_recovery_hint:
-      'Si vous perdez votre téléphone, connectez-vous avec un code de secours à la place du code de l’application. Chacun ne sert qu’une fois. Téléchargez-les ou notez-les et gardez-les en lieu sûr.',
-    ra_recovery_download: 'Télécharger les codes',
-    ra_recovery_saved: 'Je les ai enregistrés',
-    ra_recovery_file_head:
-      'Codes de secours DishyWarden. Chacun ne sert qu’une fois. Gardez-les en lieu sûr.',
+      'La connexion à distance et le token API ne se règlent que sur l’ordinateur où tourne DishyWarden.',
     ra_lan_hint:
       'Sur le réseau local, aucune connexion n’est demandée (sauf en mode Agent). Avec HOST à 0.0.0.0, tout appareil du réseau local peut administrer ce serveur.',
-    ra_sessions: 'Appareils connectés',
+    ra_sessions: 'Clients distants',
     ra_signout_all: 'Tout déconnecter',
-    ra_signout_all_confirm: 'Déconnecter tous les appareils connectés ?',
-    ra_signed_out_all: 'Tous les appareils ont été déconnectés',
-    ra_no_sessions: 'Aucun appareil connecté',
-    ra_col_device: 'Appareil',
+    ra_signout_all_confirm:
+      'Déconnecter tous les clients ? Il leur faudra le token API pour se reconnecter.',
+    ra_signed_out_all: 'Tous les clients ont été déconnectés',
+    ra_no_sessions: 'Aucun client connecté',
     ra_col_ip: 'Adresse IP',
     ra_col_signed_in: 'Connecté le',
     ra_col_last_seen: 'Dernière activité',
@@ -7685,19 +7369,11 @@ const I18N = {
     ra_zone_lan: 'Réseau local',
     ra_zone_remote: 'Internet',
     ra_sign_out: 'Se déconnecter',
-    ra_stepup_title: 'Vérification nécessaire',
-    ra_stepup_hint:
-      'Avant de modifier les réglages depuis l’extérieur du réseau local, saisissez le code affiché maintenant par l’application. Il ne sera plus demandé pendant 10 minutes.',
-    ra_code: 'Code',
     ra_login_title: 'Connexion',
-    ra_next: 'Suivant',
     ra_sign_in: 'Se connecter',
     ra_remember: 'Rester connecté sur cet appareil pendant 7 jours',
-    ra_enter_recovery: 'Saisissez un code de secours',
-    ra_use_code: 'Utiliser un code de l’application',
-    ra_use_recovery: 'Utiliser un code de secours',
     ra_login_not_set:
-      'La connexion à distance n’est pas configurée sur ce DishyWarden. Sur l’ordinateur où il tourne, ouvrez Réglages → Accès à distance pour créer le compte et associer un authentificateur.',
+      'La connexion à distance est désactivée sur ce DishyWarden. Activez-la dans Paramètres → Connexion à distance sur l’ordinateur où il tourne.',
     ra_login_lan_hint: 'Le mode Agent est activé : le réseau local demande aussi une connexion.',
     ra_ev_login: 'Connexion',
     ra_ev_login_failed: 'Échec de connexion',
@@ -7713,15 +7389,12 @@ const I18N = {
     ra_ev_relay_on: 'Relais cloud activé',
     ra_ev_relay_off: 'Relais cloud désactivé',
     ra_ev_relay_rotate: 'Adresse du relais changée',
-    ra_relay: 'Accès à distance via le serveur cloud',
+    ra_relay: 'Accès par le serveur cloud',
     ra_relay_sub:
       'Ni IP publique ni redirection de port nécessaires. Le serveur cloud ne fait que transmettre des données chiffrées qu’il ne peut pas lire ; la clé du certificat reste sur cet ordinateur.',
-    ra_relay_local_only:
-      'Ne peut être activé ou désactivé que sur l’ordinateur qui exécute ce service.',
-    ra_relay_need_account:
-      'Aucun compte administrateur avec application d’authentification : personne ne pourra se connecter de l’extérieur.',
     ra_relay_state: 'État',
     ra_relay_st_off: 'Désactivé',
+    ra_relay_st_waiting: 'En attente',
     ra_relay_st_online: 'Connecté',
     ra_relay_st_connecting: 'Connexion…',
     ra_relay_st_retrying: 'Connexion perdue, nouvel essai',
@@ -7738,8 +7411,6 @@ const I18N = {
     ra_relay_rotate_confirm:
       'Obtenir une nouvelle adresse ? L’ancienne cesse de fonctionner immédiatement ; favoris et clients appairés devront être mis à jour.',
     ra_relay_rotated: 'Adresse changée',
-    ra_relay_off_confirm:
-      'Une fois désactivé, le service de cet ordinateur n’est plus joignable de l’extérieur. Désactiver ?',
     ra_relay_copied: 'Adresse copiée',
     ra_relay_copy_failed: 'Échec de la copie',
     'relay.noDevice':
@@ -7800,26 +7471,18 @@ const I18N = {
     'connTest.sug.relaySiteOffline':
       "Le relais cloud répond, mais le site n'y est pas connecté. Vérifiez que le site est en ligne et que l'accès à distance y est activé",
     'connTest.sug.agentCertUntrusted':
-      "Le certificat du site n'est pas de confiance (pas encore émis, ou expiré). Consultez l'état du certificat dans Paramètres → Accès à distance sur le site",
+      "Le certificat du site n'est pas de confiance (pas encore émis, ou expiré). Consultez l'état du certificat dans Paramètres → Connexion à distance sur le site",
     ra_relay_spki:
       "Empreinte de la clé du certificat (à comparer lors de l'appairage d'un client) : ",
-    ra_keys: 'Clients appairés',
-    ra_keys_hint:
-      "Autres serveurs DishyWarden qui lisent celui-ci via le relais cloud. La révocation est immédiate ; les mises à jour en direct déjà connectées s'arrêtent en moins d'une minute.",
-    ra_keys_empty: 'Aucun client appairé',
     ra_col_client: 'Client',
     ra_col_scope: 'Accès',
-    ra_col_paired: 'Appairé le',
-    ra_col_last_used: 'Dernière utilisation',
     ra_col_expires: 'Expire le',
-    ra_key_revoked: 'Révoqué',
-    ra_key_expired: 'Expiré',
     ra_key_never: 'Jamais',
     ra_scope_admin: 'Consulter et modifier les paramètres',
     ra_scope_read: 'Lecture seule',
     ra_key_revoke_confirm:
-      "Révoquer le client « {name} » ? Il perd l'accès immédiatement et devra être appairé à nouveau.",
-    ra_key_revoked_done: 'Révoqué',
+      'Déconnecter le client « {name} » ? Il perd l’accès aussitôt et devra être appairé de nouveau avec le token API.',
+    ra_key_revoked_done: 'Client déconnecté',
     ra_ev_paired: 'Client appairé',
     ra_ev_key_revoked: 'Client révoqué',
     pair_mode: 'Connexion',
@@ -7830,18 +7493,16 @@ const I18N = {
     pair_scope: 'Accès',
     pair_again: 'Appairer à nouveau',
     pair_intro:
-      "Saisissez l'adresse de relais du site (à copier dans Paramètres → Accès à distance sur le site), puis appairez avec le compte administrateur du site et son application d'authentification.",
+      'Saisissez l’adresse et le token API du site. Copiez-les dans Paramètres → Connexion à distance sur le site.',
     pair_url: 'Adresse du site',
     pair_check: 'Vérifier le certificat',
     pair_issuer: 'Émis par',
     pair_valid_to: "Valable jusqu'au",
     pair_not_enrolled:
-      "Ce site n'a pas encore de compte administrateur avec authentificateur ; il ne peut pas être appairé. Configurez-le d'abord sur le site.",
+      'La connexion à distance est désactivée sur ce site, ou sa version est plus ancienne : appairage impossible. Mettez d’abord le site à jour et activez-la.',
     pair_confirm_pin:
       "J'ai vérifié : cette empreinte correspond à celle de la page de paramètres du site",
-    pair_code: 'Code',
-    pair_allow_admin:
-      'Autoriser la modification des paramètres du site depuis cet ordinateur (chaque modification demande toujours un code)',
+    pair_allow_admin: 'Autoriser la modification des paramètres du site depuis cet ordinateur',
     pair_no_expiry: 'Sans expiration (sinon après 1 an)',
     pair_do: 'Appairer',
     pair_done:
@@ -7856,7 +7517,7 @@ const I18N = {
     pair_pin_changed: 'Clé du certificat modifiée',
     pair_trust: 'Vérifier et faire confiance',
     pair_trust_confirm:
-      'Le site « {name} » présente maintenant cette empreinte de clé :\n\n{pin}\n\nComparez-la avec Paramètres → Accès à distance sur le site lui-même. Ne cliquez sur OK que si elle correspond exactement.',
+      'Le site « {name} » présente maintenant cette empreinte de clé :\n\n{pin}\n\nComparez-la avec Paramètres → Connexion à distance sur le site lui-même. Ne cliquez sur OK que si elle correspond exactement.',
     pair_trusted: 'Clé acceptée',
     pair_live_on: 'Mises à jour en direct : connectées',
     pair_live_off: 'Mises à jour en direct : non connectées (interrogation à la place)',
@@ -7869,16 +7530,10 @@ const I18N = {
     site_retry: 'Réessayer',
     site_note:
       "Les modifications s'appliquent au site dès l'enregistrement, et chacune est inscrite dans le journal d'audit du site.",
-    site_stepup_until: "Le code du site est valable jusqu'à {time}.",
-    site_stepup_needed:
-      "Modifier un paramètre demande un code de l'authentificateur du site ; il reste ensuite valable 10 minutes.",
     site_read_only:
       "Cet appairage permet seulement de consulter les paramètres du site. Pour les modifier, appairez de nouveau le groupe d'appareils en cochant « Autoriser la modification des paramètres du site depuis cet ordinateur ».",
-    site_stepup_hint:
-      "Saisissez le code à 6 chiffres de l'authentificateur de l'administrateur du site « {name} ».",
     'site.notAllowed': 'Ce paramètre ne peut pas être modifié depuis la vue des paramètres du site',
     'site.notPaired': "Ce groupe d'appareils n'est pas appairé à un site via le relais cloud",
-    'site.stepUpRequired': 'Le site demande un code',
     ra_ev_config_changed: "Paramètres modifiés depuis l'extérieur",
     NETWORK: 'Impossible de joindre le service de surveillance',
     notify_preset_applied: 'Préréglage de routage appliqué',
@@ -7929,6 +7584,27 @@ const I18N = {
     'validation.notifyTemplateJson': 'Le modèle de webhook ne produit pas un JSON valide',
     'sat.needLatLon': 'Latitude et longitude requises',
     'cal.noAlignmentData': "Aucune donnée d'alignement disponible",
+    'auth.invalidToken': 'Token API incorrect',
+    'auth.remoteOff': 'La connexion à distance est désactivée sur ce DishyWarden',
+    'relay.notOpen':
+      'Le serveur cloud ne propose pas encore le relais : pas d’adresse cloud pour l’instant. La connexion par le réseau local ou un proxy inverse HTTPS fonctionne ; le relais se connectera tout seul à son ouverture',
+    ra_enable_sub:
+      'Prépare aussi l’accès par le serveur cloud, sans IP publique. Modifiable seulement sur l’ordinateur où tourne DishyWarden.',
+    ra_off_confirm:
+      'Plus aucune connexion depuis l’extérieur, et les clients extérieurs perdent l’accès. Le token reste le même à la réactivation. Désactiver ?',
+    ra_token: 'Token API',
+    ra_regen_confirm:
+      'L’ancien token cesse aussitôt de fonctionner et tous les clients sont déconnectés ; il faudra le nouveau pour se reconnecter. Le remplacer ?',
+    ra_agent_label: 'Exiger aussi le token sur le réseau local (mode Agent)',
+    ra_agent_sub:
+      'Les navigateurs du réseau local doivent alors aussi se connecter, et d’autres DishyWarden du réseau peuvent se relier avec ce token.',
+    ra_col_kind: 'Type',
+    ra_kind_browser: 'Navigateur',
+    ra_login_token_hint:
+      'Le token se trouve sur l’ordinateur où tourne DishyWarden : Paramètres → Connexion à distance.',
+    ra_ev_remote_on: 'Connexion à distance activée',
+    ra_ev_remote_off: 'Connexion à distance désactivée',
+    ra_ev_token_new: 'Nouveau token API',
   },
 
   de: {
@@ -8219,16 +7895,13 @@ const I18N = {
     data_perm: 'Datenberechtigungen',
     access_level: 'Zugriffsebene',
     token_auth: 'API-Token-Authentifizierung aktivieren',
-    tok_title: 'API-Token-Verwaltung',
     tok_active: 'Aktiv',
     tok_show: 'Anzeigen',
     tok_hide: 'Ausblenden',
     tok_copy: 'Kopieren',
     tok_regen: 'Neu generieren',
     tok_hint:
-      'Token ist sensibel — standardmäßig maskiert, nur Anfang und Ende sichtbar. Neue Generierung macht altes Token sofort ungültig; sicher aufbewahren.',
-    agent_mode_desc:
-      'Aktivieren Sie den Agent-Modus, damit dieser Server als Remote-Agent fungiert. Nicht-Localhost-Anfragen benötigen dann Token-Authentifizierung.',
+      'Wer das Token hat, kann Daten ansehen und Einstellungen ändern: Bewahren Sie es wie ein Passwort auf. Nur Anfang und Ende werden angezeigt.',
     token_copied: 'Token in die Zwischenablage kopiert',
     token_regenerated: 'Token neu generiert. Altes Token ist jetzt ungültig.',
     retention: 'Aufbewahrungseinstellungen',
@@ -8802,24 +8475,24 @@ const I18N = {
       'Stromversorgung und Verkabelung des Geräts (Router, Gateway …) prüfen; sicherstellen, dass dieser Rechner noch im selben lokalen Netz ist',
     'alm.type.remote_login': 'Anmeldung aus dem Internet',
     'alm.cause.remote_login':
-      'Jemand hat sich von außerhalb des lokalen Netzwerks am Administratorkonto angemeldet',
+      'Jemand hat sich mit dem API-Token von außerhalb des lokalen Netzwerks angemeldet',
     'alm.solution.remote_login':
-      'Falls Sie es nicht waren, ändern Sie sofort an diesem Rechner das Passwort und koppeln Sie den Authenticator neu; das meldet alle Geräte ab',
+      'Falls Sie es nicht waren, erzeugen Sie sofort an diesem Rechner unter Einstellungen → Fernanmeldung ein neues API-Token; das meldet alle Clients ab',
     'alm.type.remote_login_failed_burst': 'Wiederholt fehlgeschlagene Anmeldungen aus dem Internet',
     'alm.cause.remote_login_failed_burst':
-      'Anmeldungen von außerhalb sind mehrmals hintereinander fehlgeschlagen, daher ist die Fernanmeldung eine Zeit lang gesperrt',
+      'Anmeldungen von außerhalb sind mehrmals hintereinander mit falschem API-Token fehlgeschlagen',
     'alm.solution.remote_login_failed_burst':
-      'Falls Sie es nicht waren, versucht jemand das Passwort zu erraten. Prüfen Sie das Anmeldeprotokoll unter Einstellungen → Fernzugriff und wählen Sie bei Bedarf ein stärkeres Passwort. Die Anmeldung an diesem Rechner und im LAN ist nicht gesperrt',
+      'Falls Sie es nicht waren, versucht jemand hineinzukommen. Das Token ist viel zu lang zum Erraten, und die Versuche je Adresse sind begrenzt. Prüfen Sie das Protokoll unter Einstellungen → Fernanmeldung und schalten Sie sie aus, wenn Sie sie nicht brauchen',
     'alm.type.relay_tunnel_down': 'Relay-Tunnel getrennt',
     'alm.cause.relay_tunnel_down':
-      'Fernzugriff ist eingeschaltet, aber der Tunnel zum Cloud-Server ist seit über 5 Minuten getrennt: Die Seite ist von außen nicht erreichbar',
+      'Fernanmeldung ist eingeschaltet, aber der Tunnel zum Cloud-Server ist seit über 5 Minuten getrennt: Die Seite ist von außen nicht erreichbar',
     'alm.solution.relay_tunnel_down':
-      'Prüfen Sie, ob dieser Rechner online ist und der Cloud-Server läuft; Einstellungen → Fernzugriff zeigt Status und Fehler. Der Tunnel verbindet sich selbst neu',
+      'Prüfen Sie, ob dieser Rechner online ist und der Cloud-Server läuft; Einstellungen → Fernanmeldung zeigt Status und Fehler. Der Tunnel verbindet sich selbst neu',
     'alm.type.relay_cert_error': 'Relay-Zertifikat fehlgeschlagen',
     'alm.cause.relay_cert_error':
       'Das Zertifikat für die Relay-Adresse konnte nicht ausgestellt oder erneuert werden, oder es läuft in weniger als 7 Tagen ab',
     'alm.solution.relay_cert_error':
-      'Den Grund zeigt Einstellungen → Fernzugriff. Konnte die Zertifizierungsstelle die Seite nicht erreichen, prüfen Sie, ob der Tunnel verbunden ist und die *.relay-DNS-Einträge des Cloud-Servers auflösen (nur DNS, kein Proxy), und klicken Sie dann auf „Zertifikat jetzt holen“',
+      'Den Grund zeigt Einstellungen → Fernanmeldung. Konnte die Zertifizierungsstelle die Seite nicht erreichen, prüfen Sie, ob der Tunnel verbunden ist und die *.relay-DNS-Einträge des Cloud-Servers auflösen (nur DNS, kein Proxy), und klicken Sie dann auf „Zertifikat jetzt holen“',
     'alm.type.relay_quota_warning': 'Relay-Volumen fast aufgebraucht',
     'alm.cause.relay_quota_warning':
       'Das Datenvolumen über das Relay hat diesen Monat 80 % erreicht oder ist aufgebraucht und gedrosselt',
@@ -8829,17 +8502,17 @@ const I18N = {
     'alm.cause.relay_cert_unexpected':
       'In den Certificate-Transparency-Logs steht ein Zertifikat für die Relay-Adresse, dessen Schlüssel nicht von diesem Rechner stammt. Jemand gibt sich möglicherweise als diese Seite aus',
     'alm.solution.relay_cert_unexpected':
-      'Melden Sie sich vorerst nicht von außen an. Ändern Sie an diesem Rechner die Adresse unter Einstellungen → Fernzugriff und bitten Sie den Administrator des Cloud-Servers um Prüfung. Die Alarmdetails nennen die Zertifikatsnummer auf crt.sh',
+      'Melden Sie sich vorerst nicht von außen an. Ändern Sie an diesem Rechner die Adresse unter Einstellungen → Fernanmeldung und bitten Sie den Administrator des Cloud-Servers um Prüfung. Die Alarmdetails nennen die Zertifikatsnummer auf crt.sh',
     'alm.type.relay_pin_mismatch': 'Zertifikatsschlüssel des entfernten Standorts geändert',
     'alm.cause.relay_pin_mismatch':
       'Der über das Cloud-Relay erreichte Standort hat einen anderen Zertifikatsschlüssel vorgelegt als beim Koppeln gespeichert. Um eine Fälschung auszuschließen, verbindet sich dieser Server nicht mehr mit ihm',
     'alm.solution.relay_pin_mismatch':
-      'Prüfen Sie am Standort selbst unter Einstellungen → Fernzugriff den aktuellen Schlüssel-Fingerabdruck. Nur wenn er mit dem neuen Fingerabdruck in der Gerätegruppenliste übereinstimmt (z. B. nach einer Neuinstallation), auf „Prüfen und vertrauen“ klicken; sonst nicht vertrauen und den Administrator des Standorts kontaktieren',
+      'Prüfen Sie am Standort selbst unter Einstellungen → Fernanmeldung den aktuellen Schlüssel-Fingerabdruck. Nur wenn er mit dem neuen Fingerabdruck in der Gerätegruppenliste übereinstimmt (z. B. nach einer Neuinstallation), auf „Prüfen und vertrauen“ klicken; sonst nicht vertrauen und den Administrator des Standorts kontaktieren',
     'alm.type.remote_config_changed': 'Einstellungen aus dem Internet geändert',
     'alm.cause.remote_config_changed':
-      'Jemand außerhalb des lokalen Netzes (der angemeldete Administrator oder ein gekoppelter Client) hat die Einstellungen dieses Computers geändert',
+      'Jemand außerhalb des lokalen Netzes (ein angemeldeter Browser oder ein gekoppelter Client) hat die Einstellungen dieses Computers geändert',
     'alm.solution.remote_config_changed':
-      'Wenn weder Sie noch ein gekoppelter Computer das waren: Prüfen Sie das Audit-Protokoll unter Einstellungen › Fernzugriff, melden Sie den Client oder alle Geräte ab und ändern Sie das Administratorpasswort.',
+      'Wenn weder Sie noch ein gekoppelter Computer das waren: Prüfen Sie das Protokoll unter Einstellungen → Fernanmeldung und erzeugen Sie ein neues API-Token; das meldet alle Clients ab',
     pb_title: 'Netzwerksonden',
     pb_sub:
       'Aktive Prüfungen in festen Abständen aus dem Netzwerk dieses Servers. Ein Alarm wird nach 3 Fehlschlägen in Folge ausgelöst, wenn alle öffentlichen Pings fehlschlagen, ein LAN-Ping fehlschlägt oder eine Dual-DNS-Sonde fehlschlägt.',
@@ -8982,69 +8655,23 @@ const I18N = {
     saved: 'Einstellungen gespeichert',
     save_failed: 'Speichern fehlgeschlagen',
     'auth.loopbackOnly': 'Diese Aktion ist nur von diesem Rechner aus erlaubt',
-    'auth.tokenRequired': 'Der Agent-Modus ist aktiv – diese Aktion erfordert ein Agent-Token',
+    'auth.tokenRequired': 'Das API-Token ist falsch oder wurde ersetzt',
     'auth.loginRequired': 'Bitte anmelden',
-    'auth.stepUpRequired': 'Für diese Änderung ist ein neuer Code aus der Authenticator-App nötig',
-    'auth.invalidCredentials': 'Benutzername, Passwort oder Code falsch',
-    'auth.locked':
-      'Zu viele fehlgeschlagene Anmeldungen von außerhalb; die Fernanmeldung ist vorerst gesperrt. Versuchen Sie es später erneut oder melden Sie sich an diesem Rechner oder im LAN an',
     'auth.rateLimited': 'Zu viele Versuche. Bitte später erneut versuchen',
     'auth.httpsRequired': 'Die Anmeldung von außerhalb des lokalen Netzwerks erfordert HTTPS',
-    'auth.noAccount': 'Richten Sie zuerst das Administratorkonto ein',
-    'auth.badUsername':
-      'Der Benutzername muss 1 bis 64 Zeichen lang sein, ohne Leerzeichen am Anfang oder Ende, Doppelpunkte oder Steuerzeichen',
-    'auth.passwordTooShort': 'Das Passwort muss mindestens 10 Zeichen haben',
-    'auth.enrollExpired': 'Die Kopplung ist abgelaufen. Bitte neu beginnen',
-    'auth.passwordMismatch': 'Die Passwörter stimmen nicht überein',
-    'auth.loginExpired': 'Die Anmeldung ist abgelaufen. Geben Sie das Passwort erneut ein',
-    ra_title: 'Fernzugriff',
+    ra_title: 'Fernanmeldung',
     ra_desc:
-      'Richten Sie das Administratorkonto ein und koppeln Sie Google Authenticator. Von außerhalb des lokalen Netzwerks braucht die Anmeldung Passwort und Code.',
-    ra_account: 'Administratorkonto',
-    ra_account_sub:
-      'Es gibt ein Administratorkonto. Es lässt sich nur an dem Rechner einrichten, auf dem DishyWarden läuft.',
-    ra_ready: 'Aktiv',
-    ra_no_totp: 'Kein Authenticator',
-    ra_not_set: 'Nicht eingerichtet',
+      'Beim Einschalten wird ein API-Token erzeugt. Damit melden Sie sich von außerhalb an oder verbinden ein anderes DishyWarden.',
     ra_local_only:
-      'Konto und Authenticator lassen sich nur an dem Rechner ändern, auf dem DishyWarden läuft.',
-    ra_username: 'Benutzername',
-    ra_password: 'Passwort',
-    ra_password2: 'Passwort bestätigen',
-    ra_password_hint: 'Mindestens 10 Zeichen. Eine Passwortänderung meldet alle Geräte ab.',
-    ra_change: 'Konto ändern',
-    ra_create: 'Konto anlegen',
-    ra_delete: 'Konto löschen',
-    ra_change_confirm: 'Alle angemeldeten Geräte werden abgemeldet. Fortfahren?',
-    ra_delete_confirm:
-      'Ohne Konto kann sich niemand von außerhalb anmelden, und alle angemeldeten Geräte werden abgemeldet. Löschen?',
-    ra_deleted: 'Konto gelöscht',
-    ra_totp: 'Google Authenticator',
-    ra_totp_bound: 'Gekoppelt · noch {n} Wiederherstellungscodes',
-    ra_totp_none: 'Nicht gekoppelt. Für die Anmeldung von außerhalb nötig.',
-    ra_bind: 'Koppeln',
-    ra_rebind: 'Neu koppeln',
-    ra_rebind_confirm:
-      'Der alte Authenticator und die alten Wiederherstellungscodes werden ungültig, und alle angemeldeten Geräte werden abgemeldet. Fortfahren?',
-    ra_scan: 'Scannen Sie den QR-Code mit Google Authenticator.',
-    ra_manual_key: 'Falls das Scannen nicht klappt, geben Sie diesen Schlüssel von Hand ein:',
-    ra_enter_code: '6-stelligen Code aus der App eingeben',
-    ra_verify: 'Prüfen',
-    ra_recovery_title: 'Wiederherstellungscodes (nur dieses eine Mal angezeigt)',
-    ra_recovery_hint:
-      'Wenn das Telefon verloren geht, melden Sie sich mit einem Wiederherstellungscode statt eines App-Codes an. Jeder gilt nur einmal. Laden Sie sie herunter oder schreiben Sie sie auf und bewahren Sie sie sicher auf.',
-    ra_recovery_download: 'Codes herunterladen',
-    ra_recovery_saved: 'Ich habe sie gespeichert',
-    ra_recovery_file_head:
-      'DishyWarden-Wiederherstellungscodes. Jeder gilt nur einmal. Sicher aufbewahren.',
+      'Fernanmeldung und API-Token lassen sich nur an dem Computer einstellen, auf dem DishyWarden läuft.',
     ra_lan_hint:
       'Im lokalen Netzwerk ist keine Anmeldung nötig (außer im Agent-Modus). Mit HOST=0.0.0.0 kann jedes Gerät im LAN diesen Server verwalten.',
-    ra_sessions: 'Angemeldete Geräte',
+    ra_sessions: 'Entfernte Clients',
     ra_signout_all: 'Überall abmelden',
-    ra_signout_all_confirm: 'Alle angemeldeten Geräte abmelden?',
-    ra_signed_out_all: 'Alle Geräte wurden abgemeldet',
-    ra_no_sessions: 'Kein Gerät angemeldet',
-    ra_col_device: 'Gerät',
+    ra_signout_all_confirm:
+      'Alle Clients abmelden? Für die erneute Anmeldung brauchen sie das API-Token.',
+    ra_signed_out_all: 'Alle Clients wurden abgemeldet',
+    ra_no_sessions: 'Kein Client ist angemeldet',
     ra_col_ip: 'IP-Adresse',
     ra_col_signed_in: 'Angemeldet',
     ra_col_last_seen: 'Zuletzt aktiv',
@@ -9059,19 +8686,11 @@ const I18N = {
     ra_zone_lan: 'LAN',
     ra_zone_remote: 'Internet',
     ra_sign_out: 'Abmelden',
-    ra_stepup_title: 'Bestätigung nötig',
-    ra_stepup_hint:
-      'Bevor Sie von außerhalb des lokalen Netzwerks Einstellungen ändern, geben Sie den Code ein, den die App gerade zeigt. 10 Minuten lang wird nicht erneut gefragt.',
-    ra_code: 'Code',
     ra_login_title: 'Anmelden',
-    ra_next: 'Weiter',
     ra_sign_in: 'Anmelden',
     ra_remember: 'Auf diesem Gerät 7 Tage angemeldet bleiben',
-    ra_enter_recovery: 'Wiederherstellungscode eingeben',
-    ra_use_code: 'Code aus der App verwenden',
-    ra_use_recovery: 'Wiederherstellungscode verwenden',
     ra_login_not_set:
-      'Auf diesem DishyWarden ist keine Fernanmeldung eingerichtet. Öffnen Sie an dem Rechner, auf dem er läuft, Einstellungen → Fernzugriff, legen Sie das Konto an und koppeln Sie einen Authenticator.',
+      'Auf diesem DishyWarden ist die Fernanmeldung ausgeschaltet. Schalten Sie sie auf dem Computer, auf dem es läuft, unter Einstellungen → Fernanmeldung ein.',
     ra_login_lan_hint: 'Der Agent-Modus ist aktiv, daher ist auch im LAN eine Anmeldung nötig.',
     ra_ev_login: 'Angemeldet',
     ra_ev_login_failed: 'Anmeldung fehlgeschlagen',
@@ -9087,15 +8706,12 @@ const I18N = {
     ra_ev_relay_on: 'Cloud-Relay ein',
     ra_ev_relay_off: 'Cloud-Relay aus',
     ra_ev_relay_rotate: 'Relay-Adresse geändert',
-    ra_relay: 'Fernzugriff über den Cloud-Server',
+    ra_relay: 'Zugang über den Cloud-Server',
     ra_relay_sub:
       'Keine öffentliche IP und keine Portweiterleitung nötig. Der Cloud-Server leitet nur verschlüsselte Daten weiter und kann sie nicht lesen; der Zertifikatsschlüssel bleibt auf diesem Computer.',
-    ra_relay_local_only:
-      'Kann nur auf dem Computer ein- oder ausgeschaltet werden, auf dem dieser Dienst läuft.',
-    ra_relay_need_account:
-      'Noch kein Administratorkonto mit Authenticator: Von außen kann sich niemand anmelden.',
     ra_relay_state: 'Status',
     ra_relay_st_off: 'Aus',
+    ra_relay_st_waiting: 'Wartet',
     ra_relay_st_online: 'Verbunden',
     ra_relay_st_connecting: 'Verbindet',
     ra_relay_st_retrying: 'Verbindung verloren, neuer Versuch',
@@ -9111,8 +8727,6 @@ const I18N = {
     ra_relay_rotate_confirm:
       'Neue Adresse anfordern? Die alte funktioniert sofort nicht mehr; Lesezeichen und gekoppelte Clients müssen aktualisiert werden.',
     ra_relay_rotated: 'Adresse geändert',
-    ra_relay_off_confirm:
-      'Danach ist der Dienst auf diesem Computer von außen nicht mehr erreichbar. Ausschalten?',
     ra_relay_copied: 'Adresse kopiert',
     ra_relay_copy_failed: 'Kopieren fehlgeschlagen',
     'relay.noDevice':
@@ -9172,28 +8786,20 @@ const I18N = {
     'connTest.sug.agentKeyRevoked':
       'Der Standort akzeptiert die Zugangsdaten dieses Computers nicht mehr (widerrufen oder abgelaufen). Gerätegruppe bearbeiten und neu koppeln',
     'connTest.sug.relaySiteOffline':
-      'Das Cloud-Relay antwortet, aber der Standort ist nicht damit verbunden. Prüfen Sie, ob der Standort online ist und Fernzugriff eingeschaltet hat',
+      'Das Cloud-Relay antwortet, aber der Standort ist nicht damit verbunden. Prüfen Sie, ob der Standort online ist und Fernanmeldung eingeschaltet hat',
     'connTest.sug.agentCertUntrusted':
-      'Dem Zertifikat des Standorts wird nicht vertraut (noch nicht ausgestellt oder abgelaufen). Den Zertifikatsstatus unter Einstellungen → Fernzugriff am Standort prüfen',
+      'Dem Zertifikat des Standorts wird nicht vertraut (noch nicht ausgestellt oder abgelaufen). Den Zertifikatsstatus unter Einstellungen → Fernanmeldung am Standort prüfen',
     ra_relay_spki:
       'Fingerabdruck des Zertifikatsschlüssels (zum Abgleich beim Koppeln eines Clients): ',
-    ra_keys: 'Gekoppelte Clients',
-    ra_keys_hint:
-      'Andere DishyWarden-Server, die diesen über das Cloud-Relay lesen. Ein Widerruf wirkt sofort; bestehende Live-Verbindungen enden innerhalb einer Minute.',
-    ra_keys_empty: 'Noch keine gekoppelten Clients',
     ra_col_client: 'Client',
     ra_col_scope: 'Zugriff',
-    ra_col_paired: 'Gekoppelt',
-    ra_col_last_used: 'Zuletzt genutzt',
     ra_col_expires: 'Läuft ab',
-    ra_key_revoked: 'Widerrufen',
-    ra_key_expired: 'Abgelaufen',
     ra_key_never: 'Nie',
     ra_scope_admin: 'Ansehen und Einstellungen ändern',
     ra_scope_read: 'Nur lesen',
     ra_key_revoke_confirm:
-      'Client „{name}“ widerrufen? Er verliert sofort den Zugriff und muss neu gekoppelt werden.',
-    ra_key_revoked_done: 'Widerrufen',
+      'Client „{name}“ abmelden? Er verliert sofort den Zugriff und muss mit dem API-Token neu gekoppelt werden.',
+    ra_key_revoked_done: 'Client abgemeldet',
     ra_ev_paired: 'Client gekoppelt',
     ra_ev_key_revoked: 'Client widerrufen',
     pair_mode: 'Verbindung',
@@ -9204,18 +8810,16 @@ const I18N = {
     pair_scope: 'Zugriff',
     pair_again: 'Neu koppeln',
     pair_intro:
-      'Geben Sie die Relay-Adresse des Standorts ein (am Standort unter Einstellungen → Fernzugriff kopierbar) und koppeln Sie dann mit dem Administratorkonto und der Authenticator-App des Standorts.',
+      'Geben Sie Adresse und API-Token des Standorts ein. Beides lässt sich am Standort unter Einstellungen → Fernanmeldung kopieren.',
     pair_url: 'Standortadresse',
     pair_check: 'Zertifikat prüfen',
     pair_issuer: 'Ausgestellt von',
     pair_valid_to: 'Gültig bis',
     pair_not_enrolled:
-      'Dieser Standort hat noch kein Administratorkonto mit Authenticator und kann daher nicht gekoppelt werden. Bitte zuerst am Standort einrichten.',
+      'An diesem Standort ist die Fernanmeldung aus oder die Version ist älter; eine Kopplung ist nicht möglich. Bitte zuerst dort aktualisieren und einschalten.',
     pair_confirm_pin:
       'Geprüft: Dieser Fingerabdruck stimmt mit dem auf der Einstellungsseite des Standorts überein',
-    pair_code: 'Code',
-    pair_allow_admin:
-      'Ändern der Standort-Einstellungen von diesem Computer erlauben (jede Änderung fragt weiterhin nach einem Code)',
+    pair_allow_admin: 'Ändern der Standort-Einstellungen von diesem Computer erlauben',
     pair_no_expiry: 'Läuft nie ab (sonst nach 1 Jahr)',
     pair_do: 'Koppeln',
     pair_done:
@@ -9230,7 +8834,7 @@ const I18N = {
     pair_pin_changed: 'Zertifikatsschlüssel geändert',
     pair_trust: 'Prüfen und vertrauen',
     pair_trust_confirm:
-      'Der Standort „{name}“ legt jetzt diesen Schlüssel-Fingerabdruck vor:\n\n{pin}\n\nVergleichen Sie ihn am Standort selbst unter Einstellungen → Fernzugriff. Nur bei exakter Übereinstimmung auf OK klicken.',
+      'Der Standort „{name}“ legt jetzt diesen Schlüssel-Fingerabdruck vor:\n\n{pin}\n\nVergleichen Sie ihn am Standort selbst unter Einstellungen → Fernanmeldung. Nur bei exakter Übereinstimmung auf OK klicken.',
     pair_trusted: 'Vertraut',
     pair_live_on: 'Live-Updates: verbunden',
     pair_live_off: 'Live-Updates: nicht verbunden (stattdessen Abfrage)',
@@ -9243,17 +8847,11 @@ const I18N = {
     site_retry: 'Erneut versuchen',
     site_note:
       'Änderungen gelten auf dem Standort sofort nach dem Speichern, und jede wird im Audit-Protokoll des Standorts vermerkt.',
-    site_stepup_until: 'Der Code des Standorts gilt bis {time}.',
-    site_stepup_needed:
-      'Eine Änderung fragt nach einem Code aus der Authenticator-App des Standorts; danach gilt er 10 Minuten.',
     site_read_only:
       'Diese Kopplung kann die Einstellungen des Standorts nur anzeigen. Um sie zu ändern, koppeln Sie die Gerätegruppe erneut und setzen den Haken bei „Ändern der Standort-Einstellungen von diesem Computer erlauben“.',
-    site_stepup_hint:
-      'Geben Sie den 6-stelligen Code aus der Authenticator-App des Administrators von Standort „{name}“ ein.',
     'site.notAllowed': 'Dies lässt sich in der Standort-Einstellungsansicht nicht ändern',
     'site.notPaired':
       'Diese Gerätegruppe ist nicht über das Cloud-Relay mit einem Standort gekoppelt',
-    'site.stepUpRequired': 'Der Standort verlangt einen Code',
     ra_ev_config_changed: 'Einstellungen von außen geändert',
     NETWORK: 'Überwachungsdienst nicht erreichbar',
     notify_preset_applied: 'Weiterleitungsvorlage angewendet',
@@ -9302,6 +8900,27 @@ const I18N = {
     'validation.notifyTemplateJson': 'Webhook-Vorlage ergibt kein gültiges JSON',
     'sat.needLatLon': 'Breiten- und Längengrad erforderlich',
     'cal.noAlignmentData': 'Keine Ausrichtungsdaten verfügbar',
+    'auth.invalidToken': 'Falsches API-Token',
+    'auth.remoteOff': 'Die Fernanmeldung ist auf diesem DishyWarden ausgeschaltet',
+    'relay.notOpen':
+      'Der Cloud-Server bietet das Relay noch nicht an, daher gibt es vorerst keine Cloud-Adresse. Die Anmeldung im LAN oder über einen HTTPS-Reverse-Proxy funktioniert; sobald das Relay verfügbar ist, verbindet es sich von selbst',
+    ra_enable_sub:
+      'Richtet auch den Weg über den Cloud-Server ein, eine öffentliche IP ist nicht nötig. Nur an dem Computer umschaltbar, auf dem DishyWarden läuft.',
+    ra_off_confirm:
+      'Von außerhalb ist dann keine Anmeldung mehr möglich, und Clients außerhalb verlieren den Zugriff. Beim Wiedereinschalten bleibt das Token gleich. Ausschalten?',
+    ra_token: 'API-Token',
+    ra_regen_confirm:
+      'Das alte Token wird sofort ungültig und alle Clients werden abgemeldet; sie brauchen das neue. Ersetzen?',
+    ra_agent_label: 'Token auch im lokalen Netzwerk verlangen (Agent-Modus)',
+    ra_agent_sub:
+      'Browser im LAN müssen sich dann ebenfalls anmelden, und andere DishyWarden im LAN können sich mit diesem Token verbinden.',
+    ra_col_kind: 'Art',
+    ra_kind_browser: 'Browser',
+    ra_login_token_hint:
+      'Das Token finden Sie auf dem Computer, auf dem DishyWarden läuft: Einstellungen → Fernanmeldung.',
+    ra_ev_remote_on: 'Fernanmeldung ein',
+    ra_ev_remote_off: 'Fernanmeldung aus',
+    ra_ev_token_new: 'Neues API-Token',
   },
 };
 

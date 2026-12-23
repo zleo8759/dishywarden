@@ -1,7 +1,15 @@
 // Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com>
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
+import {
+  getAgentToken,
+  getRemoteLogin,
+  hadAuthAccount,
+  setAgentToken,
+  setRemoteLogin,
+} from '../db/dao.js';
 import { gatherAgentTokenInfo, sealAgentToken } from './agent-token.js';
+import { audit } from './remote-auth.js';
 
 // Agent access = this server acting as a remote agent for another instance of
 // the monitor. The operator enables agent mode in settings; a token is minted
@@ -20,4 +28,17 @@ import { gatherAgentTokenInfo, sealAgentToken } from './agent-token.js';
  *  AES-GCM sealed with a per-token nonce (see agent-token.ts). */
 export async function generateAgentToken(): Promise<string> {
   return sealAgentToken(await gatherAgentTokenInfo());
+}
+
+/**
+ * An install set up for remote login with the former administrator account
+ * (0.11.0) keeps it, now with a token. The cloud relay stays as it was set.
+ */
+export function migrateRemoteLogin(): void {
+  if (getRemoteLogin() !== null) return;
+  const had = hadAuthAccount();
+  if (had && !getAgentToken())
+    setAgentToken(sealAgentToken({ lat: null, lon: null, ipv4: null, ipv6: null }));
+  setRemoteLogin(had);
+  if (had) audit('remote_on', null, null, { migrated: true });
 }

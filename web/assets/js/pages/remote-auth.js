@@ -2,17 +2,11 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 /**
- * Remote access, the page side (remote-access design §11):
+ * Remote login, the page side:
  *   - who is looking (GET /api/auth/state) and the header's sign-out button,
- *   - the step-up dialog: an admin change from outside more than 10 minutes
- *     after the last code is refused with auth.stepUpRequired; API (core/api.js)
- *     calls askStepUpCode(), and sends the request again once a code is accepted,
- *   - the settings section: the administrator account, binding Google
- *     Authenticator (QR code drawn here by the vendored qrcode.js, so the
- *     secret never leaves this page), recovery codes, sessions, the audit log.
- *
- * Account and authenticator changes are this-computer-only on the server; the
- * section shows them read-only elsewhere.
+ *   - the settings section: the switch, the API token it creates and agent mode
+ *     (this computer only), the way in through the cloud relay, the clients that
+ *     are signed in, and the log.
  */
 
 /** Recent audit entries shown in settings. */
@@ -22,32 +16,19 @@ function remoteAuth() {
   return {
     /* ---- state ---- */
     auth: null, // GET /api/auth/state
-    authAccount: null, // GET /api/auth/account (this computer only)
-    authForm: { username: '', password: '', password2: '' },
-    authBusy: false,
-    authErr: null,
-    authEnroll: null, // { secret, uri, qr } while binding
-    authEnrollCode: '',
-    authRecovery: null, // recovery codes, shown once
-    authSessions: [],
+    remoteLogin: false, // GET /api/agent/access, with agentMode / agentToken (index.html)
+    accessBusy: false,
+    authSessions: [], // signed-in browsers
+    authKeys: [], // GET /api/remote/keys: paired DishyWarden servers
     authLog: [],
-    authKeys: [], // GET /api/remote/keys: paired clients
 
     relay: null, // GET /api/relay
     relayBusy: false,
     _relayPoll: null,
 
-    stepUpOpen: false,
-    stepUpCode: '',
-    stepUpErr: null,
-    stepUpBusy: false,
-    stepUpSite: '', // the code is for this paired site (site settings view), '' = this server
-    _stepUpResolve: null,
-
     /* ---- who is looking ---- */
 
     async _initAuth() {
-      API.setStepUpHandler((site) => this.askStepUpCode(site));
       await this._loadAuthState();
     },
 
@@ -55,13 +36,6 @@ function remoteAuth() {
       const r = await API.raw('GET', '/api/auth/state');
       if (!r.error) this.auth = r.data;
       return this.auth;
-    },
-
-    /** The step-up dialog's hint: this server, or which site the code is for. */
-    stepUpHint() {
-      if (!this.stepUpSite) return t('ra_stepup_hint');
-      const g = (this.deviceGroups || []).find((x) => x.id === this.stepUpSite);
-      return tf('site_stepup_hint', { name: g ? g.name : this.stepUpSite });
     },
 
     /** Signed in with a session (only then is there anything to sign out of). */
@@ -74,68 +48,81 @@ function remoteAuth() {
       location.href = 'login.html';
     },
 
-    /* ---- step-up ---- */
-
-    askStepUpCode(site) {
-      this.stepUpSite = site || '';
-      this.stepUpCode = '';
-      this.stepUpErr = null;
-      this.stepUpOpen = true;
-      this.$nextTick?.(() => document.getElementById('step-up-code')?.focus());
-      return new Promise((resolve) => {
-        this._stepUpResolve = resolve;
-      });
-    },
-
-    async submitStepUp() {
-      if (this.stepUpBusy) return;
-      this.stepUpBusy = true;
-      this.stepUpErr = null;
-      const site = this.stepUpSite;
-      const path = site ? API.sitePath(site, '/api/auth/step-up') : '/api/auth/step-up';
-      const r = await API.raw('POST', path, { code: this.stepUpCode }, true);
-      this.stepUpBusy = false;
-      if (r.error) {
-        this.stepUpErr = r.error;
-        this.stepUpCode = '';
-        return;
-      }
-      this.stepUpOpen = false;
-      if (site) this._loadSiteKey?.();
-      else this._loadAuthState();
-      this._stepUpResolve?.(true);
-      this._stepUpResolve = null;
-    },
-
-    cancelStepUp() {
-      this.stepUpOpen = false;
-      this._stepUpResolve?.(false);
-      this._stepUpResolve = null;
-    },
-
-    /* ---- settings: account ---- */
+    /* ---- settings: the switches and the API token ---- */
 
     authIsLocal() {
       return this.auth?.zone === 'local';
     },
 
+    /** May see the clients and the log (admin level on the server). */
+    authCanManage() {
+      return !!this.auth && (!this.auth.loginRequired || this.auth.authenticated);
+    },
+
     async _loadRemoteAuth() {
       await this._loadAuthState();
-      if (this.authIsLocal()) {
-        const a = await API.raw('GET', '/api/auth/account');
-        this.authAccount = a.error ? null : a.data;
-        if (this.authAccount?.username && !this.authForm.username) {
-          this.authForm.username = this.authAccount.username;
-        }
-      }
       await Promise.all([this._loadAuthActivity(), this._loadRelay()]);
+    },
+
+    _setAccess(d) {
+      this.remoteLogin = !!d?.remote;
+      this.agentMode = !!d?.mode;
+      this.agentToken = d?.token || null;
+      const tok = this.agentToken || '';
+      this.tokenMasked = tok.length > 12 ? tok.slice(0, 6) + '…' + tok.slice(-6) : tok;
+    },
+
+    /** This computer only: elsewhere the server refuses, and nothing is shown. */
+    async _loadAgentAccess() {
+      const r = await API.raw('GET', '/api/agent/access');
+      this._setAccess(r.error ? null : r.data);
+    },
+
+    async _putAccess(body, done) {
+      this.accessBusy = true;
+      const r = await API.raw('PUT', '/api/agent/access', body);
+      this.accessBusy = false;
+      if (r.error) raToast('error', errText(r.error));
+      else {
+        this._setAccess(r.data);
+        raToast('success', t(done));
+      }
+      await this._loadRemoteAuth();
+      return !r.error;
+    },
+
+    async toggleRemoteLogin(box) {
+      const on = box.checked;
+      if (on || confirm(t('ra_off_confirm'))) {
+        if ((await this._putAccess({ remote: on }, 'saved')) && on) this._pollRelay();
+      }
+      box.checked = this.remoteLogin; // refused or cancelled: back to what holds
+    },
+
+    async toggleAgentMode(box) {
+      await this._putAccess({ mode: box.checked }, 'saved');
+      box.checked = this.agentMode;
+    },
+
+    async regenerateToken() {
+      if (!confirm(t('ra_regen_confirm'))) return;
+      await this._putAccess({ regenerate: true }, 'token_regenerated');
+    },
+
+    async copyToken() {
+      if (!this.agentToken) return;
+      try {
+        await navigator.clipboard.writeText(this.agentToken);
+        raToast('info', t('token_copied'));
+      } catch {
+        raToast('error', t('ra_relay_copy_failed'));
+      }
     },
 
     /* ---- remote access through the cloud relay ---- */
 
-    /** Admin level: here, on the LAN without agent mode, and from outside after a step-up. */
     async _loadRelay() {
-      if (this.auth?.zone === 'remote' && !this.auth?.stepUpUntil) return;
+      if (!this.authCanManage()) return;
       const r = await API.raw('GET', '/api/relay', null, true);
       if (!r.error) this.relay = r.data;
     },
@@ -151,21 +138,6 @@ function remoteAuth() {
           clearInterval(this._relayPoll);
         }
       }, 2000);
-    },
-
-    async toggleRelay(on) {
-      if (this.relayBusy) return;
-      if (!on && !confirm(t('ra_relay_off_confirm'))) {
-        this.relay = { ...this.relay };
-        return;
-      }
-      this.relayBusy = true;
-      const r = await API.raw('PUT', '/api/relay', { enabled: on });
-      this.relayBusy = false;
-      if (r.error) raToast('error', errText(r.error));
-      if (r.data) this.relay = r.data;
-      else await this._loadRelay();
-      if (on) this._pollRelay();
     },
 
     async rotateRelay() {
@@ -191,10 +163,12 @@ function remoteAuth() {
       }
     },
 
-    /** off | online | connecting | retrying | error */
+    /** off | waiting | online | connecting | retrying | error */
     relayState() {
       const r = this.relay;
       if (!r?.enabled) return 'off';
+      // Nothing is wrong: no relay on the cloud server yet, or no dish so far.
+      if (['relay.notOpen', 'relay.noDevice'].includes(r.register?.error)) return 'waiting';
       if (r.register) return 'error';
       return r.tunnel?.state === 'idle' || !r.tunnel ? 'connecting' : r.tunnel.state;
     },
@@ -202,6 +176,7 @@ function remoteAuth() {
     relayStateClass() {
       return {
         off: 'badge-gray',
+        waiting: 'badge-gray',
         online: 'badge-green',
         connecting: 'badge-blue',
         retrying: 'badge-yellow',
@@ -270,9 +245,8 @@ function remoteAuth() {
       return tf('ra_relay_ct_ok', { date: this.relayDate(c.lastOkAt) });
     },
 
-    /** Sessions and the audit log: admin level, so from outside only after a step-up. */
     async _loadAuthActivity() {
-      if (!this.authIsLocal() && !this.auth?.stepUpUntil) return;
+      if (!this.authCanManage()) return;
       const [s, l, k] = await Promise.all([
         API.raw('GET', '/api/auth/sessions', null, true),
         API.raw('GET', '/api/auth/log?limit=' + AUTH_LOG_LIMIT, null, true),
@@ -283,114 +257,39 @@ function remoteAuth() {
       this.authKeys = k.error ? [] : k.data || [];
     },
 
-    async saveAuthAccount() {
-      this.authErr = null;
-      if (this.authForm.password !== this.authForm.password2) {
-        this.authErr = 'auth.passwordMismatch';
-        return;
-      }
-      const changing = !!this.authAccount?.exists;
-      if (changing && !confirm(t('ra_change_confirm'))) return;
-      this.authBusy = true;
-      const r = await API.raw('PUT', '/api/auth/account', {
-        username: this.authForm.username.trim(),
-        password: this.authForm.password,
-      });
-      this.authBusy = false;
-      if (r.error) {
-        this.authErr = r.error;
-        return;
-      }
-      this.authAccount = r.data;
-      this.authForm.password = '';
-      this.authForm.password2 = '';
-      raToast('success', t('saved'));
-      this._loadAuthActivity();
+    /** Browsers and paired servers in one list, the most recently active first. */
+    authClients() {
+      const browsers = this.authSessions.map((s) => ({
+        ...s,
+        key: 's' + s.id,
+        browser: true,
+        admin: true,
+        name: this.shortAgent(s.userAgent) || '—',
+      }));
+      const servers = this.authKeys
+        .filter((k) => k.live)
+        .map((k) => ({
+          ...k,
+          key: 'k' + k.id,
+          browser: false,
+          admin: k.scopes.includes('admin'),
+          ip: k.lastUsedIp,
+          lastSeenAt: k.lastUsedAt,
+        }));
+      const seen = (c) => c.lastSeenAt || c.createdAt;
+      return [...browsers, ...servers].sort((a, b) => seen(b) - seen(a));
     },
 
-    async deleteAuthAccount() {
-      if (!confirm(t('ra_delete_confirm'))) return;
-      const r = await API.raw('DELETE', '/api/auth/account');
-      if (r.error) {
-        raToast('error', errText(r.error));
-        return;
-      }
-      this.authAccount = r.data;
-      this.authEnroll = null;
-      this.authRecovery = null;
-      this.authForm = { username: '', password: '', password2: '' };
-      raToast('success', t('ra_deleted'));
-      this._loadAuthActivity();
-    },
-
-    /* ---- settings: authenticator ---- */
-
-    async startAuthEnroll() {
-      if (this.authAccount?.enrolled && !confirm(t('ra_rebind_confirm'))) return;
-      this.authErr = null;
-      this.authRecovery = null;
-      const r = await API.raw('POST', '/api/auth/totp/enroll');
-      if (r.error) {
-        this.authErr = r.error;
-        return;
-      }
-      this.authEnroll = { ...r.data, qr: qrSvg(r.data.uri) };
-      this.authEnrollCode = '';
-    },
-
-    cancelAuthEnroll() {
-      this.authEnroll = null;
-      this.authEnrollCode = '';
-    },
-
-    /** The secret in groups of four, for typing into the app by hand. */
-    authSecretGrouped() {
-      return (this.authEnroll?.secret || '').replace(/(.{4})/g, '$1 ').trim();
-    },
-
-    async confirmAuthEnroll() {
-      this.authErr = null;
-      this.authBusy = true;
-      const r = await API.raw('POST', '/api/auth/totp/confirm', { code: this.authEnrollCode });
-      this.authBusy = false;
-      if (r.error) {
-        this.authErr = r.error;
-        this.authEnrollCode = '';
-        return;
-      }
-      this.authEnroll = null;
-      this.authAccount = r.data.account;
-      this.authRecovery = r.data.recoveryCodes;
-      this._loadAuthActivity();
-    },
-
-    downloadRecoveryCodes() {
-      const text =
-        t('ra_recovery_file_head') + '\n\n' + (this.authRecovery || []).join('\n') + '\n';
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-      a.download = 'dishywarden-recovery-codes.txt';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    },
-
-    /* ---- settings: sessions and log ---- */
-
-    async revokeAuthSession(s) {
-      const r = await API.raw('DELETE', '/api/auth/sessions/' + encodeURIComponent(s.id));
+    async revokeAuthClient(c) {
+      if (!c.browser && !confirm(tf('ra_key_revoke_confirm', { name: c.name }))) return;
+      const path = c.browser ? '/api/auth/sessions/' : '/api/remote/keys/';
+      const r = await API.raw('DELETE', path + encodeURIComponent(c.id));
       if (r.error) {
         raToast('error', errText(r.error));
         return;
       }
-      if (s.current) location.href = 'login.html';
-      else this._loadAuthActivity();
-    },
-
-    async revokeAuthKey(k) {
-      if (!confirm(tf('ra_key_revoke_confirm', { name: k.name }))) return;
-      const r = await API.raw('DELETE', '/api/remote/keys/' + encodeURIComponent(k.id));
-      if (r.error) {
-        raToast('error', errText(r.error));
+      if (c.browser && c.current) {
+        location.href = 'login.html';
         return;
       }
       raToast('success', t('ra_key_revoked_done'));
@@ -465,15 +364,6 @@ function remoteAuth() {
       return [b, os].filter(Boolean).join(' · ') || ua.slice(0, 40);
     },
   };
-}
-
-/** An SVG QR code for a string, drawn locally (assets/vendor/qrcode.js). */
-function qrSvg(text) {
-  if (typeof qrcode !== 'function') return '';
-  const qr = qrcode(0, 'M');
-  qr.addData(text);
-  qr.make();
-  return qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
 }
 
 /** The app's toast (defined in index.html), when it is there. */

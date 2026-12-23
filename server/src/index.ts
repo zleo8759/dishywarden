@@ -17,6 +17,7 @@ import {
   migrateTracerouteSetting,
   pruneAuthData,
 } from './db/dao.js';
+import { migrateRemoteLogin } from './auth/agent-access.js';
 import { AUTH_LOG_KEEP_MS } from './auth/remote-auth.js';
 import { initWs } from './realtime/ws.js';
 import { registerRoutes } from './api/routes.js';
@@ -50,6 +51,7 @@ async function main(): Promise<void> {
   // Creates ~/.config/sl-monitor/secret.key, or moves the key an earlier
   // version kept in the database there (auth/secret-key.ts).
   secretKey();
+  migrateRemoteLogin();
   if (initializeDefaultDevice()) deviceRegistry.rebuild();
   // Rows stored before data was separated by device go to the active group.
   adoptUnscopedRows();

@@ -56,7 +56,6 @@ export default tseslint.config(
         errDetail: 'readonly',
         withDetail: 'readonly',
         probeDetailText: 'readonly',
-        qrcode: 'readonly',
       },
     },
     rules: {

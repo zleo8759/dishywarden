@@ -126,17 +126,17 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
     relay_cert_error: [
       '中继证书申请失败',
       '中继地址的证书申请或续期失败，或者证书不到 7 天就要过期',
-      '在设置 → 远程访问中查看失败原因。证书机构访问不到时，确认隧道在线、云服务器的 *.relay 域名解析正常（灰云）；修好后点"立即申请证书"',
+      '在设置 → 远程登录中查看失败原因。证书机构访问不到时，确认隧道在线、云服务器的 *.relay 域名解析正常（灰云）；修好后点"立即申请证书"',
     ],
     relay_cert_unexpected: [
       '发现不是本站申请的证书',
       '证书透明度日志里出现了一张中继地址的证书，它的公钥不是这台电脑的。有人可能在冒充本站',
-      '暂时不要从外部登录。在本机的设置 → 远程访问中更换地址，并联系云服务器管理员检查。告警详情里有证书编号，可在 crt.sh 查看',
+      '暂时不要从外部登录。在本机的设置 → 远程登录中更换地址，并联系云服务器管理员检查。告警详情里有证书编号，可在 crt.sh 查看',
     ],
     relay_pin_mismatch: [
       '远程站点的证书公钥变了',
       '通过云中继接入的站点出示的证书公钥，和配对时记录的不一致。为防止被冒充，已停止连接这个站点',
-      '先到站点本机的设置 → 远程访问查看现在的公钥指纹。和设备组列表里显示的新指纹一致（例如站点重装过），再点"核对并重新信任"；不一致就不要信任，联系站点的管理员',
+      '先到站点本机的设置 → 远程登录查看现在的公钥指纹。和设备组列表里显示的新指纹一致（例如站点重装过），再点"核对并重新信任"；不一致就不要信任，联系站点的管理员',
     ],
     relay_quota_warning: [
       '中继流量即将用完',
@@ -145,23 +145,23 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
     ],
     relay_tunnel_down: [
       '云中继隧道断开',
-      '已开启远程访问，但与云服务器的隧道已断开超过 5 分钟，从外部暂时无法访问',
-      '检查这台电脑能否上网、云服务器是否正常；在设置 → 远程访问中查看连接状态和错误信息。隧道会自动重连',
+      '已开启远程登录，但与云服务器的隧道已断开超过 5 分钟，从外部暂时无法访问',
+      '检查这台电脑能否上网、云服务器是否正常；在设置 → 远程登录中查看连接状态和错误信息。隧道会自动重连',
     ],
     remote_config_changed: [
       '外网修改了设置',
-      '有人从外网（登录的管理员或配对的客户端）修改了本机的设置',
-      '如果不是你本人或你配对的电脑改的，请在设置 → 远程访问查看审计日志，吊销对应的客户端或退出所有设备，并修改管理员密码。',
+      '有人从局域网以外（已登录的浏览器或已配对的客户端）修改了本机的设置',
+      '如果不是你本人或你配对的电脑所为，请在设置 → 远程登录中查看登录记录，并重新生成 API Token，这会让所有客户端退出',
     ],
     remote_login: [
       '外网登录',
-      '有人从外网用管理员账户登录了本机',
-      '如果不是你本人操作，请立即在本机修改密码并重新绑定身份验证器，这会让所有已登录的设备退出',
+      '有人从外网用 API Token 登录了本机',
+      '如果不是你本人操作，请立即在本机的设置 → 远程登录中重新生成 API Token，这会让所有客户端退出',
     ],
     remote_login_failed_burst: [
       '外网登录多次失败',
-      '外网连续多次登录失败，远程登录已被暂时锁定',
-      '如果不是你本人操作，说明有人在尝试猜密码。在设置 → 远程访问中查看登录记录；必要时修改为更强的密码。本机和局域网登录不受锁定影响',
+      '外网连续多次用错误的 API Token 尝试登录',
+      '如果不是你本人操作，说明有人在尝试登录。Token 很长，基本不可能被猜中，同一地址的尝试次数也有限制。可以在设置 → 远程登录中查看登录记录，不需要外网登录时请关闭它',
     ],
     roaming: ['漫游中', '设备正在漫游模式', '正常状态，无需处理'],
     router_flapping: [
@@ -369,17 +369,17 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
     relay_cert_error: [
       'Relay certificate request failed',
       'Getting or renewing the certificate for the relay address failed, or the certificate expires within 7 days',
-      'See the reason in Settings → Remote access. If the CA could not reach the site, check that the tunnel is up and the cloud server\'s *.relay DNS records resolve (DNS only, not proxied); then click "Get certificate now"',
+      'See the reason in Settings → Remote login. If the CA could not reach the site, check that the tunnel is up and the cloud server\'s *.relay DNS records resolve (DNS only, not proxied); then click "Get certificate now"',
     ],
     relay_cert_unexpected: [
       'A certificate this site did not request',
       "Certificate-transparency logs list a certificate for the relay address whose key is not this computer's. Someone may be posing as this site",
-      "Do not sign in from outside for now. On this computer, change the address in Settings → Remote access and ask the cloud server's administrator to check. The alert details give the certificate's id on crt.sh",
+      "Do not sign in from outside for now. On this computer, change the address in Settings → Remote login and ask the cloud server's administrator to check. The alert details give the certificate's id on crt.sh",
     ],
     relay_pin_mismatch: [
       "Remote site's certificate key changed",
       'The site reached through the cloud relay presented a certificate key other than the one recorded when it was paired. To avoid an impostor, this server stopped connecting to it',
-      'On the site itself, look up the current key fingerprint in Settings → Remote access. Only if it matches the new fingerprint shown in the device group list (the site was reinstalled, say) click "Check and trust"; otherwise do not trust it and contact the site\'s administrator',
+      'On the site itself, look up the current key fingerprint in Settings → Remote login. Only if it matches the new fingerprint shown in the device group list (the site was reinstalled, say) click "Check and trust"; otherwise do not trust it and contact the site\'s administrator',
     ],
     relay_quota_warning: [
       'Relay traffic nearly used up',
@@ -388,23 +388,23 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
     ],
     relay_tunnel_down: [
       'Cloud relay tunnel down',
-      'Remote access is on, but the tunnel to the cloud server has been down for more than 5 minutes: the site cannot be reached from outside',
-      'Check that this computer is online and the cloud server is up; Settings → Remote access shows the state and the error. The tunnel reconnects by itself',
+      'Remote login is on, but the tunnel to the cloud server has been down for more than 5 minutes: the site cannot be reached from outside',
+      'Check that this computer is online and the cloud server is up; Settings → Remote login shows the state and the error. The tunnel reconnects by itself',
     ],
     remote_config_changed: [
       'Settings changed from the internet',
-      'Someone outside the local network (the signed-in administrator or a paired client) changed the settings of this computer',
-      'If it was not you or a computer you paired, check the audit log under Settings › Remote access, sign out the client or every device, and change the administrator password.',
+      'Someone outside the local network (a signed-in browser or a paired client) changed settings of this computer',
+      'If it was not you or a computer you paired, check the log in Settings → Remote login and regenerate the API token; that signs out every client',
     ],
     remote_login: [
       'Sign-in from the internet',
-      'Someone signed in to the administrator account from outside the local network',
-      'If it was not you, change the password and bind the authenticator again on this computer at once; that signs out every device',
+      'Someone signed in with the API token from outside the local network',
+      'If it was not you, regenerate the API token in Settings → Remote login on this computer at once; that signs out every client',
     ],
     remote_login_failed_burst: [
       'Repeated failed sign-ins from the internet',
-      'Sign-ins from outside the local network failed many times in a row, so remote sign-in is locked for a while',
-      'If it was not you, someone is guessing the password. Check the sign-in log in Settings → Remote access and pick a stronger password if needed. Sign-in on this computer and the LAN is not locked',
+      'Sign-ins from outside the local network failed many times in a row with a wrong API token',
+      'If it was not you, someone is trying to get in. The token is far too long to guess and attempts are limited per address. Check the sign-in log in Settings → Remote login, and switch it off if you do not need it',
     ],
     roaming: ['Roaming', 'Device is roaming', 'Normal state, no action needed'],
     router_flapping: [
@@ -648,17 +648,17 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
     relay_cert_error: [
       '中継証明書の取得に失敗',
       '中継アドレスの証明書の取得または更新に失敗したか、証明書の期限まで 7 日を切りました',
-      '設定 → リモートアクセスで原因を確認してください。認証局から到達できない場合は、トンネルが接続中で、クラウドサーバーの *.relay の DNS が正しく引けること（プロキシなし）を確認し、「今すぐ証明書を取得」を押してください',
+      '設定 → リモートログインで原因を確認してください。認証局から到達できない場合は、トンネルが接続中で、クラウドサーバーの *.relay の DNS が正しく引けること（プロキシなし）を確認し、「今すぐ証明書を取得」を押してください',
     ],
     relay_cert_unexpected: [
       'このサイトが申請していない証明書',
       '証明書の透明性ログに、このコンピューターの鍵ではない中継アドレスの証明書が見つかりました。誰かがこのサイトになりすましている可能性があります',
-      '当面は外部からログインしないでください。このコンピューターで設定 → リモートアクセスからアドレスを変更し、クラウドサーバーの管理者に確認を依頼してください。アラートの詳細に crt.sh の証明書番号があります',
+      '当面は外部からログインしないでください。このコンピューターで設定 → リモートログインからアドレスを変更し、クラウドサーバーの管理者に確認を依頼してください。アラートの詳細に crt.sh の証明書番号があります',
     ],
     relay_pin_mismatch: [
       'リモートサイトの証明書の鍵が変わりました',
       'クラウド中継経由のサイトが、ペアリング時に記録したものと違う証明書の鍵を提示しました。なりすまし防止のため、このサイトへの接続を止めました',
-      'サイト本体の 設定 → リモートアクセス で現在の鍵のフィンガープリントを確認してください。デバイスグループ一覧に表示された新しいフィンガープリントと一致する場合（サイトを再インストールした等）だけ「確認して信頼」を押してください。一致しなければ信頼せず、サイトの管理者に連絡してください',
+      'サイト本体の 設定 → リモートログイン で現在の鍵のフィンガープリントを確認してください。デバイスグループ一覧に表示された新しいフィンガープリントと一致する場合（サイトを再インストールした等）だけ「確認して信頼」を押してください。一致しなければ信頼せず、サイトの管理者に連絡してください',
     ],
     relay_quota_warning: [
       '中継の通信量が上限に近い',
@@ -667,23 +667,23 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
     ],
     relay_tunnel_down: [
       'クラウド中継のトンネル切断',
-      'リモートアクセスはオンですが、クラウドサーバーとのトンネルが 5 分以上切れています。外部からアクセスできません',
-      'このコンピューターがインターネットにつながっているか、クラウドサーバーが動いているか確認してください。設定 → リモートアクセスで状態とエラーを確認できます。トンネルは自動で再接続します',
+      'リモートログインはオンですが、クラウドサーバーとのトンネルが 5 分以上切れています。外部からアクセスできません',
+      'このコンピューターがインターネットにつながっているか、クラウドサーバーが動いているか確認してください。設定 → リモートログインで状態とエラーを確認できます。トンネルは自動で再接続します',
     ],
     remote_config_changed: [
       '外部から設定が変更されました',
-      'ローカルネットワークの外から（ログインした管理者またはペアリングしたクライアントが）このコンピューターの設定を変更しました',
-      '自分やペアリングしたコンピューターによる変更でない場合は、設定 › リモートアクセスで監査ログを確認し、該当クライアントまたはすべてのデバイスをサインアウトして、管理者パスワードを変更してください。',
+      'ローカルネットワークの外から（ログイン中のブラウザーまたはペアリングしたクライアントが）このコンピューターの設定を変更しました',
+      '自分やペアリングしたコンピューターによる変更でない場合は、設定 → リモートログイン で履歴を確認し、API トークンを再生成してください。すべてのクライアントがログアウトされます',
     ],
     remote_login: [
       'インターネットからのログイン',
-      'ローカルネットワーク外から管理者アカウントにログインがありました',
-      '心当たりがない場合は、すぐにこのコンピューターでパスワードを変更し、認証アプリを再登録してください。すべての端末がログアウトされます',
+      'ローカルネットワーク外から API トークンでログインがありました',
+      '心当たりがない場合は、すぐにこのコンピューターの 設定 → リモートログイン で API トークンを再生成してください。すべてのクライアントがログアウトされます',
     ],
     remote_login_failed_burst: [
       'インターネットからのログイン失敗が続いています',
-      '外部からのログインが連続して失敗したため、外部からのログインを一時的にロックしました',
-      '心当たりがない場合、誰かがパスワードを推測しています。設定 → リモートアクセスでログイン履歴を確認し、必要ならより強いパスワードに変更してください。このコンピューターと LAN からのログインはロックされません',
+      '外部から誤った API トークンでのログインが連続して失敗しました',
+      '心当たりがない場合、誰かがログインを試みています。トークンは長く推測は事実上不可能で、アドレスごとの試行回数も制限されています。設定 → リモートログイン でログイン履歴を確認し、不要ならオフにしてください',
     ],
     roaming: ['ローミング', 'デバイスがローミング中です', '正常な状態です。対応は不要です'],
     router_flapping: [
@@ -923,17 +923,17 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
     relay_cert_error: [
       '중계 인증서 발급 실패',
       '중계 주소의 인증서 발급 또는 갱신에 실패했거나, 인증서 만료까지 7일이 남지 않았습니다',
-      '설정 → 원격 접속에서 원인을 확인하세요. 인증 기관이 접근하지 못했다면 터널이 연결되어 있고 클라우드 서버의 *.relay DNS가 정상(프록시 끔)인지 확인한 뒤 "지금 인증서 받기"를 누르세요',
+      '설정 → 원격 로그인에서 원인을 확인하세요. 인증 기관이 접근하지 못했다면 터널이 연결되어 있고 클라우드 서버의 *.relay DNS가 정상(프록시 끔)인지 확인한 뒤 "지금 인증서 받기"를 누르세요',
     ],
     relay_cert_unexpected: [
       '이 사이트가 요청하지 않은 인증서',
       '인증서 투명성 로그에 이 컴퓨터의 키가 아닌 중계 주소 인증서가 있습니다. 누군가 이 사이트를 사칭하고 있을 수 있습니다',
-      '당분간 외부에서 로그인하지 마세요. 이 컴퓨터의 설정 → 원격 접속에서 주소를 바꾸고 클라우드 서버 관리자에게 확인을 요청하세요. 알림 상세에 crt.sh 인증서 번호가 있습니다',
+      '당분간 외부에서 로그인하지 마세요. 이 컴퓨터의 설정 → 원격 로그인에서 주소를 바꾸고 클라우드 서버 관리자에게 확인을 요청하세요. 알림 상세에 crt.sh 인증서 번호가 있습니다',
     ],
     relay_pin_mismatch: [
       '원격 사이트의 인증서 키가 바뀌었습니다',
       '클라우드 중계로 연결한 사이트가 페어링 때 기록한 것과 다른 인증서 키를 제시했습니다. 사칭을 막기 위해 이 사이트에 연결하지 않습니다',
-      '사이트 컴퓨터의 설정 → 원격 접속에서 현재 키 지문을 확인하세요. 장치 그룹 목록에 표시된 새 지문과 같을 때만(사이트를 다시 설치한 경우 등) "확인 후 신뢰"를 누르세요. 다르면 신뢰하지 말고 사이트 관리자에게 연락하세요',
+      '사이트 컴퓨터의 설정 → 원격 로그인에서 현재 키 지문을 확인하세요. 장치 그룹 목록에 표시된 새 지문과 같을 때만(사이트를 다시 설치한 경우 등) "확인 후 신뢰"를 누르세요. 다르면 신뢰하지 말고 사이트 관리자에게 연락하세요',
     ],
     relay_quota_warning: [
       '중계 트래픽 한도 임박',
@@ -942,23 +942,23 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
     ],
     relay_tunnel_down: [
       '클라우드 중계 터널 끊김',
-      '원격 접속이 켜져 있지만 클라우드 서버와의 터널이 5분 넘게 끊겨 외부에서 접속할 수 없습니다',
-      '이 컴퓨터가 인터넷에 연결되어 있는지, 클라우드 서버가 정상인지 확인하세요. 설정 → 원격 접속에서 상태와 오류를 볼 수 있습니다. 터널은 자동으로 다시 연결됩니다',
+      '원격 로그인이 켜져 있지만 클라우드 서버와의 터널이 5분 넘게 끊겨 외부에서 접속할 수 없습니다',
+      '이 컴퓨터가 인터넷에 연결되어 있는지, 클라우드 서버가 정상인지 확인하세요. 설정 → 원격 로그인에서 상태와 오류를 볼 수 있습니다. 터널은 자동으로 다시 연결됩니다',
     ],
     remote_config_changed: [
       '외부에서 설정이 변경됨',
-      '로컬 네트워크 밖에서(로그인한 관리자 또는 페어링된 클라이언트가) 이 컴퓨터의 설정을 변경했습니다',
-      '본인이나 페어링한 컴퓨터가 변경한 것이 아니라면 설정 › 원격 접근에서 감사 로그를 확인하고, 해당 클라이언트 또는 모든 기기를 로그아웃한 뒤 관리자 비밀번호를 변경하세요.',
+      '로컬 네트워크 밖에서(로그인한 브라우저 또는 페어링된 클라이언트가) 이 컴퓨터의 설정을 변경했습니다',
+      '본인이나 페어링한 컴퓨터가 변경한 것이 아니라면 설정 → 원격 로그인에서 기록을 확인하고 API 토큰을 다시 생성하세요. 모든 클라이언트가 로그아웃됩니다',
     ],
     remote_login: [
       '인터넷에서 로그인',
-      '로컬 네트워크 외부에서 관리자 계정으로 로그인했습니다',
-      '본인이 아니라면 즉시 이 컴퓨터에서 비밀번호를 바꾸고 인증 앱을 다시 등록하세요. 모든 기기가 로그아웃됩니다',
+      '로컬 네트워크 외부에서 API 토큰으로 로그인했습니다',
+      '본인이 아니라면 즉시 이 컴퓨터의 설정 → 원격 로그인에서 API 토큰을 다시 생성하세요. 모든 클라이언트가 로그아웃됩니다',
     ],
     remote_login_failed_burst: [
       '인터넷에서 로그인 실패 반복',
-      '외부 로그인이 연속으로 실패하여 원격 로그인이 일시적으로 잠겼습니다',
-      '본인이 아니라면 누군가 비밀번호를 추측하고 있습니다. 설정 → 원격 접근에서 로그인 기록을 확인하고 필요하면 더 강한 비밀번호로 바꾸세요. 이 컴퓨터와 LAN 로그인은 잠기지 않습니다',
+      '외부에서 잘못된 API 토큰으로 로그인이 연속 실패했습니다',
+      '본인이 아니라면 누군가 로그인을 시도하고 있습니다. 토큰은 추측하기에 너무 길고 주소별 시도 횟수도 제한됩니다. 설정 → 원격 로그인에서 로그인 기록을 확인하고 필요 없으면 끄세요',
     ],
     roaming: ['로밍', '장치가 로밍 중입니다', '정상 상태이며 조치가 필요 없습니다'],
     router_flapping: [
@@ -1206,17 +1206,17 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
     relay_cert_error: [
       'Không lấy được chứng chỉ chuyển tiếp',
       'Việc cấp hoặc gia hạn chứng chỉ cho địa chỉ chuyển tiếp thất bại, hoặc chứng chỉ sẽ hết hạn trong vòng 7 ngày',
-      'Xem nguyên nhân trong Cài đặt → Truy cập từ xa. Nếu tổ chức cấp chứng chỉ không truy cập được, hãy kiểm tra đường hầm đang kết nối và bản ghi DNS *.relay của máy chủ đám mây (chỉ DNS, không proxy), rồi bấm "Lấy chứng chỉ ngay"',
+      'Xem nguyên nhân trong Cài đặt → Đăng nhập từ xa. Nếu tổ chức cấp chứng chỉ không truy cập được, hãy kiểm tra đường hầm đang kết nối và bản ghi DNS *.relay của máy chủ đám mây (chỉ DNS, không proxy), rồi bấm "Lấy chứng chỉ ngay"',
     ],
     relay_cert_unexpected: [
       'Chứng chỉ không do trang này yêu cầu',
       'Nhật ký minh bạch chứng chỉ có một chứng chỉ cho địa chỉ chuyển tiếp mà khóa không phải của máy tính này. Có thể ai đó đang giả mạo trang này',
-      'Tạm thời đừng đăng nhập từ bên ngoài. Trên máy tính này, đổi địa chỉ trong Cài đặt → Truy cập từ xa và nhờ quản trị viên máy chủ đám mây kiểm tra. Chi tiết cảnh báo có mã chứng chỉ trên crt.sh',
+      'Tạm thời đừng đăng nhập từ bên ngoài. Trên máy tính này, đổi địa chỉ trong Cài đặt → Đăng nhập từ xa và nhờ quản trị viên máy chủ đám mây kiểm tra. Chi tiết cảnh báo có mã chứng chỉ trên crt.sh',
     ],
     relay_pin_mismatch: [
       'Khóa chứng chỉ của trạm từ xa đã thay đổi',
       'Trạm kết nối qua máy chủ chuyển tiếp đám mây đưa ra khóa chứng chỉ khác với khóa đã ghi lại khi ghép nối. Để tránh bị giả mạo, máy chủ này đã ngừng kết nối tới trạm đó',
-      'Trên chính máy của trạm, xem dấu vân tay khóa hiện tại trong Cài đặt → Truy cập từ xa. Chỉ khi nó trùng với dấu vân tay mới hiển thị trong danh sách nhóm thiết bị (ví dụ trạm vừa cài lại) mới bấm "Kiểm tra và tin cậy"; nếu không trùng thì đừng tin cậy và liên hệ người quản trị trạm',
+      'Trên chính máy của trạm, xem dấu vân tay khóa hiện tại trong Cài đặt → Đăng nhập từ xa. Chỉ khi nó trùng với dấu vân tay mới hiển thị trong danh sách nhóm thiết bị (ví dụ trạm vừa cài lại) mới bấm "Kiểm tra và tin cậy"; nếu không trùng thì đừng tin cậy và liên hệ người quản trị trạm',
     ],
     relay_quota_warning: [
       'Sắp hết lưu lượng chuyển tiếp',
@@ -1225,23 +1225,23 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
     ],
     relay_tunnel_down: [
       'Mất đường hầm chuyển tiếp',
-      'Truy cập từ xa đang bật nhưng đường hầm tới máy chủ đám mây đã mất hơn 5 phút: không thể truy cập từ bên ngoài',
-      'Kiểm tra máy tính này có Internet và máy chủ đám mây còn chạy; xem trạng thái và lỗi trong Cài đặt → Truy cập từ xa. Đường hầm tự kết nối lại',
+      'Đăng nhập từ xa đang bật nhưng đường hầm tới máy chủ đám mây đã mất hơn 5 phút: không thể truy cập từ bên ngoài',
+      'Kiểm tra máy tính này có Internet và máy chủ đám mây còn chạy; xem trạng thái và lỗi trong Cài đặt → Đăng nhập từ xa. Đường hầm tự kết nối lại',
     ],
     remote_config_changed: [
       'Cài đặt bị thay đổi từ internet',
-      'Có người ở ngoài mạng nội bộ (quản trị viên đã đăng nhập hoặc một máy khách đã ghép nối) đã thay đổi cài đặt của máy này',
-      'Nếu không phải bạn hoặc máy bạn đã ghép nối, hãy xem nhật ký kiểm tra ở Cài đặt › Truy cập từ xa, đăng xuất máy khách đó hoặc mọi thiết bị, rồi đổi mật khẩu quản trị.',
+      'Có người ở ngoài mạng nội bộ (trình duyệt đã đăng nhập hoặc máy khách đã ghép nối) đã thay đổi cài đặt của máy này',
+      'Nếu không phải bạn hoặc máy bạn đã ghép nối, hãy xem nhật ký trong Cài đặt → Đăng nhập từ xa và tạo lại token API; việc đó đăng xuất mọi máy khách',
     ],
     remote_login: [
       'Đăng nhập từ Internet',
-      'Có người đăng nhập tài khoản quản trị từ bên ngoài mạng cục bộ',
-      'Nếu không phải bạn, hãy đổi mật khẩu và liên kết lại ứng dụng xác thực trên máy này ngay; việc đó sẽ đăng xuất mọi thiết bị',
+      'Có người đăng nhập bằng token API từ bên ngoài mạng cục bộ',
+      'Nếu không phải bạn, hãy tạo lại token API ngay trong Cài đặt → Đăng nhập từ xa trên máy này; việc đó đăng xuất mọi máy khách',
     ],
     remote_login_failed_burst: [
       'Đăng nhập từ Internet thất bại nhiều lần',
-      'Đăng nhập từ bên ngoài thất bại liên tiếp nhiều lần nên tạm thời bị khóa',
-      'Nếu không phải bạn, có người đang đoán mật khẩu. Xem nhật ký đăng nhập trong Cài đặt → Truy cập từ xa và đổi mật khẩu mạnh hơn nếu cần. Đăng nhập trên máy này và trong LAN không bị khóa',
+      'Đăng nhập từ bên ngoài thất bại liên tiếp nhiều lần do sai token API',
+      'Nếu không phải bạn, có người đang thử đăng nhập. Token quá dài để đoán và số lần thử theo địa chỉ bị giới hạn. Xem nhật ký trong Cài đặt → Đăng nhập từ xa và tắt nếu không cần',
     ],
     roaming: [
       'Chuyển vùng',
@@ -1489,17 +1489,17 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
     relay_cert_error: [
       'Échec du certificat du relais',
       "L'obtention ou le renouvellement du certificat de l'adresse du relais a échoué, ou le certificat expire dans moins de 7 jours",
-      "Voyez la cause dans Paramètres → Accès à distance. Si l'autorité n'a pas pu joindre le site, vérifiez que le tunnel est connecté et que les enregistrements DNS *.relay du serveur cloud répondent (DNS seul, sans proxy), puis cliquez sur « Obtenir le certificat »",
+      "Voyez la cause dans Paramètres → Connexion à distance. Si l'autorité n'a pas pu joindre le site, vérifiez que le tunnel est connecté et que les enregistrements DNS *.relay du serveur cloud répondent (DNS seul, sans proxy), puis cliquez sur « Obtenir le certificat »",
     ],
     relay_cert_unexpected: [
       'Certificat non demandé par ce site',
       "Les journaux de transparence des certificats contiennent un certificat pour l'adresse du relais dont la clé n'est pas celle de cet ordinateur. Quelqu'un se fait peut-être passer pour ce site",
-      "Ne vous connectez pas de l'extérieur pour l'instant. Sur cet ordinateur, changez l'adresse dans Paramètres → Accès à distance et demandez à l'administrateur du serveur cloud de vérifier. Le détail de l'alerte donne le numéro du certificat sur crt.sh",
+      "Ne vous connectez pas de l'extérieur pour l'instant. Sur cet ordinateur, changez l'adresse dans Paramètres → Connexion à distance et demandez à l'administrateur du serveur cloud de vérifier. Le détail de l'alerte donne le numéro du certificat sur crt.sh",
     ],
     relay_pin_mismatch: [
       'La clé du certificat du site distant a changé',
       "Le site joint par le relais cloud a présenté une clé de certificat différente de celle enregistrée lors de l'appairage. Pour éviter une usurpation, ce serveur a cessé de s'y connecter",
-      "Sur le site lui-même, relevez l'empreinte actuelle de la clé dans Paramètres → Accès à distance. Seulement si elle correspond à la nouvelle empreinte affichée dans la liste des groupes d'appareils (site réinstallé, par exemple), cliquez sur « Vérifier et faire confiance » ; sinon, ne lui faites pas confiance et contactez l'administrateur du site",
+      "Sur le site lui-même, relevez l'empreinte actuelle de la clé dans Paramètres → Connexion à distance. Seulement si elle correspond à la nouvelle empreinte affichée dans la liste des groupes d'appareils (site réinstallé, par exemple), cliquez sur « Vérifier et faire confiance » ; sinon, ne lui faites pas confiance et contactez l'administrateur du site",
     ],
     relay_quota_warning: [
       'Trafic du relais presque épuisé',
@@ -1509,22 +1509,22 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
     relay_tunnel_down: [
       'Tunnel du relais coupé',
       "L'accès à distance est activé, mais le tunnel vers le serveur cloud est coupé depuis plus de 5 minutes : le site est injoignable de l'extérieur",
-      "Vérifiez que cet ordinateur a accès à Internet et que le serveur cloud fonctionne ; Paramètres → Accès à distance indique l'état et l'erreur. Le tunnel se reconnecte tout seul",
+      "Vérifiez que cet ordinateur a accès à Internet et que le serveur cloud fonctionne ; Paramètres → Connexion à distance indique l'état et l'erreur. Le tunnel se reconnecte tout seul",
     ],
     remote_config_changed: [
       'Paramètres modifiés depuis Internet',
-      "Quelqu'un hors du réseau local (l'administrateur connecté ou un client appairé) a modifié les paramètres de cet ordinateur",
-      "Si ce n'était ni vous ni un ordinateur que vous avez appairé, consultez le journal d'audit sous Paramètres › Accès à distance, déconnectez ce client ou tous les appareils, et changez le mot de passe administrateur.",
+      "Quelqu'un hors du réseau local (un navigateur connecté ou un client appairé) a modifié les paramètres de cet ordinateur",
+      "Si ce n'était ni vous ni un ordinateur que vous avez appairé, consultez le journal dans Paramètres → Connexion à distance et régénérez le token API ; cela déconnecte tous les clients",
     ],
     remote_login: [
       'Connexion depuis Internet',
-      'Quelqu’un s’est connecté au compte administrateur depuis l’extérieur du réseau local',
-      'Si ce n’était pas vous, changez tout de suite le mot de passe et associez de nouveau l’authentificateur sur cet ordinateur ; cela déconnecte tous les appareils',
+      'Quelqu’un s’est connecté avec le token API depuis l’extérieur du réseau local',
+      'Si ce n’était pas vous, régénérez tout de suite le token API dans Paramètres → Connexion à distance sur cet ordinateur ; cela déconnecte tous les clients',
     ],
     remote_login_failed_burst: [
       'Échecs répétés de connexion depuis Internet',
-      'Les connexions depuis l’extérieur ont échoué de nombreuses fois d’affilée : la connexion à distance est bloquée un moment',
-      'Si ce n’était pas vous, quelqu’un essaie de deviner le mot de passe. Consultez le journal des connexions dans Réglages → Accès à distance et choisissez un mot de passe plus fort si besoin. La connexion sur cet ordinateur et le réseau local n’est pas bloquée',
+      'De nombreuses connexions depuis l’extérieur ont échoué d’affilée avec un mauvais token API',
+      'Si ce n’était pas vous, quelqu’un essaie d’entrer. Le token est bien trop long pour être deviné et les essais sont limités par adresse. Consultez le journal dans Paramètres → Connexion à distance, et désactivez-la si elle est inutile',
     ],
     roaming: ['Itinérance', "L'appareil est en itinérance", 'État normal, aucune action requise'],
     router_flapping: [
@@ -1772,17 +1772,17 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
     relay_cert_error: [
       'Relay-Zertifikat fehlgeschlagen',
       'Das Zertifikat für die Relay-Adresse konnte nicht ausgestellt oder erneuert werden, oder es läuft in weniger als 7 Tagen ab',
-      'Den Grund zeigt Einstellungen → Fernzugriff. Konnte die Zertifizierungsstelle die Seite nicht erreichen, prüfen Sie, ob der Tunnel verbunden ist und die *.relay-DNS-Einträge des Cloud-Servers auflösen (nur DNS, kein Proxy), und klicken Sie dann auf „Zertifikat jetzt holen“',
+      'Den Grund zeigt Einstellungen → Fernanmeldung. Konnte die Zertifizierungsstelle die Seite nicht erreichen, prüfen Sie, ob der Tunnel verbunden ist und die *.relay-DNS-Einträge des Cloud-Servers auflösen (nur DNS, kein Proxy), und klicken Sie dann auf „Zertifikat jetzt holen“',
     ],
     relay_cert_unexpected: [
       'Zertifikat, das diese Seite nicht angefordert hat',
       'In den Certificate-Transparency-Logs steht ein Zertifikat für die Relay-Adresse, dessen Schlüssel nicht von diesem Rechner stammt. Jemand gibt sich möglicherweise als diese Seite aus',
-      'Melden Sie sich vorerst nicht von außen an. Ändern Sie an diesem Rechner die Adresse unter Einstellungen → Fernzugriff und bitten Sie den Administrator des Cloud-Servers um Prüfung. Die Alarmdetails nennen die Zertifikatsnummer auf crt.sh',
+      'Melden Sie sich vorerst nicht von außen an. Ändern Sie an diesem Rechner die Adresse unter Einstellungen → Fernanmeldung und bitten Sie den Administrator des Cloud-Servers um Prüfung. Die Alarmdetails nennen die Zertifikatsnummer auf crt.sh',
     ],
     relay_pin_mismatch: [
       'Zertifikatsschlüssel des entfernten Standorts geändert',
       'Der über das Cloud-Relay erreichte Standort hat einen anderen Zertifikatsschlüssel vorgelegt als beim Koppeln gespeichert. Um eine Fälschung auszuschließen, verbindet sich dieser Server nicht mehr mit ihm',
-      'Prüfen Sie am Standort selbst unter Einstellungen → Fernzugriff den aktuellen Schlüssel-Fingerabdruck. Nur wenn er mit dem neuen Fingerabdruck in der Gerätegruppenliste übereinstimmt (z. B. nach einer Neuinstallation), auf „Prüfen und vertrauen“ klicken; sonst nicht vertrauen und den Administrator des Standorts kontaktieren',
+      'Prüfen Sie am Standort selbst unter Einstellungen → Fernanmeldung den aktuellen Schlüssel-Fingerabdruck. Nur wenn er mit dem neuen Fingerabdruck in der Gerätegruppenliste übereinstimmt (z. B. nach einer Neuinstallation), auf „Prüfen und vertrauen“ klicken; sonst nicht vertrauen und den Administrator des Standorts kontaktieren',
     ],
     relay_quota_warning: [
       'Relay-Volumen fast aufgebraucht',
@@ -1791,23 +1791,23 @@ export const ALERT_TEXTS: Record<string, Record<string, readonly [string, string
     ],
     relay_tunnel_down: [
       'Relay-Tunnel getrennt',
-      'Fernzugriff ist eingeschaltet, aber der Tunnel zum Cloud-Server ist seit über 5 Minuten getrennt: Die Seite ist von außen nicht erreichbar',
-      'Prüfen Sie, ob dieser Rechner online ist und der Cloud-Server läuft; Einstellungen → Fernzugriff zeigt Status und Fehler. Der Tunnel verbindet sich selbst neu',
+      'Fernanmeldung ist eingeschaltet, aber der Tunnel zum Cloud-Server ist seit über 5 Minuten getrennt: Die Seite ist von außen nicht erreichbar',
+      'Prüfen Sie, ob dieser Rechner online ist und der Cloud-Server läuft; Einstellungen → Fernanmeldung zeigt Status und Fehler. Der Tunnel verbindet sich selbst neu',
     ],
     remote_config_changed: [
       'Einstellungen aus dem Internet geändert',
-      'Jemand außerhalb des lokalen Netzes (der angemeldete Administrator oder ein gekoppelter Client) hat die Einstellungen dieses Computers geändert',
-      'Wenn weder Sie noch ein gekoppelter Computer das waren: Prüfen Sie das Audit-Protokoll unter Einstellungen › Fernzugriff, melden Sie den Client oder alle Geräte ab und ändern Sie das Administratorpasswort.',
+      'Jemand außerhalb des lokalen Netzes (ein angemeldeter Browser oder ein gekoppelter Client) hat die Einstellungen dieses Computers geändert',
+      'Wenn weder Sie noch ein gekoppelter Computer das waren: Prüfen Sie das Protokoll unter Einstellungen → Fernanmeldung und erzeugen Sie ein neues API-Token; das meldet alle Clients ab',
     ],
     remote_login: [
       'Anmeldung aus dem Internet',
-      'Jemand hat sich von außerhalb des lokalen Netzwerks am Administratorkonto angemeldet',
-      'Falls Sie es nicht waren, ändern Sie sofort an diesem Rechner das Passwort und koppeln Sie den Authenticator neu; das meldet alle Geräte ab',
+      'Jemand hat sich mit dem API-Token von außerhalb des lokalen Netzwerks angemeldet',
+      'Falls Sie es nicht waren, erzeugen Sie sofort an diesem Rechner unter Einstellungen → Fernanmeldung ein neues API-Token; das meldet alle Clients ab',
     ],
     remote_login_failed_burst: [
       'Wiederholt fehlgeschlagene Anmeldungen aus dem Internet',
-      'Anmeldungen von außerhalb sind mehrmals hintereinander fehlgeschlagen, daher ist die Fernanmeldung eine Zeit lang gesperrt',
-      'Falls Sie es nicht waren, versucht jemand das Passwort zu erraten. Prüfen Sie das Anmeldeprotokoll unter Einstellungen → Fernzugriff und wählen Sie bei Bedarf ein stärkeres Passwort. Die Anmeldung an diesem Rechner und im LAN ist nicht gesperrt',
+      'Anmeldungen von außerhalb sind mehrmals hintereinander mit falschem API-Token fehlgeschlagen',
+      'Falls Sie es nicht waren, versucht jemand hineinzukommen. Das Token ist viel zu lang zum Erraten, und die Versuche je Adresse sind begrenzt. Prüfen Sie das Protokoll unter Einstellungen → Fernanmeldung und schalten Sie sie aus, wenn Sie sie nicht brauchen',
     ],
     roaming: ['Roaming', 'Gerät ist im Roaming', 'Normaler Zustand, keine Aktion nötig'],
     router_flapping: [

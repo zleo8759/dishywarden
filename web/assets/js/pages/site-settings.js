@@ -9,15 +9,14 @@
  * Picking a site sends the requests of those forms to it (API.setSite, see
  * core/api.js); this server passes them on with the pairing's key. The
  * sections that are about this computer (device connection, remote access,
- * observer position, the service, updates) are hidden meanwhile. A change asks
- * for a code from the SITE's authenticator once every 10 minutes (the site's
- * step-up); a read-only pairing cannot save. Leaving the settings page goes
+ * observer position, the service, updates) are hidden meanwhile. A
+ * read-only pairing cannot save. Leaving the settings page goes
  * back to this server.
  */
 function siteSettings() {
   return {
     settingsSite: '', // device group id of the site being set, '' = this server
-    siteKey: null, // the site's GET /api/auth/state key: { id, scopes, stepUpUntil }
+    siteKey: null, // the site's GET /api/auth/state key: { id, scopes }
     siteErr: null,
     siteLoading: false,
 
@@ -37,13 +36,6 @@ function siteSettings() {
 
     siteCanWrite() {
       return !!this.siteKey && (this.siteKey.scopes || []).includes('admin');
-    },
-
-    siteStepUpText() {
-      const until = this.siteKey && this.siteKey.stepUpUntil;
-      if (until && until > Date.now())
-        return tf('site_stepup_until', { time: this.fmtTime(until) });
-      return t('site_stepup_needed');
     },
 
     async selectSettingsSite(id) {

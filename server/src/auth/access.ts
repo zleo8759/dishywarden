@@ -1,13 +1,13 @@
 // Copyright (C) 2026 Leo Zhang <zleo8759@gmail.com>
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import crypto from 'node:crypto';
 import type net from 'node:net';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { getAgentMode, getAgentToken } from '../db/dao.js';
+import { getAgentMode, getAgentToken, getRemoteLogin } from '../db/dao.js';
 import { trustedProxies } from './proxies.js';
 import { relayMetaOf } from '../relay/ingress.js';
-import { SESSION_COOKIE, cookieValue, sessionFor, stepUpValid } from './remote-auth.js';
+import { SESSION_COOKIE, cookieValue, sessionFor, tokenMatches } from './remote-auth.js';
+import { zoneMayLogIn } from './login-zones.js';
 import { apiKeyFor, bearerOf, type ApiKey } from './api-keys.js';
 import type { AuthSessionRow } from '../db/dao.js';
 import { clientIpOf, parseNetworks, zoneOf, type Zone } from './zone.js';
@@ -21,26 +21,20 @@ import { clientIpOf, parseNetworks, zoneOf, type Zone } from './zone.js';
  * - `public`: anyone (version, health check, the login endpoints).
  * - `read`: looking at data (status, history, alerts, settings as read).
  * - `admin`: changing what the server does (settings, rules, device groups).
- * - `local`: this computer only — stopping the service, updates, the
- *   administrator account, agent tokens.
+ * - `local`: this computer only — stopping the service, updates, remote login
+ *   and its token.
  *
- * Who passes `read` and `admin` (remote-access design §4.2):
+ * Who passes `read` and `admin`:
  * - this computer: always;
  * - the LAN (auth/zone.ts): with agent mode off, without logging in; with
- *   agent mode on, with the agent token or a login session;
- * - outside (`remote`): with a login session, a paired client's API key
- *   (auth/api-keys.ts), or the agent token while agent mode is on (never
- *   through the cloud relay). `admin` from outside with a session or a key
- *   also needs the authenticator checked in the last 10 minutes (step-up),
- *   else the answer is `auth.stepUpRequired` and the page (or the client)
- *   asks for a code and retries.
+ *   agent mode on, with the API token or a login session;
+ * - outside (`remote`), only while remote login is on: with a login session or
+ *   a paired client's key (auth/api-keys.ts). While agent mode is on, the API
+ *   token itself is taken too (never through the cloud relay): it is how
+ *   another DishyWarden server reads this one.
  *
  * An API key is checked by its scope everywhere it is sent: a `read` key never
  * changes settings, even from the LAN.
- *
- * The agent token keeps what it allowed before the login existed (it is how
- * another DishyWarden server reads this one). It is a 256-bit secret handed
- * out on this computer, so it is not asked for a step-up.
  */
 export type Access = 'public' | 'read' | 'admin' | 'local';
 
@@ -64,7 +58,7 @@ export type AccessError =
   | 'auth.loopbackOnly'
   | 'auth.tokenRequired'
   | 'auth.loginRequired'
-  | 'auth.stepUpRequired'
+  | 'auth.remoteOff'
   | 'auth.keyRevoked'
   | 'auth.keyScope';
 
@@ -74,30 +68,27 @@ export interface AccessVerdict {
   error?: AccessError;
 }
 
-/** Agent mode and token as stored; injectable for tests. */
+/** Agent mode, remote login and the token as stored; injectable for tests. */
 export interface AgentCredentials {
   mode: () => boolean;
   token: () => string | null;
+  remote: () => boolean;
 }
 
 /** What a request presents. The session is looked up only when needed. */
 export interface Presented {
   token?: string;
-  session?: () => { step_up_at: number | null } | null;
+  session?: () => object | null;
   /** An Authorization: Bearer token was sent; `apiKey` looks it up. */
   bearer?: boolean;
-  apiKey?: () => Pick<ApiKey, 'scopes' | 'step_up_at'> | null;
+  apiKey?: () => Pick<ApiKey, 'scopes'> | null;
 }
 
-const storedCredentials: AgentCredentials = { mode: getAgentMode, token: getAgentToken };
-
-/** Constant-time comparison of a presented token with the stored one. */
-export function tokenMatches(sent: string | undefined, stored: string | null): boolean {
-  if (!sent || !stored) return false;
-  const a = crypto.createHash('sha256').update(sent).digest();
-  const b = crypto.createHash('sha256').update(stored).digest();
-  return crypto.timingSafeEqual(a, b);
-}
+const storedCredentials: AgentCredentials = {
+  mode: getAgentMode,
+  token: getAgentToken,
+  remote: () => getRemoteLogin() === true,
+};
 
 /** The rule itself, for an HTTP request or a WebSocket handshake. */
 export function decideAccess(
@@ -105,32 +96,26 @@ export function decideAccess(
   zone: Zone,
   presented: Presented = {},
   creds: AgentCredentials = storedCredentials,
-  now = Date.now(),
 ): AccessVerdict {
   if (level === 'public' || zone === 'local') return { ok: true };
   if (level === 'local') return { ok: false, status: 403, error: 'auth.loopbackOnly' };
   // read / admin, from the LAN or from outside. The DB is read only past this
   // point, so the 1 Hz polling from this computer never touches it.
+  const agentMode = creds.mode();
+  const mayLogIn = zoneMayLogIn(zone, creds.remote(), agentMode);
   // A key is held to its scope wherever it comes from, and a key that no
   // longer holds is refused rather than ignored, so the client learns why.
   if (presented.bearer) {
+    if (zone === 'remote' && !mayLogIn) return { ok: false, status: 401, error: 'auth.remoteOff' };
     const key = presented.apiKey?.() ?? null;
     if (!key) return { ok: false, status: 401, error: 'auth.keyRevoked' };
     if (!key.scopes.includes(level === 'admin' ? 'admin' : 'read'))
       return { ok: false, status: 403, error: 'auth.keyScope' };
-    if (level === 'admin' && zone === 'remote' && !stepUpValid(key, now))
-      return { ok: false, status: 401, error: 'auth.stepUpRequired' };
     return { ok: true };
   }
-  const agentMode = creds.mode();
   if (zone === 'lan' && !agentMode) return { ok: true };
   if (agentMode && tokenMatches(presented.token, creds.token())) return { ok: true };
-  const session = presented.session?.() ?? null;
-  if (session) {
-    if (level === 'admin' && zone === 'remote' && !stepUpValid(session, now))
-      return { ok: false, status: 401, error: 'auth.stepUpRequired' };
-    return { ok: true };
-  }
+  if (mayLogIn && presented.session?.()) return { ok: true };
   return {
     ok: false,
     status: 401,
@@ -204,9 +189,9 @@ export interface InstallOptions {
   extraLan?: net.BlockList;
   isTrustedProxy?: (address: string) => boolean;
   /** Session lookup for a request; defaults to the cookie + database (requestSession). */
-  session?: (req: FastifyRequest) => { step_up_at: number | null } | null;
+  session?: (req: FastifyRequest) => object | null;
   /** API key lookup for a request; defaults to the database (requestApiKey). */
-  apiKey?: (req: FastifyRequest) => Pick<ApiKey, 'scopes' | 'step_up_at'> | null;
+  apiKey?: (req: FastifyRequest) => Pick<ApiKey, 'scopes'> | null;
   /** Called for each /api route registered without an access level. */
   onUndeclared?: (method: string, url: string) => void;
 }
@@ -238,8 +223,8 @@ export function installAccessControl(app: FastifyInstance, opts: InstallOptions 
     if (relayMetaOf(req.socket)) {
       // Forwarding headers mean nothing on a relay connection: the visitor
       // wrote them. Dropped before anything (req.ip, req.protocol) reads them.
-      // The agent token is for the LAN; from outside a paired client uses an
-      // API key (design §5.4), so a token sent through the relay is ignored.
+      // The token is traded for a session or a key there (each client shows in
+      // the list), so one sent with every request through the relay is ignored.
       for (const h of [
         'x-forwarded-for',
         'x-forwarded-proto',

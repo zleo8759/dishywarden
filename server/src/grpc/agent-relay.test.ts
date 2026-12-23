@@ -97,12 +97,12 @@ const server = https.createServer({ cert: CERT, key: KEY }, async (req, res) => 
   const authed = req.headers.authorization === `Bearer ${TOKEN}`;
   if (url.pathname === '/api/version') return send(res, 200, { data: { version: '9.9.9' } });
   if (url.pathname === '/api/auth/state')
-    return send(res, 200, { data: { enrolled: true, zone: 'remote' } });
+    return send(res, 200, { data: { enabled: true, zone: 'remote' } });
   if (url.pathname === '/api/remote/pair') {
     const body = await readBody(req);
     site.pairBodies.push(body);
-    if (body.code !== '123456')
-      return send(res, 401, { data: null, error: 'auth.invalidCredentials' });
+    if (body.token !== 'sl1.site-token')
+      return send(res, 401, { data: null, error: 'auth.invalidToken' });
     return send(res, 200, {
       data: { keyId: '0123456789abcdef', token: TOKEN, scopes: body.scopes, expiresAt: null },
     });
@@ -119,7 +119,7 @@ const server = https.createServer({ cert: CERT, key: KEY }, async (req, res) => 
   ) {
     const body = req.method === 'GET' ? {} : await readBody(req);
     site.settings.push({ method: req.method ?? '', search: url.search, body });
-    if (body.stale) return send(res, 401, { data: null, error: 'auth.stepUpRequired' });
+    if (body.stale) return send(res, 401, { data: null, error: 'auth.loginRequired' });
     if (body.readOnly) return send(res, 403, { data: null, error: 'auth.keyScope' });
     return send(res, 200, { data: { from: 'site', method: req.method } });
   }
@@ -164,7 +164,7 @@ let app: Awaited<ReturnType<typeof buildApp>>;
 async function buildApp() {
   const a = Fastify();
   installAccessControl(a, {
-    creds: { mode: () => false, token: () => null },
+    creds: { mode: () => false, token: () => null, remote: () => true },
     extraLan: parseNetworks(''),
     isTrustedProxy: trustedProxyCheck(parseNetworks('')),
     onUndeclared: () => {},
@@ -232,25 +232,21 @@ test('pairing through the routes stores a sealed key and the pin, never shown', 
   const probe = await local('POST', '/api/agent/remote/probe', { url: SITE });
   assert.equal(probe.json().error ?? null, null, probe.body);
   assert.equal(probe.json().data.cert.spki, PIN);
-  assert.equal(probe.json().data.enrolled, true);
+  assert.equal(probe.json().data.enabled, true);
 
   const wrong = await local('POST', '/api/agent/remote/pair', {
     url: SITE,
     pin: PIN,
-    username: 'admin',
-    password: 'pw',
-    code: '000000',
+    token: 'wrong',
   });
-  assert.equal(wrong.json().error, 'auth.invalidCredentials');
+  assert.equal(wrong.json().error, 'auth.invalidToken');
   // The pin the person confirmed is the one used: another one fails before
-  // the password leaves this server.
+  // the token leaves this server.
   const sent = site.pairBodies.length;
   const other = await local('POST', '/api/agent/remote/pair', {
     url: SITE,
     pin: 'y'.repeat(43) + '=',
-    username: 'admin',
-    password: 'pw',
-    code: '123456',
+    token: 'sl1.site-token',
   });
   assert.equal(other.json().error, 'pair.pinChanged');
   assert.equal(site.pairBodies.length, sent);
@@ -258,9 +254,7 @@ test('pairing through the routes stores a sealed key and the pin, never shown', 
   const r = await local('POST', '/api/agent/remote/pair', {
     url: SITE,
     pin: PIN,
-    username: 'admin',
-    password: 'pw',
-    code: '123456',
+    token: 'sl1.site-token',
     allowAdmin: false,
     clientName: 'Office',
   });
@@ -382,10 +376,10 @@ test('site settings: listed routes go to the site with the key, the rest are ref
   await local('GET', `${base}/api/probes/p1/history?from=5&to=9`);
   assert.equal(site.settings.at(-1)!.search, '?from=5&to=9');
 
-  // The site's errors come back as they are; its step-up is named as the site's.
+  // The site's errors come back as they are; "sign in" is not about this browser.
   const stale = await local('PUT', `${base}/api/config/alert-rules`, { stale: true });
   assert.equal(stale.statusCode, 401);
-  assert.equal(stale.json().error, 'site.stepUpRequired');
+  assert.equal(stale.json().error, 'auth.keyRevoked');
   const ro = await local('PUT', `${base}/api/config/alert-rules`, { readOnly: true });
   assert.equal(ro.statusCode, 403);
   assert.equal(ro.json().error, 'auth.keyScope');
