@@ -4,6 +4,18 @@
 
 ## Recently completed
 
+### Portable upgrades install the new version's dependencies
+
+- Before, a portable install refused to upgrade when the new version declared other dependencies, because it has no npm. npm installs always got theirs from `npm install -g`; that path is unchanged.
+- **`scripts/update.mjs`, portable mode**: downloads npm 10.9.11 from the registry (version and sha512 pinned in the script), runs `npm install --omit=dev --ignore-scripts` in `app.new` while the service still runs, then swaps. npm and its cache are deleted afterwards. Dependencies are refreshed on every upgrade, also when the declared ranges are the same.
+  - Install fails, same ranges: the present `node_modules` is kept and the upgrade goes on.
+  - Install fails, other ranges: given up; the service is not stopped.
+  - The new version does not start: the previous one comes back with its own libraries.
+  - Another platform interface version still needs a new portable package. A newer `better-sqlite3` does not: its own prebuilt module is used.
+- **`update/index.ts`, `web/index.html`**: when the updater ends without a restart, `upgrading` is cleared (before, "Upgrade now" did nothing until a restart) and the settings page shows the failure at once instead of after 15 minutes.
+- **Takes effect after the next release**: an upgrade is run by the installed version's `update.mjs`, so 0.11.0 portables still refuse if the next release changes the dependencies.
+- **Verification**: `npm run check` steps 387/387, frontend audits, new `npm run test:update` (5 cases; needs network). In containers, through `POST /api/update/apply` and a local registry: a real Linux x64 portable package and a real npm install each upgraded to a version with one more dependency (portable: about 2 s of downtime); with a library that does not exist, the portable kept running and reported why. Not tested on Windows or macOS; the page change was not looked at in a browser.
+
 ### Packages renamed from `sl-monitor-*` to `dishywarden-*`
 
 - The downloadable archives, the folders inside them, the source archive, the `dist-pack/` stage and the platform packages are now named `dishywarden-<version>-…` / `dishywarden-platform-<os>-<arch>`. Applies from the next release; 0.11.0 keeps its names. User manual updated.

@@ -11,7 +11,8 @@
  *
  * How it is installed depends on how this copy was installed (installKind):
  *   npm       a global npm install      -> `npm install -g <name>@<version>`
- *   portable  app/ beside runtime/      -> the tarball replaces app/
+ *   portable  app/ beside runtime/      -> the tarball replaces app/, and its
+ *             dependencies are installed with an npm fetched for the upgrade
  *   manual    anything else (a source checkout, an unpacked archive, a
  *             container): never touched; the page only says a version exists.
  *
@@ -271,6 +272,12 @@ export function startUpgrade(): { started: boolean; error?: string } {
   });
   child.unref();
   upgrading = true;
+  // Still here when the updater ends: it gave up before stopping the service.
+  const ended = () => {
+    upgrading = false;
+  };
+  child.on('exit', ended);
+  child.on('error', ended);
   console.log(`[update] upgrading ${appVersion} -> ${version} (${how}); see logs/update.log`);
   return { started: true };
 }

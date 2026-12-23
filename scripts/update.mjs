@@ -13,11 +13,14 @@
 //   --mode npm       a global npm install: `npm install -g <name>@<version>`
 //   --mode portable  the portable layout (app/ beside runtime/ and platform/):
 //                    download the package tarball from the registry, verify it,
-//                    and put it in place of app/, keeping app/node_modules
+//                    install its dependencies and put it in place of app/
 //
-// A portable upgrade is refused — before anything is stopped — when the new
-// version needs other dependencies or another platform package, because
-// neither can be fetched here (there is no npm in a portable install). On any
+// Both install the dependencies of the new version. A portable install has no
+// npm, so a pinned npm is downloaded for the upgrade and thrown away after it.
+// Its dependencies are installed before anything is stopped; when that fails,
+// the present app/node_modules is kept if the new version declares the same
+// dependencies, else the upgrade is given up. A portable upgrade that needs
+// another platform package is refused, also before anything is stopped. On any
 // failure after the stop, the previous version is put back and started.
 //
 // Progress goes to ~/.config/sl-monitor/logs/update.log; the outcome to
@@ -117,6 +120,55 @@ function upgradeNpm() {
 
 // ---- portable ---------------------------------------------------------------
 
+// The npm that installs the dependencies of a portable install. Pinned with its
+// sha512, so that what runs here is the npm this version was tested with.
+const NPM_VERSION = '10.9.11';
+const NPM_INTEGRITY =
+  'sha512-PakPh1DVnNuaxWehZ9dDQcvBAmpJq7knHiDWKGSxT58V11cDVCZzLh2N+pjMUaT2aKbjzfpbgtc8MXMegN7IjA==';
+const registryUrl = (registry || 'https://registry.npmjs.org').replace(/\/+$/, '');
+
+/** Download a package tarball, check its sha512 and unpack it to `dir`/package. */
+async function fetchPackage(url, sri, dir) {
+  log(`downloading ${url}`);
+  const res = await fetch(url, { signal: AbortSignal.timeout(10 * 60_000) });
+  if (!res.ok) throw new Error(`download failed: HTTP ${res.status}`);
+  const data = Buffer.from(await res.arrayBuffer());
+  const [algo, expected] = String(sri || '').split(/-(.*)/s);
+  if (algo !== 'sha512' || !expected) throw new Error('no sha512 integrity given');
+  if (createHash('sha512').update(data).digest('base64') !== expected) {
+    throw new Error('the downloaded package failed the integrity check');
+  }
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'package.tgz'), data);
+  // tar is part of Windows 10+, macOS and Linux. cwd + relative name: GNU tar
+  // would read "D:\..." as host:path.
+  if (!run('tar', ['-xzf', 'package.tgz'], { cwd: dir })) {
+    throw new Error('could not unpack the package (tar)');
+  }
+  return path.join(dir, 'package');
+}
+
+/** Install the production dependencies of the package in `dir`. */
+async function installDependencies(dir, work) {
+  try {
+    const npm = await fetchPackage(
+      `${registryUrl}/npm/-/npm-${NPM_VERSION}.tgz`,
+      NPM_INTEGRITY,
+      path.join(work, 'npm'),
+    );
+    // As scripts/lib/portable.mjs builds the portable app. --ignore-scripts:
+    // better-sqlite3 brings its prebuilt module, which is used when the one in
+    // platform/ is of another version (server/src/db/native.ts).
+    const npmArgs = ['install', '--omit=dev', '--ignore-scripts', '--no-bin-links'];
+    npmArgs.push('--no-audit', '--no-fund', '--no-update-notifier', '--loglevel=error');
+    npmArgs.push('--registry', registryUrl, '--cache', path.join(work, 'npm-cache'));
+    return run(node, [path.join(npm, 'bin', 'npm-cli.js'), ...npmArgs], { cwd: dir });
+  } catch (e) {
+    log(`could not get npm ${NPM_VERSION}: ${e.message}`);
+    return false;
+  }
+}
+
 function sameJson(a, b) {
   const norm = (o) =>
     JSON.stringify(Object.entries(o || {}).sort(([x], [y]) => x.localeCompare(y)));
@@ -138,24 +190,7 @@ async function upgradePortable() {
   const old = path.join(parent, 'app.old');
   try {
     // 1. Download and verify. `integrity` is the registry's sha512 of the tarball.
-    log(`downloading ${tarball}`);
-    const res = await fetch(tarball, { signal: AbortSignal.timeout(10 * 60_000) });
-    if (!res.ok) return { ok: false, error: `download failed: HTTP ${res.status}` };
-    const data = Buffer.from(await res.arrayBuffer());
-    const [algo, expected] = String(integrity || '').split('-');
-    if (algo !== 'sha512' || !expected) return { ok: false, error: 'no sha512 integrity given' };
-    if (createHash('sha512').update(data).digest('base64') !== expected) {
-      return { ok: false, error: 'the downloaded package failed the integrity check' };
-    }
-    const tgz = path.join(work, 'package.tgz');
-    fs.writeFileSync(tgz, data);
-
-    // 2. Unpack (tar is part of Windows 10+, macOS and Linux). cwd + relative
-    //    name: GNU tar would read "D:\..." as host:path.
-    if (!run('tar', ['-xzf', 'package.tgz'], { cwd: work })) {
-      return { ok: false, error: 'could not unpack the package (tar)' };
-    }
-    const pkgDir = path.join(work, 'package');
+    const pkgDir = await fetchPackage(tarball, integrity, work);
     const manifestFile = path.join(pkgDir, 'package.json');
     const next = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
     const current = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -163,15 +198,7 @@ async function upgradePortable() {
       return { ok: false, error: `the package is version ${next.version}, expected ${version}` };
     }
 
-    // 3. Can it run on what is installed here? The libraries in app/node_modules
-    //    and the platform package beside app/ stay as they are.
-    if (!sameJson(next.dependencies, current.dependencies)) {
-      return {
-        ok: false,
-        manual: true,
-        error: 'the new version needs other libraries; download the new portable package',
-      };
-    }
+    // 2. Can it run on the platform package beside app/? That one stays.
     const wantApi = firstMatch(
       path.join(pkgDir, 'scripts', 'platform.mjs'),
       /PLATFORM_API\s*=\s*(\d+)/,
@@ -188,7 +215,7 @@ async function upgradePortable() {
       };
     }
 
-    // 4. Build the new app/ next to the old one. A portable app has no optional
+    // 3. Build the new app/ next to the old one. A portable app has no optional
     //    dependencies (the platform package sits beside it) and none of the
     //    node-on-PATH launchers.
     delete next.optionalDependencies;
@@ -200,7 +227,17 @@ async function upgradePortable() {
     fs.rmSync(old, { recursive: true, force: true });
     fs.cpSync(pkgDir, fresh, { recursive: true });
 
-    // 5. Stop, swap, start. node_modules moves over; it is not copied.
+    // 4. Its libraries, while the present version still runs.
+    const installed = await installDependencies(fresh, work);
+    if (!installed) {
+      if (!sameJson(next.dependencies, current.dependencies)) {
+        return { ok: false, error: 'could not install the libraries the new version needs' };
+      }
+      log('keeping the present libraries: the new version declares the same ones');
+      fs.rmSync(path.join(fresh, 'node_modules'), { recursive: true, force: true });
+    }
+
+    // 5. Stop, swap, start. Libraries that are kept move over; they are not copied.
     service(root, 'stop');
     const modules = (dir) => path.join(dir, 'node_modules');
     // Put the previous version back, from whatever point the swap reached:
@@ -223,7 +260,7 @@ async function upgradePortable() {
       service(root, 'start');
     };
     try {
-      fs.renameSync(modules(root), modules(fresh));
+      if (!installed) fs.renameSync(modules(root), modules(fresh));
       fs.renameSync(root, old);
       fs.renameSync(fresh, root);
     } catch (e) {

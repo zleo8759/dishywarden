@@ -507,7 +507,7 @@ Shows the current version and when updates were last checked.
 - **Check for updates** — looks for a newer version.
 - **Upgrade and restart now** — installs it; the service stops briefly and starts again.
 
-npm and portable installs can upgrade themselves. Manual (source) installs must be updated by hand. If a new version requires a new portable platform package, you'll be told to download it. Failures are logged in `logs/update.log`.
+npm and portable installs can upgrade themselves, including the libraries the new version needs (this needs access to `registry.npmjs.org`). Manual (source) installs must be updated by hand. If a new version requires a new portable platform package, you'll be told to download it. Failures are logged in `logs/update.log`.
 
 ### 13.6 Backend service
 

@@ -6059,7 +6059,9 @@
               const info = await API.get('/api/version').catch(() => null);
               if (info && info.version && info.version !== before) location.reload();
               // Gave up, or the old version is back: show what the updater reported.
-              if (Date.now() - started > 15 * 60_000) {
+              const st = await API.get('/api/update/status').catch(() => null);
+              const ended = st && !st.upgrading && st.currentVersion === before;
+              if (ended || Date.now() - started > 15 * 60_000) {
                 clearInterval(iv);
                 this.updState = null;
                 this._loadUpdateStatus();
