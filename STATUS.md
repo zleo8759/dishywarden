@@ -4,6 +4,19 @@
 
 ## Recently completed
 
+### Packages renamed from `sl-monitor-*` to `dishywarden-*`
+
+- The downloadable archives, the folders inside them, the source archive, the `dist-pack/` stage and the platform packages are now named `dishywarden-<version>-…` / `dishywarden-platform-<os>-<arch>`. Applies from the next release; 0.11.0 keeps its names. User manual updated.
+- `scripts/platform.mjs` still accepts a `platform/` folder named `sl-monitor-platform-*`. A portable upgrade replaces only `app/`, so without this an upgraded 0.11.0 install would not find its SQLite module.
+- Unchanged: the launchers `SL-Monitor.{exe,command,sh}`, `~/.config/sl-monitor/`, `sl_monitor.db`, the autostart identifiers and the `sl-monitor-server` workspace.
+- **Before the next release**:
+  - `../CloudServer/ops/publish-client.mjs` accepts only `sl-monitor-*` file names (`NAME_RE`). The install scripts there do not depend on the name.
+  - The `dishywarden-platform-*` packages named in `optionalDependencies` are not on npm: publish them before the main package, or leave them out with `SL_PACK_NO_PLATFORM_DEPS=1`.
+- Verification:
+  - Lint, format, license headers, `test:platform` (new case: a `platform/` with the old name), `test:autostart` and `test:uninstall` pass. The unit tests were not rerun (no server code changed).
+  - Linux x64, macOS arm64 and source packages built with the new names. In clean containers the Linux package starts (its first run, in parallel with another unpack on a loaded disk, hit the 20 s start limit; two reruns alone took under 2 s), and a 0.11.0 folder with only `app/` replaced starts too.
+  - `pack:exe` was not run (needs Windows).
+
 ### Old name removed from the `User-Agent` headers and the `restart.bat` window title
 
 - The two outgoing `User-Agent` headers (`api/routes.ts`, `tle/fetcher.ts`) and the window title set by `restart.bat` now say `DishyWarden` instead of `SL-Monitor`. Not in 0.11.0; ships with the next release.
@@ -24,7 +37,7 @@ Contents: every entry since 0.10.1. Headline: remote access (login, access contr
 - **npm**: `dishywarden@0.11.0` is `latest` (main package only, 174 files). The downloaded tarball is identical to the stage; installed from the registry in a clean container, it starts and reports 0.11.0.
 - **Open**:
   - The npm package's `optionalDependencies` name four `sl-monitor-platform-*` packages that were unpublished on 2026-12-02. Installing still works.
-  - Old name still visible in archive and launcher file names.
+  - Old name still visible in archive and launcher file names (archives: renamed for the next release, see above).
 
 ### Cloud heartbeat: a refused device ID backs off and says why
 

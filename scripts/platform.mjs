@@ -4,7 +4,7 @@
 // The one place the main package reaches platform-specific code.
 //
 // Everything that differs per operating system lives in a platform package,
-// one per OS + CPU: sl-monitor-platform-<os>-<arch> (e.g. -darwin-arm64,
+// one per OS + CPU: dishywarden-platform-<os>-<arch> (e.g. -darwin-arm64,
 // -win32-x64). The main package is identical on every platform and calls
 // whichever one is installed through the same interface:
 //
@@ -31,7 +31,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
 export const PLATFORM_API = 2;
-export const platformPackageName = (os, arch) => `sl-monitor-platform-${os}-${arch}`;
+export const platformPackageName = (os, arch) => `dishywarden-platform-${os}-${arch}`;
+// The name up to 0.11.0. A portable upgrade replaces app/ only, so a folder
+// installed then keeps a platform/ of this name beside every later app/.
+const oldPlatformPackageName = (os, arch) => `sl-monitor-platform-${os}-${arch}`;
 
 const here = path.dirname(fileURLToPath(import.meta.url)); // <main>/scripts
 
@@ -51,8 +54,9 @@ export async function loadPlatform(os = process.platform, arch = process.arch) {
 
   const sibling = path.resolve(here, '..', '..', 'platform');
   const manifest = path.join(sibling, 'package.json');
-  if (existsSync(manifest) && JSON.parse(readFileSync(manifest, 'utf8')).name === name) {
-    return check(await import(pathToFileURL(path.join(sibling, 'index.mjs')).href), name, os);
+  const found = existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')).name : null;
+  if (found === name || found === oldPlatformPackageName(os, arch)) {
+    return check(await import(pathToFileURL(path.join(sibling, 'index.mjs')).href), found, os);
   }
 
   try {

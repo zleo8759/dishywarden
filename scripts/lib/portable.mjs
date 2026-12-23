@@ -56,7 +56,7 @@ export const dirSize = (d) =>
  * (with the package.json naming their version) were put.
  */
 export async function buildPortableApp(staging, distPack, ver) {
-  const holder = path.join(distPack, `sl-monitor-${ver}-app`);
+  const holder = path.join(distPack, `dishywarden-${ver}-app`);
   const app = path.join(holder, 'app');
   await rmRetry(holder);
   fs.mkdirSync(holder, { recursive: true });

@@ -27,7 +27,7 @@ const distDir = path.join(root, 'server/dist');
 const rootPkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const serverPkg = JSON.parse(fs.readFileSync(path.join(root, 'server/package.json'), 'utf8'));
 const ver = rootPkg.version;
-const stagingName = `sl-monitor-${ver}`;
+const stagingName = `dishywarden-${ver}`;
 const staging = path.join(distPack, stagingName);
 
 const log = (m) => console.log(m);
@@ -157,7 +157,7 @@ const README_MD = [
   '## Main package and platform packages',
   'This is the main package, identical on every platform. What depends on the operating system',
   '(start at login, the native SQLite module) lives in a platform package,',
-  '`sl-monitor-platform-<os>-<arch>`. They are declared as optional dependencies, so `npm install` picks the one for the current platform.',
+  '`dishywarden-platform-<os>-<arch>`. They are declared as optional dependencies, so `npm install` picks the one for the current platform.',
   'A platform without such a package (e.g. Linux) runs as usual; only the features behind it are unavailable.',
   '',
   '## First install from this folder',
@@ -333,7 +333,7 @@ fs.writeFileSync(path.join(staging, 'package.json'), JSON.stringify(pkgJson, nul
 const npmDir = path.join(distPack, 'npm');
 await rmSyncRetry(npmDir, 'npm');
 const platformPackages = PLATFORMS.map((p) => {
-  const dir = path.join(npmDir, `sl-monitor-platform-${p.os}-${p.arch}`);
+  const dir = path.join(npmDir, `dishywarden-platform-${p.os}-${p.arch}`);
   writePlatformPackage(dir, {
     ...p,
     version: ver,

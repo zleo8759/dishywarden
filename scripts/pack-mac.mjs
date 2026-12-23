@@ -6,14 +6,14 @@
 // macOS build from nodejs.org.
 //
 // Output in dist-pack/ (see scripts/lib/portable.mjs for the two-part layout):
-//   sl-monitor-<ver>-app.zip / .tar.gz               main package, all platforms
-//   sl-monitor-<ver>-platform-macos-<arch>.tar.gz    platform package:
+//   dishywarden-<ver>-app.zip / .tar.gz               main package, all platforms
+//   dishywarden-<ver>-platform-macos-<arch>.tar.gz    platform package:
 //       SL-Monitor.command  launcher (scripts/mac/launcher.sh); double-click in Finder
 //       runtime/node        official Node.js binary for the architecture
 //       platform/           platform interface module (scripts/platform/darwin.mjs)
 //                           + the better-sqlite3 native module
 //       README.txt
-//   sl-monitor-<ver>-macos-<arch>.tar.gz             both together, ready to run
+//   dishywarden-<ver>-macos-<arch>.tar.gz             both together, ready to run
 // The launcher runs runtime/node app/scripts/start.mjs, i.e. the same background
 // service as `npm start`, then opens the dashboard.
 //
@@ -39,7 +39,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const distPack = path.join(root, 'dist-pack');
 const ver = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
-const staging = path.join(distPack, `sl-monitor-${ver}`);
+const staging = path.join(distPack, `dishywarden-${ver}`);
 const log = (m) => console.log(m);
 
 const LAUNCHER = 'SL-Monitor.command';
@@ -66,14 +66,14 @@ const readme = (arch) =>
     '',
     'This folder has two parts: the app folder is the main package, identical on every',
     'platform; everything else is the macOS platform package. If you received the platform',
-    'package alone (no app folder), unpack the main package (sl-monitor-<version>-app.tar.gz)',
+    'package alone (no app folder), unpack the main package (dishywarden-<version>-app.tar.gz)',
     'and put its app folder into this folder.',
     '',
     'Before the first run (once):',
     '  This program is not signed by Apple. After a browser download unpacked with Archive',
     '  Utility, macOS blocks it. Open Terminal and run this command to lift the block',
     '  (replace the path with where this folder really is):',
-    `    xattr -dr com.apple.quarantine ~/Downloads/sl-monitor-${ver}-macos-${arch}`,
+    `    xattr -dr com.apple.quarantine ~/Downloads/dishywarden-${ver}-macos-${arch}`,
     '',
     'From Terminal (in this folder):',
     `  ./${LAUNCHER} status    is it running?`,
@@ -113,7 +113,7 @@ const { app: mainApp, betterSqlite3 } = await buildPortableApp(staging, distPack
 
 const results = [];
 for (const arch of arches) {
-  const outName = `sl-monitor-${ver}-macos-${arch}`;
+  const outName = `dishywarden-${ver}-macos-${arch}`;
   const out = path.join(distPack, outName);
 
   // ---- 3. Platform package: interface module, runtime, launcher, README -------
@@ -140,8 +140,8 @@ for (const arch of arches) {
   // is right even when built on Windows.
   const executables = new Set([LAUNCHER, 'runtime/node']);
   const exec = (rel) => executables.has(rel);
-  const platformTgz = path.join(distPack, `sl-monitor-${ver}-platform-macos-${arch}.tar.gz`);
-  await writeTarGz(platformTgz, listTree(out, `sl-monitor-macos-${arch}`, { exec }));
+  const platformTgz = path.join(distPack, `dishywarden-${ver}-platform-macos-${arch}.tar.gz`);
+  await writeTarGz(platformTgz, listTree(out, `dishywarden-macos-${arch}`, { exec }));
 
   // ---- 4. Full install = platform package + main package ---------------------
   fs.cpSync(mainApp, path.join(out, 'app'), { recursive: true });
@@ -174,7 +174,7 @@ log('');
 log('Done.');
 const mb = (f) => `${(fs.statSync(f).size / 1048576).toFixed(1)} MB`;
 for (const ext of ['zip', 'tar.gz']) {
-  const f = path.join(distPack, `sl-monitor-${ver}-app.${ext}`);
+  const f = path.join(distPack, `dishywarden-${ver}-app.${ext}`);
   log(`  main:     ${f}  (${mb(f)})`);
 }
 for (const { out, tgz, platformTgz } of results) {

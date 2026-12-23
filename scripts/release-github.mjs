@@ -75,7 +75,7 @@ const UPLOADS = (process.env.GITHUB_UPLOAD_URL || 'https://uploads.github.com').
 // What a release carries: the ready-to-run portable packages, and the two parts
 // they are made of (main package + platform package) for upgrading one of them.
 const isAsset = (f) =>
-  f.startsWith(`sl-monitor-${ver}-`) &&
+  f.startsWith(`dishywarden-${ver}-`) &&
   /-(macos|win|linux)-(arm64|x64)\.(tar\.gz|zip)$|-app\.(tar\.gz|zip)$/.test(f);
 const kind = (f) =>
   f.includes('-platform-') ? 'platform package' : f.includes('-app.') ? 'main package' : 'full';

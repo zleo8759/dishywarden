@@ -5,15 +5,15 @@
 // Windows (the launcher is compiled here).
 //
 // Output in dist-pack/ (see scripts/lib/portable.mjs for the two-part layout):
-//   sl-monitor-<ver>-app.zip / .tar.gz            main package, all platforms
-//   sl-monitor-<ver>-platform-win-<arch>.zip      platform package:
+//   dishywarden-<ver>-app.zip / .tar.gz            main package, all platforms
+//   dishywarden-<ver>-platform-win-<arch>.zip      platform package:
 //       SL-Monitor.exe   launcher (scripts/exe/launcher.cs, compiled with the
 //                        csc.exe of .NET Framework 4.x that every Windows 10/11 has)
 //       runtime/node.exe the Node that ran this script
 //       platform/        platform interface module (scripts/platform/win32.mjs)
 //                        + the better-sqlite3 native module
 //       README.txt
-//   sl-monitor-<ver>-win-<arch>.zip               both together, ready to run
+//   dishywarden-<ver>-win-<arch>.zip               both together, ready to run
 // The launcher runs runtime\node.exe app\scripts\start.mjs, i.e. the same
 // background service as `npm start`, then opens the dashboard.
 //
@@ -39,8 +39,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const distPack = path.join(root, 'dist-pack');
 const ver = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
-const staging = path.join(distPack, `sl-monitor-${ver}`);
-const outName = `sl-monitor-${ver}-win-${process.arch}`;
+const staging = path.join(distPack, `dishywarden-${ver}`);
+const outName = `dishywarden-${ver}-win-${process.arch}`;
 const out = path.join(distPack, outName);
 const log = (m) => console.log(m);
 
@@ -127,7 +127,7 @@ fs.writeFileSync(
       'This folder has two parts: the app folder is the main package, identical on every',
       'platform; everything else is the Windows platform package. If you received the',
       'platform package alone (no app folder), unpack the main package',
-      '(sl-monitor-<version>-app.zip) and put its app folder into this folder.',
+      '(dishywarden-<version>-app.zip) and put its app folder into this folder.',
       '',
       'Run: double-click SL-Monitor.exe. The program starts in the background and opens',
       'the dashboard in your browser. Double-clicking again while it runs only reopens the',
@@ -162,10 +162,10 @@ fs.writeFileSync(
 
 // ---- 5. Platform package archive, then full install --------------------------
 const zipping = process.env.SL_EXE_ZIP !== '0';
-const platformZip = path.join(distPack, `sl-monitor-${ver}-platform-win-${process.arch}.zip`);
+const platformZip = path.join(distPack, `dishywarden-${ver}-platform-win-${process.arch}.zip`);
 if (zipping) {
   fs.rmSync(platformZip, { force: true });
-  writeZip(platformZip, listTree(out, `sl-monitor-win-${process.arch}`));
+  writeZip(platformZip, listTree(out, `dishywarden-win-${process.arch}`));
 }
 fs.cpSync(mainApp, path.join(out, 'app'), { recursive: true });
 
@@ -192,7 +192,7 @@ log('');
 log('Done.');
 const mb = (f) => `${(fs.statSync(f).size / 1048576).toFixed(1)} MB`;
 for (const ext of ['zip', 'tar.gz']) {
-  const f = path.join(distPack, `sl-monitor-${ver}-app.${ext}`);
+  const f = path.join(distPack, `dishywarden-${ver}-app.${ext}`);
   log(`  main:     ${f}  (${mb(f)})`);
 }
 if (fs.existsSync(platformZip)) log(`  platform: ${platformZip}  (${mb(platformZip)})`);
