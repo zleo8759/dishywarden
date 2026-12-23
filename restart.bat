@@ -53,7 +53,7 @@ REM operators with ^ so they pass through to the child cmd verbatim.
 REM Send the launcher (npm start) output to launcher.log, NOT server.log:
 REM service.mjs reopens server.log for the worker, and on Windows this shell
 REM redirect holds server.log exclusively, causing an EBUSY openSync failure.
-start "SL-Monitor" /min cmd /c npm start ^> "%LOGFILE%" 2^>^&1
+start "DishyWarden" /min cmd /c npm start ^> "%LOGFILE%" 2^>^&1
 
 echo.
 echo Waiting for service...

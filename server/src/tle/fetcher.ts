@@ -115,7 +115,7 @@ async function fetchCelestrak(): Promise<string> {
       signal: ctrl.signal,
       headers: {
         // celestrak rejects bare/default UAs; identify the client.
-        'User-Agent': 'SL-Monitor/0.1 (+starlink-monitor)',
+        'User-Agent': 'DishyWarden/0.1 (+starlink-monitor)',
         Accept: 'text/plain',
       },
     });

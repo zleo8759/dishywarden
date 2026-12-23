@@ -856,7 +856,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     try {
       const res = await fetch(
         `http://ip-api.com/json/?fields=status,message,query,lat,lon,city,countryCode,timezone`,
-        { signal: ctrl.signal, headers: { 'User-Agent': 'SL-Monitor/0.1 (+starlink-monitor)' } },
+        { signal: ctrl.signal, headers: { 'User-Agent': 'DishyWarden/0.1 (+starlink-monitor)' } },
       );
       if (!res.ok)
         return { data: null, error: 'locate.ipApiHttpFailed', errorParams: { status: res.status } };
