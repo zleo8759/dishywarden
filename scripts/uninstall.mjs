@@ -15,7 +15,7 @@
 //      picks up where this one left off.
 //
 // Windows cannot delete a running program, and the Node running this script and
-// the SL-Monitor.exe waiting for it are both inside the folder, so there the
+// the DishyWarden.exe waiting for it are both inside the folder, so there the
 // files are removed by a detached PowerShell that waits for them to exit.
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, rmSync, rmdirSync } from 'node:fs';
@@ -32,6 +32,11 @@ export const PORTABLE_ENTRIES = [
   'runtime',
   'platform',
   'README.txt',
+  'DishyWarden.exe',
+  'DishyWarden.command',
+  'DishyWarden.sh',
+  // The launchers' names up to 0.11.0. An upgrade replaces app/ only, so a folder
+  // installed then keeps its launcher.
   'SL-Monitor.exe',
   'SL-Monitor.command',
   'SL-Monitor.sh',
@@ -62,7 +67,7 @@ export function removePortableFiles(folder) {
 const psLiteral = (value) => "'" + value.replaceAll("'", "''") + "'";
 
 /** PowerShell that waits until the folder's programs have exited (up to 10
- *  minutes: a message box of SL-Monitor.exe may stay open for a while), then
+ *  minutes: a message box of DishyWarden.exe may stay open for a while), then
  *  removes the same entries as removePortableFiles. */
 export function windowsCleanupScript(folder) {
   const entries = PORTABLE_ENTRIES.map(psLiteral).join(',');

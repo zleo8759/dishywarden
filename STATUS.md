@@ -4,6 +4,14 @@
 
 ## Recently completed
 
+### Launchers renamed from `SL-Monitor.*` to `DishyWarden.*`
+
+- New portable packages carry `DishyWarden.exe` / `DishyWarden.command` / `DishyWarden.sh`. READMEs (7 languages), the `README.txt` in the packages and the user manual follow. Applies from the next release.
+- **Older installs**: an upgrade replaces only `app/`, so they keep their `SL-Monitor.*` launcher, which works unchanged; shortcuts to it stay valid. `uninstall` removes launchers of both names. The manual says so.
+- **CloudServer** (branch `rename-client-packages`, not deployed): `install.sh` / `install.ps1` accept packages with either launcher and stop a running version through whichever launcher it has; `publish-client.mjs` accepts `dishywarden-*` and `sl-monitor-*` files; the download page shows the real file names. **Deploy it before publishing a version with the new names**: the installers now live reject such packages as incomplete.
+- Unchanged: `SL_MONITOR_*` environment variables, the `SLMonitor` autostart entry on Windows, `~/.config/sl-monitor/`.
+- Verification: lint, format, license headers, `test:platform`, `test:autostart`, `test:uninstall` (now with both launcher names). Linux x64 and macOS arm64 packages built; the Linux one passed its smoke test. A 0.11.0 folder with only `app/` replaced starts, answers `status` and uninstalls completely through `SL-Monitor.sh`. `pack:exe` was not run (needs Windows).
+
 ### Portable upgrades install the new version's dependencies
 
 - Before, a portable install refused to upgrade when the new version declared other dependencies, because it has no npm. npm installs always got theirs from `npm install -g`; that path is unchanged.
@@ -20,9 +28,9 @@
 
 - The downloadable archives, the folders inside them, the source archive, the `dist-pack/` stage and the platform packages are now named `dishywarden-<version>-…` / `dishywarden-platform-<os>-<arch>`. Applies from the next release; 0.11.0 keeps its names. User manual updated.
 - `scripts/platform.mjs` still accepts a `platform/` folder named `sl-monitor-platform-*`. A portable upgrade replaces only `app/`, so without this an upgraded 0.11.0 install would not find its SQLite module.
-- Unchanged: the launchers `SL-Monitor.{exe,command,sh}`, `~/.config/sl-monitor/`, `sl_monitor.db`, the autostart identifiers and the `sl-monitor-server` workspace.
+- Unchanged: `~/.config/sl-monitor/`, `sl_monitor.db`, the autostart identifiers and the `sl-monitor-server` workspace.
 - **Before the next release**:
-  - `../CloudServer/ops/publish-client.mjs` accepts only `sl-monitor-*` file names (`NAME_RE`). The install scripts there do not depend on the name.
+  - Deploy the CloudServer branch `rename-client-packages` (see the launcher entry above).
   - The `dishywarden-platform-*` packages named in `optionalDependencies` are not on npm: publish them before the main package, or leave them out with `SL_PACK_NO_PLATFORM_DEPS=1`.
 - Verification:
   - Lint, format, license headers, `test:platform` (new case: a `platform/` with the old name), `test:autostart` and `test:uninstall` pass. The unit tests were not rerun (no server code changed).

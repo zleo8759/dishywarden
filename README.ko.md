@@ -34,9 +34,9 @@ Starlink 안테나와 라우터를 위한 모니터링·분석 소프트웨어�
 
 **포터블 패키지**(권장, Node.js 포함): [Releases](https://github.com/zleo8759/dishywarden/releases)에서 내려받아 압축을 풀고 실행 프로그램을 실행합니다.
 
-| Windows          | macOS                | Linux             |
-| ---------------- | -------------------- | ----------------- |
-| `SL-Monitor.exe` | `SL-Monitor.command` | `./SL-Monitor.sh` |
+| Windows           | macOS                 | Linux              |
+| ----------------- | --------------------- | ------------------ |
+| `DishyWarden.exe` | `DishyWarden.command` | `./DishyWarden.sh` |
 
 macOS: Apple 서명이 없으므로 처음 실행하기 전에 패키지 안의 `README.txt`를 읽어 주세요. Linux에는 glibc 2.29 이상(Debian 11, Ubuntu 20.04, RHEL 9 이상)이 필요합니다.
 

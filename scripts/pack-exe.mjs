@@ -7,7 +7,7 @@
 // Output in dist-pack/ (see scripts/lib/portable.mjs for the two-part layout):
 //   dishywarden-<ver>-app.zip / .tar.gz            main package, all platforms
 //   dishywarden-<ver>-platform-win-<arch>.zip      platform package:
-//       SL-Monitor.exe   launcher (scripts/exe/launcher.cs, compiled with the
+//       DishyWarden.exe  launcher (scripts/exe/launcher.cs, compiled with the
 //                        csc.exe of .NET Framework 4.x that every Windows 10/11 has)
 //       runtime/node.exe the Node that ran this script
 //       platform/        platform interface module (scripts/platform/win32.mjs)
@@ -83,7 +83,7 @@ if (fs.existsSync(nodeLicense)) {
 }
 
 // ---- 3. Compile the launcher ------------------------------------------------
-log('=> Compiling SL-Monitor.exe ...');
+log('=> Compiling DishyWarden.exe ...');
 const build = fs.mkdtempSync(path.join(os.tmpdir(), 'sl-exe-'));
 try {
   // AssemblyVersion must be numeric; a prerelease suffix stays in the informational one.
@@ -107,7 +107,7 @@ try {
       `/win32icon:${path.join(build, 'app.ico')}`,
       '/r:System.Windows.Forms.dll',
       '/r:System.Drawing.dll',
-      `/out:${path.join(out, 'SL-Monitor.exe')}`,
+      `/out:${path.join(out, 'DishyWarden.exe')}`,
       path.join(build, 'launcher.cs'),
     ],
     { stdio: 'inherit' },
@@ -129,18 +129,18 @@ fs.writeFileSync(
       'platform package alone (no app folder), unpack the main package',
       '(dishywarden-<version>-app.zip) and put its app folder into this folder.',
       '',
-      'Run: double-click SL-Monitor.exe. The program starts in the background and opens',
+      'Run: double-click DishyWarden.exe. The program starts in the background and opens',
       'the dashboard in your browser. Double-clicking again while it runs only reopens the',
       'page. Node.js does not need to be installed.',
       '',
       'From a command prompt (in this folder):',
-      '  SL-Monitor.exe status             is it running?',
-      '  SL-Monitor.exe stop               stop',
-      '  SL-Monitor.exe restart            restart',
-      '  SL-Monitor.exe autostart enable   start when you log in to Windows',
-      '                                    (disable turns it off, status shows the state)',
-      '  SL-Monitor.exe uninstall          turn off autostart, stop, delete this program',
-      '                                    (data is kept; add --purge to delete it too)',
+      '  DishyWarden.exe status             is it running?',
+      '  DishyWarden.exe stop               stop',
+      '  DishyWarden.exe restart            restart',
+      '  DishyWarden.exe autostart enable   start when you log in to Windows',
+      '                                     (disable turns it off, status shows the state)',
+      '  DishyWarden.exe uninstall          turn off autostart, stop, delete this program',
+      '                                     (data is kept; add --purge to delete it too)',
       '',
       'Configuration, database and logs are kept in %USERPROFILE%\\.config\\sl-monitor\\.',
       'To upgrade, stop the program and replace the app folder with the one from the new',
@@ -152,10 +152,10 @@ fs.writeFileSync(
       'then "Run anyway".',
       '',
       'Contents:',
-      '  SL-Monitor.exe   launcher',
-      '  runtime\\         Node.js runtime',
-      '  platform\\        platform module (start at login, native SQLite module)',
-      '  app\\             program files (main package)',
+      '  DishyWarden.exe   launcher',
+      '  runtime\\          Node.js runtime',
+      '  platform\\         platform module (start at login, native SQLite module)',
+      '  app\\              program files (main package)',
       '',
     ].join('\r\n'),
 );
@@ -173,7 +173,7 @@ fs.cpSync(mainApp, path.join(out, 'app'), { recursive: true });
 if (process.env.SL_EXE_SMOKE !== '0') {
   log('=> Smoke test (isolated profile + port)...');
   try {
-    await smokeLauncher(path.join(out, 'SL-Monitor.exe'), ver);
+    await smokeLauncher(path.join(out, 'DishyWarden.exe'), ver);
   } catch (err) {
     console.error(err.message);
     process.exit(1);

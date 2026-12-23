@@ -8,7 +8,7 @@
 // Output in dist-pack/ (see scripts/lib/portable.mjs for the two-part layout):
 //   dishywarden-<ver>-app.zip / .tar.gz               main package, all platforms
 //   dishywarden-<ver>-platform-linux-<arch>.tar.gz    platform package:
-//       SL-Monitor.sh   launcher (scripts/linux/launcher.sh)
+//       DishyWarden.sh  launcher (scripts/linux/launcher.sh)
 //       runtime/node    official Node.js binary for the architecture (glibc)
 //       platform/       platform interface module (scripts/platform/linux.mjs)
 //                       + the better-sqlite3 native module
@@ -45,7 +45,7 @@ const ver = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 const staging = path.join(distPack, `dishywarden-${ver}`);
 const log = (m) => console.log(m);
 
-const LAUNCHER = 'SL-Monitor.sh';
+const LAUNCHER = 'DishyWarden.sh';
 const want = process.env.SL_LINUX_ARCH || 'all';
 const arches = want === 'all' ? ['x64', 'arm64'] : [want];
 if (arches.some((a) => !['x64', 'arm64'].includes(a))) {
@@ -79,10 +79,10 @@ const readme = (arch) =>
     `  ./${LAUNCHER} stop      stop`,
     `  ./${LAUNCHER} restart   restart`,
     `  ./${LAUNCHER} autostart enable   start when you log in (systemd user unit)`,
-    '                                   (disable turns it off, status shows the state)',
+    '                                    (disable turns it off, status shows the state)',
     '  To start at boot without logging in, also run once: sudo loginctl enable-linger $USER',
     `  ./${LAUNCHER} uninstall           turn off autostart, stop, delete this program`,
-    '                                   (data is kept; add --purge to delete it too)',
+    '                                    (data is kept; add --purge to delete it too)',
     '',
     'Configuration, database and logs are kept in ~/.config/sl-monitor/.',
     'To upgrade, stop the program and replace the app folder with the one from the new main',
@@ -92,9 +92,9 @@ const readme = (arch) =>
     '',
     'Contents:',
     `  ${LAUNCHER}   launcher`,
-    '  runtime/        Node.js runtime',
-    '  platform/       platform module (start at login, native SQLite module)',
-    '  app/            program files (main package)',
+    '  runtime/         Node.js runtime',
+    '  platform/        platform module (start at login, native SQLite module)',
+    '  app/             program files (main package)',
     '',
   ].join('\n');
 

@@ -8,7 +8,7 @@
 // Output in dist-pack/ (see scripts/lib/portable.mjs for the two-part layout):
 //   dishywarden-<ver>-app.zip / .tar.gz               main package, all platforms
 //   dishywarden-<ver>-platform-macos-<arch>.tar.gz    platform package:
-//       SL-Monitor.command  launcher (scripts/mac/launcher.sh); double-click in Finder
+//       DishyWarden.command launcher (scripts/mac/launcher.sh); double-click in Finder
 //       runtime/node        official Node.js binary for the architecture
 //       platform/           platform interface module (scripts/platform/darwin.mjs)
 //                           + the better-sqlite3 native module
@@ -42,7 +42,7 @@ const ver = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 const staging = path.join(distPack, `dishywarden-${ver}`);
 const log = (m) => console.log(m);
 
-const LAUNCHER = 'SL-Monitor.command';
+const LAUNCHER = 'DishyWarden.command';
 const want = process.env.SL_MAC_ARCH || 'all';
 const arches = want === 'all' ? ['arm64', 'x64'] : [want];
 if (arches.some((a) => !['arm64', 'x64'].includes(a))) {
@@ -80,9 +80,9 @@ const readme = (arch) =>
     `  ./${LAUNCHER} stop      stop`,
     `  ./${LAUNCHER} restart   restart`,
     `  ./${LAUNCHER} autostart enable   start when you log in to macOS`,
-    '                                        (disable turns it off, status shows the state)',
+    '                                         (disable turns it off, status shows the state)',
     `  ./${LAUNCHER} uninstall          turn off autostart, stop, delete this program`,
-    '                                        (data is kept; add --purge to delete it too)',
+    '                                         (data is kept; add --purge to delete it too)',
     '',
     'Configuration, database and logs are kept in ~/.config/sl-monitor/.',
     'To upgrade, stop the program and replace the app folder with the one from the new main',
@@ -94,9 +94,9 @@ const readme = (arch) =>
     '',
     'Contents:',
     `  ${LAUNCHER}   launcher`,
-    '  runtime/             Node.js runtime',
-    '  platform/            platform module (start at login, native SQLite module)',
-    '  app/                 program files (main package)',
+    '  runtime/              Node.js runtime',
+    '  platform/             platform module (start at login, native SQLite module)',
+    '  app/                  program files (main package)',
     '',
   ].join('\n');
 

@@ -34,9 +34,9 @@ Starlink アンテナとルーターの監視・分析ソフトウェアです�
 
 **ポータブル版**（推奨。Node.js 同梱）：[Releases](https://github.com/zleo8759/dishywarden/releases) からダウンロードして展開し、起動プログラムを実行します。
 
-| Windows          | macOS                | Linux             |
-| ---------------- | -------------------- | ----------------- |
-| `SL-Monitor.exe` | `SL-Monitor.command` | `./SL-Monitor.sh` |
+| Windows           | macOS                 | Linux              |
+| ----------------- | --------------------- | ------------------ |
+| `DishyWarden.exe` | `DishyWarden.command` | `./DishyWarden.sh` |
 
 macOS：Apple の署名がないため、初回起動の前にパッケージ内の `README.txt` をお読みください。Linux には glibc 2.29 以降（Debian 11、Ubuntu 20.04、RHEL 9 以降）が必要です。
 
