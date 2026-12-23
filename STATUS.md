@@ -17,12 +17,12 @@ Contents: every entry since 0.10.1. Headline: remote access (login, access contr
 - **Missing dependency fixed**: `collector/heartbeat.ts` imports `undici` (since "Cloud registration prefers IPv6"), but it was only a transitive dev dependency (Fastify does not bring it in). A clean install failed at start with `ERR_MODULE_NOT_FOUND`. The npm package `dishywarden@0.10.1` imports it without declaring it too. `undici` `^6.29.1` is now declared in the root and server `package.json`.
 - **Why nothing caught it**: the tests and the `pack:linux` smoke test run inside the repository, where Node finds the root `node_modules`. Smoke tests of a package must run outside the repository.
 - **Verification** (`node:22-bookworm-slim`): license, lint, format, typecheck, build, 387/387 tests, `test:package`; `test:uninstall` and the frontend audits (run before the `undici` change). In clean containers without the repository: the npm package installs globally and starts, and the Linux x64 portable package starts on data created by the 0.10.1 one.
-- **Packages** in `dist-pack/`: Linux and macOS x64/arm64 (full and platform), main package, source archive, npm stage. Not smoke-tested: Linux arm64 and macOS. The Windows package still has to be built on Windows.
+- **Packages** in `dist-pack/`: Linux and macOS x64/arm64 (full and platform), main package, source archive, npm stage. Not smoke-tested: Linux arm64 and macOS.
 - **Release notes**: `dist-pack/release-notes-0.11.0.md`.
-- **GitHub release** [v0.11.0](https://github.com/zleo8759/dishywarden/releases/tag/v0.11.0) "DishyWarden 0.11.0" (tag on `main` at `2ee3e02`, CI green): 4 full packages, 2 main packages, 4 platform packages, `SHA256SUMS-linux.txt`. The digests GitHub reports for all 10 packages match the local files. No Windows package yet.
+- **GitHub release** [v0.11.0](https://github.com/zleo8759/dishywarden/releases/tag/v0.11.0) "DishyWarden 0.11.0" (tag on `main` at `2ee3e02`, CI green): 4 full packages, 2 main packages, 4 platform packages, `SHA256SUMS-linux.txt`. The digests GitHub reports for all 10 packages match the local files.
+- **Windows packages** `sl-monitor-0.11.0-win-x64.zip` and `sl-monitor-0.11.0-platform-win-x64.zip`, built on Windows and added to the release with `SHA256SUMS-windows.txt`. Checked before uploading: version 0.11.0, `undici` declared and present, the same 4462 app files as the Linux package (only the obfuscated JS differs), x64 `node.exe` and `better-sqlite3.node`, and the platform package equal to the full one without `app`. The digests on GitHub match. Not run here.
 - **npm**: `dishywarden@0.11.0` is `latest` (main package only, 174 files). The downloaded tarball is identical to the stage; installed from the registry in a clean container, it starts and reports 0.11.0.
 - **Open**:
-  - Build the Windows package on Windows and add it to the release.
   - The npm package's `optionalDependencies` name four `sl-monitor-platform-*` packages that were unpublished on 2026-12-02. Installing still works.
   - Old name still visible in archive and launcher file names.
 
