@@ -107,7 +107,7 @@ static class Launcher
         {
             try
             {
-                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                OpenBrowser(url);
             }
             catch (Exception e)
             {
@@ -119,6 +119,30 @@ static class Launcher
             }
         }
         return 0;
+    }
+
+    /// Open the page in the default browser. Windows without one (a server, a
+    /// removed browser) refuses the address, so then try the usual browsers by
+    /// name; the first error is reported when none of them is there either.
+    static void OpenBrowser(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception)
+        {
+            foreach (string exe in new[] { "msedge.exe", "chrome.exe", "firefox.exe" })
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo(exe, url) { UseShellExecute = true });
+                    return;
+                }
+                catch (Exception) { } // not installed
+            }
+            throw;
+        }
     }
 
     /// Run "start" while a small window says so; closes when start.mjs exits.
