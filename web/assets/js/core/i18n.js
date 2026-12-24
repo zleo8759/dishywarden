@@ -564,6 +564,7 @@ const I18N = {
 
     /* ---- geo ---- */
     geo_prompt: '需要精准定位以渲染卫星雷达',
+    geo_host_unset: '主机尚未设置终端经纬度，请在运行 DishyWarden 的电脑上打开“设置”填写。',
     geo_grant: '点击授权获取当前位置',
     geo_loading: '正在获取位置…',
     geo_error: '定位失败，请在下方手动输入终端经纬度',
@@ -902,6 +903,8 @@ const I18N = {
     ra_zone_remote: '外网',
     ra_sign_out: '退出登录',
     ra_login_title: '登录',
+    ra_signing_in: '正在登录…',
+    ra_retry: '重试',
     ra_sign_in: '登录',
     ra_remember: '在这台设备上保持登录 7 天',
     ra_login_not_set:
@@ -1736,6 +1739,8 @@ const I18N = {
     cm_auth_locked:
       "The cloud server refuses device {id}: this dish is already reported by another DishyWarden install, or this install was reinstalled and its device secret changed. Keep only one install reporting this dish; if the old install is gone, ask the cloud server operator to clear this device's binding. Retried every 30 minutes (next at {t}); save the push settings to retry now.",
     geo_prompt: 'Precise location is required to render the satellite radar',
+    geo_host_unset:
+      'The host has no terminal location yet. Set it under Settings on the computer that runs DishyWarden.',
     geo_grant: 'Click to authorize current location',
     geo_loading: 'Getting location…',
     geo_error: 'Location failed — enter terminal coordinates manually below',
@@ -2109,6 +2114,8 @@ const I18N = {
     ra_zone_remote: 'Internet',
     ra_sign_out: 'Sign out',
     ra_login_title: 'Sign in',
+    ra_signing_in: 'Signing in…',
+    ra_retry: 'Try again',
     ra_sign_in: 'Sign in',
     ra_remember: 'Keep me signed in on this device for 7 days',
     ra_login_not_set:
@@ -2754,6 +2761,8 @@ const I18N = {
     'service.stopUnavailable': 'この実行方法ではページから停止できません',
     hb_title: 'ハートビートエンドポイント',
     geo_prompt: '衛星レーダーのレンダリングには正確な位置が必要です',
+    geo_host_unset:
+      'ホストに端末の位置が設定されていません。DishyWarden を実行しているコンピューターの「設定」で入力してください。',
     geo_grant: 'クリックして現在位置を承認',
     geo_coords: '端末緯度経度',
     geo_lat: '緯度',
@@ -3436,6 +3445,8 @@ const I18N = {
     ra_zone_remote: 'インターネット',
     ra_sign_out: 'ログアウト',
     ra_login_title: 'ログイン',
+    ra_signing_in: 'ログインしています…',
+    ra_retry: '再試行',
     ra_sign_in: 'ログイン',
     ra_remember: 'この端末で 7 日間ログインしたままにする',
     ra_login_not_set:
@@ -3942,6 +3953,8 @@ const I18N = {
     'service.stopUnavailable': '이 실행 방식에서는 페이지에서 중지할 수 없습니다',
     hb_title: '하트비트 엔드포인트',
     geo_prompt: '위성 레이더 렌더링을 위해 정확한 위치가 필요합니다',
+    geo_host_unset:
+      '호스트에 단말 위치가 설정되지 않았습니다. DishyWarden을 실행하는 컴퓨터의 설정에서 입력하세요.',
     geo_grant: '현재 위치 승인 클릭',
     geo_coords: '단말기 위경도',
     geo_lat: '위도',
@@ -4659,6 +4672,8 @@ const I18N = {
     ra_zone_remote: '인터넷',
     ra_sign_out: '로그아웃',
     ra_login_title: '로그인',
+    ra_signing_in: '로그인 중…',
+    ra_retry: '다시 시도',
     ra_sign_in: '로그인',
     ra_remember: '이 기기에서 7일 동안 로그인 유지',
     ra_login_not_set:
@@ -5162,6 +5177,8 @@ const I18N = {
     'service.stopUnavailable': 'Cách chạy hiện tại không hỗ trợ dừng từ trang',
     hb_title: 'Điểm cuối Heartbeat',
     geo_prompt: 'Cần vị trí chính xác để hiển thị radar vệ tinh',
+    geo_host_unset:
+      'Máy chủ chưa có vị trí thiết bị đầu cuối. Hãy đặt trong Cài đặt trên máy tính đang chạy DishyWarden.',
     geo_grant: 'Nhấp để ủy quyền vị trí hiện tại',
     geo_coords: 'Tọa độ trạm đầu cuối',
     geo_lat: 'Vĩ độ',
@@ -5888,6 +5905,8 @@ const I18N = {
     ra_zone_remote: 'Internet',
     ra_sign_out: 'Đăng xuất',
     ra_login_title: 'Đăng nhập',
+    ra_signing_in: 'Đang đăng nhập…',
+    ra_retry: 'Thử lại',
     ra_sign_in: 'Đăng nhập',
     ra_remember: 'Giữ đăng nhập trên thiết bị này trong 7 ngày',
     ra_login_not_set:
@@ -6397,6 +6416,8 @@ const I18N = {
     'service.stopUnavailable': 'Ce mode d’exécution ne peut pas être arrêté depuis la page',
     hb_title: 'Point de terminaison Heartbeat',
     geo_prompt: 'Position précise requise pour le rendu radar satellite',
+    geo_host_unset:
+      'La position du terminal n’est pas définie sur l’hôte. Renseignez-la dans les Réglages de l’ordinateur qui exécute DishyWarden.',
     geo_grant: 'Cliquer pour autoriser la position actuelle',
     geo_coords: 'Coordonnées du terminal',
     geo_lat: 'Latitude',
@@ -7160,6 +7181,8 @@ const I18N = {
     ra_zone_remote: 'Internet',
     ra_sign_out: 'Se déconnecter',
     ra_login_title: 'Connexion',
+    ra_signing_in: 'Connexion en cours…',
+    ra_retry: 'Réessayer',
     ra_sign_in: 'Se connecter',
     ra_remember: 'Rester connecté sur cet appareil pendant 7 jours',
     ra_login_not_set:
@@ -7682,6 +7705,8 @@ const I18N = {
     'service.stopUnavailable': 'Diese Betriebsart lässt sich nicht von der Seite aus stoppen',
     hb_title: 'Heartbeat-Endpunkt',
     geo_prompt: 'Genaue Position für Satellitenradar erforderlich',
+    geo_host_unset:
+      'Auf dem Host ist kein Terminalstandort gesetzt. Bitte in den Einstellungen auf dem Computer eintragen, auf dem DishyWarden läuft.',
     geo_grant: 'Klicken, um aktuellen Standort zu autorisieren',
     geo_coords: 'Terminal-Koordinaten',
     geo_lat: 'Breitengrad',
@@ -8438,6 +8463,8 @@ const I18N = {
     ra_zone_remote: 'Internet',
     ra_sign_out: 'Abmelden',
     ra_login_title: 'Anmelden',
+    ra_signing_in: 'Anmeldung läuft…',
+    ra_retry: 'Erneut versuchen',
     ra_sign_in: 'Anmelden',
     ra_remember: 'Auf diesem Gerät 7 Tage angemeldet bleiben',
     ra_login_not_set:

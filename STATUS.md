@@ -4,6 +4,16 @@
 
 ## Recently completed
 
+### Faster over a slow link; one position for all browsers (not released)
+
+- **Reported**: through the cloud relay, on a line losing about 20 % of its packets, the page timed out and the latency chart was slow to appear.
+- **Static files** (`static.ts`): text is sent gzipped (compressed once, kept in memory). Pages and stylesheets are served with `?v=<content hash>` on the files they refer to; an address with the current hash is cached for a year (`immutable`), everything else still revalidates, now by ETag. Nothing changes in `web/`; an upgrade changes the hashes, so new pages never run old scripts.
+- **API** (`compression.ts`): JSON answers from 1 KB are gzipped, except under paths that can carry tokens or keys (BREACH). Timeline values are rounded to what the charts show.
+- **Latency chart**: the satellite switches were asked for only after the curves had arrived, and both were waited for. Now asked together; the curves show first, the ticks follow.
+- **Position**: a browser signed in from elsewhere uses the position set on the host, never its own (`localStorage`, geolocation), and cannot enter one. Without one on the host it says where to set it. At the host itself nothing changes.
+- **Signing in by QR code**: on a slow link the page showed an empty token field while it was signing in, and one lost request dropped the token. It now shows "signing in", retries by itself, and offers the form only when the token is refused. The token stays in the address until the server has answered. These sessions are remembered.
+- **Sign-in QR code** (reported missing): shown by default at the host, can still be hidden. The settings page stopped asking for the relay's state at the first "waiting", so a link that became ready later never appeared; it now asks until the link can be opened (5 minutes at most).
+
 ### Remote login with one API token (not released)
 
 - **Requested**: no administrator name and password; switching remote login on makes an API token, which is the credential; no separate switch for the cloud server; the clients in one list; the API token card moved under remote login.

@@ -426,6 +426,8 @@ Your latitude and longitude are used to compute satellite positions.
 1. Click **Get current location** to use your browser's location (you'll be asked for permission), or type the coordinates.
 2. Click **Lock coordinates** to save them. Use **Unlock to edit** to change them later.
 
+This is set on the computer that runs DishyWarden. Browsers signed in from elsewhere always use the same position; they neither ask for their own location nor change it.
+
 The source is shown as _Browser GPS_ or _Manual entry_.
 
 ---

@@ -29,6 +29,7 @@ import { startPositionModule, stopPositionModule } from './position/index.js';
 import { startSatSwitchMonitor, stopSatSwitchMonitor } from './satellites/monitor.js';
 import { startHeartbeatMonitor, stopHeartbeatMonitor } from './collector/heartbeat.js';
 import { registerStatic } from './static.js';
+import { installApiCompression } from './compression.js';
 import { checkConnectionOrigin, hostName, parseAllowedHosts } from './auth/request-origin.js';
 import { startRelay, stopRelay } from './relay/index.js';
 import { installAccessControl } from './auth/access.js';
@@ -71,6 +72,7 @@ async function main(): Promise<void> {
   });
   // Before any route: the access hook only sees routes registered after it.
   installAccessControl(app);
+  installApiCompression(app);
   // Shutting down (stopped from the settings page, or by a signal): a browser
   // that reloads in these last moments gets the "service is not running" page
   // (the same one the service worker shows once nothing answers at all); API

@@ -20,7 +20,7 @@ function remoteAuth() {
     auth: null, // GET /api/auth/state
     remoteLogin: false, // GET /api/agent/access, with agentToken (index.html)
     accessBusy: false,
-    qrOpen: false, // the sign-in link's QR code; opened by switching on
+    qrOpen: true, // the sign-in link's QR code, on this computer only
     authSessions: [], // signed-in browsers
     authKeys: [], // GET /api/remote/keys: paired DishyWarden servers
     authLog: [],
@@ -67,6 +67,7 @@ function remoteAuth() {
     async _loadRemoteAuth() {
       await this._loadAuthState();
       await Promise.all([this._loadAuthActivity(), this._loadRelay()]);
+      if (this.relay?.enabled && !this.relayReady()) this._pollRelay();
     },
 
     _setAccess(d) {
@@ -99,8 +100,10 @@ function remoteAuth() {
       const on = box.checked;
       if (on || confirm(t('ra_off_confirm'))) {
         const ok = await this._putAccess({ remote: on }, 'saved');
-        this.qrOpen = ok && on;
-        if (this.qrOpen) this._pollRelay();
+        if (ok && on) {
+          this.qrOpen = true;
+          this._pollRelay();
+        }
       }
       box.checked = this.remoteLogin; // refused or cancelled: back to what holds
     },
@@ -151,14 +154,16 @@ function remoteAuth() {
       if (!r.error) this.relay = r.data;
     },
 
-    /** Ask again every 2 s for a while after a change, until the tunnel settles. */
+    /** Ask again every 2 s, for up to 5 minutes, until the link can be opened. An
+     *  error does not end it: the server tries again by itself, and the link and
+     *  its QR code have to appear then. */
     _pollRelay() {
       clearInterval(this._relayPoll);
       let n = 0;
       this._relayPoll = setInterval(async () => {
         await this._loadRelay();
-        const st = this.relay?.tunnel?.state;
-        if (++n >= 15 || !this.relay?.enabled || st === 'online' || this.relay?.register) {
+        const done = !this.relay?.enabled || this.relayReady() || this.page !== 'settings';
+        if (++n >= 150 || done) {
           clearInterval(this._relayPoll);
         }
       }, 2000);

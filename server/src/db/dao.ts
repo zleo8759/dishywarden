@@ -296,19 +296,24 @@ export function queryTimeline(fromMs: number, toMs: number, bucketMs: number): T
     return {
       ts: r.ts,
       n: r.n,
-      latencyMs: r.latency,
-      latencyMaxMs: r.latency_max,
-      dropRate: fill ? fill.loss : r.loss,
-      dropRateMax: fill ? fill.loss_max : r.loss_max,
-      downBps: r.down,
-      downMaxBps: r.down_max,
-      upBps: r.up,
-      upMaxBps: r.up_max,
-      obstruction: r.obstruction,
+      latencyMs: rounded(r.latency, 2),
+      latencyMaxMs: rounded(r.latency_max, 2),
+      dropRate: rounded(fill ? fill.loss : r.loss, 5),
+      dropRateMax: rounded(fill ? fill.loss_max : r.loss_max, 5),
+      downBps: rounded(r.down, 0),
+      downMaxBps: rounded(r.down_max, 0),
+      upBps: rounded(r.up, 0),
+      upMaxBps: rounded(r.up_max, 0),
+      obstruction: rounded(r.obstruction, 6),
       online: r.online ?? 0,
       booting: r.booting ?? 0,
     };
   });
+}
+
+/** Averages come with 17 digits; the charts show a few. Shorter answers load faster. */
+function rounded(v: number | null, digits: number): number | null {
+  return v == null ? null : Number(v.toFixed(digits));
 }
 
 /** Newest stored sample time, null when the table is empty. */

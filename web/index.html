@@ -793,7 +793,14 @@
             <!-- Coordinate prompt — inline banner (NOT a blocking guard).
              The radar + cards + table always render so the layout is visible
              even in static previews with no backend. -->
-            <div class="alert-banner warn row mb-16" x-show="!positionReady">
+            <div
+              class="alert-banner warn row mb-16"
+              x-show="isRemote() && positionChecked && !positionReady"
+            >
+              <i class="fa-solid fa-satellite-dish"></i>
+              <div class="text-sm" x-text="t('geo_host_unset')"></div>
+            </div>
+            <div class="alert-banner warn row mb-16" x-show="!isRemote() && !positionReady">
               <i class="fa-solid fa-satellite-dish"></i>
               <div class="stack-8" style="flex: 1; min-width: 0">
                 <div>
@@ -977,7 +984,7 @@
                 </table>
               </div>
               <div class="empty-state" x-show="!satData.sats || !satData.sats.length">
-                <span x-text="positionReady ? t('rt_empty') : t('geo_prompt')"></span>
+                <span x-text="positionReady || isRemote() ? t('rt_empty') : t('geo_prompt')"></span>
               </div>
               <div class="pagination" x-show="satData.sats&&satData.sats.length>satPageSize">
                 <button :disabled="satPage<=0" @click="satPage--">←</button>
@@ -3569,6 +3576,7 @@
           },
           /* satellite data */
           positionReady: false,
+          positionChecked: false, // the server was asked (see _restorePosition)
           obsLat: Number.isFinite(parseFloat(localStorage.getItem('sl-lat')))
             ? parseFloat(localStorage.getItem('sl-lat'))
             : null,
@@ -3762,7 +3770,7 @@
           /* ---- lifecycle ---- */
           init() {
             // Who is looking (remote login).
-            this._initAuth();
+            this._authReady = this._initAuth().catch(() => {});
             API.get('/api/version')
               .then((info) => {
                 this.appVersion = info?.version || null;
@@ -5815,30 +5823,38 @@
           },
 
           /* ---- position ---- */
-          _restorePosition() {
-            if (
+          async _restorePosition() {
+            // Who is looking decides whose position counts, so wait for that.
+            await this._authReady;
+            if (!this.authIsLocal()) {
+              // From another device: always the position set on the host. This
+              // browser's own (it is somewhere else) is neither used nor changed.
+              this.obsLat = this.obsLon = this.posSource = null;
+            } else if (
               this.obsLat != null &&
               this.obsLon != null &&
               !isNaN(this.obsLat) &&
               !isNaN(this.obsLon)
             ) {
-              this.positionReady = true;
+              this.positionReady = this.positionChecked = true;
               this._syncObserver();
+              if (this.page === 'satellites') this._loadSatellites();
               return;
             }
             // Nothing saved in this browser: use the position the server knows
             // (set from another browser), so it does not have to be typed again.
-            API.get('/api/config/observer')
-              .then((obs) => {
-                if (!obs || obs.lat == null || obs.lon == null || this.positionReady) return;
-                this.obsLat = obs.lat;
-                this.obsLon = obs.lon;
+            const obs = await API.get('/api/config/observer').catch(() => null);
+            if (obs && obs.lat != null && obs.lon != null && !this.positionReady) {
+              this.obsLat = obs.lat;
+              this.obsLon = obs.lon;
+              if (this.authIsLocal()) {
                 localStorage.setItem('sl-lat', obs.lat);
                 localStorage.setItem('sl-lon', obs.lon);
-                this.positionReady = true;
-                if (this.page === 'satellites') this._loadSatellites();
-              })
-              .catch(() => {});
+              }
+              this.positionReady = true;
+              if (this.page === 'satellites') this._loadSatellites();
+            }
+            this.positionChecked = true;
           },
           /** Tell the server where the dish is. The background monitor that
            *  records satellite switches (the markers on the dashboard's latency
@@ -5848,9 +5864,10 @@
             const lat = Number(this.obsLat);
             const lon = Number(this.obsLon);
             if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
-            if (!this.isRemote()) API.put('/api/config/observer', { lat, lon }).catch(() => {});
+            if (this.authIsLocal()) API.put('/api/config/observer', { lat, lon }).catch(() => {});
           },
           locateByBrowser() {
+            if (!this.authIsLocal()) return;
             if (!navigator.geolocation) {
               toast('error', 'Geolocation not available');
               return;
@@ -5868,6 +5885,7 @@
             );
           },
           lockPosition() {
+            if (!this.authIsLocal()) return;
             if (
               this.obsLat == null ||
               this.obsLon == null ||

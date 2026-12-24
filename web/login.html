@@ -37,7 +37,14 @@
       <h1 class="login-title" data-t="ra_login_title"></h1>
 
       <!-- Shown instead of the form when it cannot work -->
-      <div class="login-note" id="note" hidden></div>
+      <div class="login-note" id="note" role="status" hidden></div>
+      <button
+        type="button"
+        class="btn btn-primary login-submit"
+        id="retry"
+        data-t="ra_retry"
+        hidden
+      ></button>
 
       <form id="login" hidden>
         <label class="form-label" for="token" data-t="ra_token"></label>
