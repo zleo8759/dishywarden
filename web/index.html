@@ -1686,7 +1686,37 @@
                           </div>
                           <div class="ra-field-hint" x-text="t('tok_hint')"></div>
                         </div>
-                        <div class="ra-field-hint" x-text="t('ra_lan_hint')"></div>
+                        <div>
+                          <div class="flex-between">
+                            <div class="ra-field-label" x-text="t('ra_lan')"></div>
+                            <label class="toggle-switch"
+                              ><input
+                                type="checkbox"
+                                id="lan-login"
+                                :aria-label="t('ra_lan')"
+                                :checked="lanLogin"
+                                :disabled="accessBusy"
+                                @change="toggleLanLogin($event.target)" /><span
+                                class="toggle-slider"
+                              ></span
+                            ></label>
+                          </div>
+                          <template x-for="url in lanUrls" :key="url">
+                            <div class="ra-field mt-8">
+                              <code class="text-mono ra-token" x-text="url"></code>
+                              <button
+                                type="button"
+                                class="btn btn-sm btn-primary"
+                                @click="_copy(url, 'ra_relay_copied')"
+                                x-text="t('tok_copy')"
+                              ></button>
+                            </div>
+                          </template>
+                          <div
+                            class="ra-field-hint"
+                            x-text="lanLogin ? t('ra_lan_on') : t('ra_lan_off')"
+                          ></div>
+                        </div>
                       </div>
                       <template x-if="qrOpen && loginLink()">
                         <div class="ra-qr" x-html="qrSvg(loginLink())"></div>

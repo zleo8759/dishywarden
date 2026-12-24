@@ -887,7 +887,12 @@ const I18N = {
     ra_title: '远程登录',
     ra_desc:
       '打开后，其他设备可以用 API Token 登录查看，并会连接云服务器，无需公网 IP。远程只能查看，设置只能在本机修改。关闭时只能在本机使用。',
-    ra_lan_hint: '要让局域网设备直接访问，还需把 HOST 设为 0.0.0.0。',
+    ra_lan: '局域网登录',
+    ra_lan_on:
+      '同一局域网的设备打开上面的地址，用 API Token 登录。打不开时，请在这台电脑的防火墙中放行 DishyWarden。',
+    ra_lan_off:
+      '打开后，同一局域网的设备可以直接访问，不经过云服务器（HOST 改为 0.0.0.0）。关闭时只监听本机（localhost）。',
+    'auth.lanFailed': '无法切换局域网登录，已保持原来的设置',
     ra_signout_all: '全部退出',
     ra_signout_all_confirm: '让所有客户端退出，确定吗？它们需要用 API Token 重新登录。',
     ra_signed_out_all: '所有客户端都已退出',
@@ -2097,8 +2102,12 @@ const I18N = {
     ra_title: 'Remote login',
     ra_desc:
       'While on, other devices can sign in with the API token to view; it also connects to the cloud server, so no public IP is needed. They can only view: settings are changed on this computer. While off, DishyWarden can be used on this computer only.',
-    ra_lan_hint:
-      'For devices on the local network to reach this server directly, HOST must also be set to 0.0.0.0.',
+    ra_lan: 'Sign-in from the local network',
+    ra_lan_on:
+      'Devices on the same network open the address above and sign in with the API token. If it does not open, allow DishyWarden in the firewall of this computer.',
+    ra_lan_off:
+      'When on, devices on the same network can connect directly, without the cloud server (HOST becomes 0.0.0.0). When off, only this computer is served (localhost).',
+    'auth.lanFailed': 'Could not switch sign-in from the local network; nothing was changed',
     ra_signout_all: 'Sign out everywhere',
     ra_signout_all_confirm: 'Sign out every client? They will need the API token to sign in again.',
     ra_signed_out_all: 'Every client has been signed out',
@@ -3428,7 +3437,12 @@ const I18N = {
     ra_title: 'リモートログイン',
     ra_desc:
       'オンにすると、他の端末が API トークンでログインして閲覧できます。クラウドサーバーにも接続するため、グローバル IP は不要です。リモートからは閲覧のみで、設定はこのコンピューターでのみ変更できます。オフのときはこのコンピューターでのみ使えます。',
-    ra_lan_hint: 'LAN 内の端末から直接アクセスするには、HOST を 0.0.0.0 に設定する必要もあります。',
+    ra_lan: 'LAN からのログイン',
+    ra_lan_on:
+      '同じ LAN の端末で上のアドレスを開き、API トークンでログインします。開けない場合は、このコンピューターのファイアウォールで DishyWarden を許可してください。',
+    ra_lan_off:
+      'オンにすると、同じ LAN の端末がクラウドサーバーを経由せず直接接続できます（HOST は 0.0.0.0 になります）。オフのときはこのコンピューターのみです（localhost）。',
+    'auth.lanFailed': 'LAN からのログインを切り替えられませんでした。設定は元のままです',
     ra_signout_all: 'すべてログアウト',
     ra_signout_all_confirm:
       'すべてのクライアントをログアウトしますか？再ログインには API トークンが必要です。',
@@ -4655,7 +4669,12 @@ const I18N = {
     ra_title: '원격 로그인',
     ra_desc:
       '켜면 다른 기기가 API 토큰으로 로그인해 볼 수 있고, 클라우드 서버에도 연결하므로 공인 IP가 필요 없습니다. 원격에서는 보기만 가능하며 설정은 이 컴퓨터에서만 바꿀 수 있습니다. 끄면 이 컴퓨터에서만 사용할 수 있습니다.',
-    ra_lan_hint: 'LAN의 기기에서 직접 접근하려면 HOST도 0.0.0.0으로 설정해야 합니다.',
+    ra_lan: 'LAN 로그인',
+    ra_lan_on:
+      '같은 LAN의 기기에서 위 주소를 열고 API 토큰으로 로그인하세요. 열리지 않으면 이 컴퓨터의 방화벽에서 DishyWarden을 허용하세요.',
+    ra_lan_off:
+      '켜면 같은 LAN의 기기가 클라우드 서버를 거치지 않고 직접 접속할 수 있습니다(HOST가 0.0.0.0으로 바뀜). 끄면 이 컴퓨터에서만 접속됩니다(localhost).',
+    'auth.lanFailed': 'LAN 로그인을 전환하지 못했습니다. 설정은 그대로입니다',
     ra_signout_all: '모두 로그아웃',
     ra_signout_all_confirm:
       '모든 클라이언트를 로그아웃할까요? 다시 로그인하려면 API 토큰이 필요합니다.',
@@ -5889,7 +5908,12 @@ const I18N = {
     ra_title: 'Đăng nhập từ xa',
     ra_desc:
       'Khi bật, thiết bị khác đăng nhập bằng token API để xem; máy này cũng kết nối máy chủ đám mây nên không cần IP công khai. Từ xa chỉ xem được, cài đặt chỉ đổi được trên máy này. Khi tắt, chỉ dùng được trên máy này.',
-    ra_lan_hint: 'Để thiết bị trong LAN truy cập trực tiếp, cần đặt thêm HOST là 0.0.0.0.',
+    ra_lan: 'Đăng nhập từ mạng LAN',
+    ra_lan_on:
+      'Thiết bị trong cùng mạng LAN mở địa chỉ ở trên và đăng nhập bằng token API. Nếu không mở được, hãy cho phép DishyWarden trong tường lửa của máy này.',
+    ra_lan_off:
+      'Khi bật, thiết bị trong cùng mạng LAN kết nối trực tiếp, không qua máy chủ đám mây (HOST thành 0.0.0.0). Khi tắt, chỉ phục vụ máy này (localhost).',
+    'auth.lanFailed': 'Không thể chuyển đăng nhập từ mạng LAN; cài đặt vẫn giữ nguyên',
     ra_signout_all: 'Đăng xuất tất cả',
     ra_signout_all_confirm: 'Đăng xuất mọi máy khách? Chúng sẽ cần token API để đăng nhập lại.',
     ra_signed_out_all: 'Đã đăng xuất mọi máy khách',
@@ -7164,7 +7188,13 @@ const I18N = {
     ra_title: 'Connexion à distance',
     ra_desc:
       'Activée, elle permet aux autres appareils de se connecter avec le token API pour consulter, et relie le serveur cloud, sans IP publique. À distance, on ne fait que consulter : les réglages se modifient sur cet ordinateur. Désactivée, DishyWarden ne s’utilise que sur cet ordinateur.',
-    ra_lan_hint: 'Pour un accès direct depuis le réseau local, HOST doit aussi valoir 0.0.0.0.',
+    ra_lan: 'Connexion depuis le réseau local',
+    ra_lan_on:
+      'Les appareils du même réseau ouvrent l’adresse ci-dessus et se connectent avec le token API. Si elle ne s’ouvre pas, autorisez DishyWarden dans le pare-feu de cet ordinateur.',
+    ra_lan_off:
+      'Activée, les appareils du même réseau se connectent directement, sans le serveur cloud (HOST passe à 0.0.0.0). Désactivée, seul cet ordinateur est servi (localhost).',
+    'auth.lanFailed':
+      'Impossible de changer la connexion depuis le réseau local ; rien n’a été modifié',
     ra_signout_all: 'Tout déconnecter',
     ra_signout_all_confirm:
       'Déconnecter tous les clients ? Il leur faudra le token API pour se reconnecter.',
@@ -8446,7 +8476,13 @@ const I18N = {
     ra_title: 'Fernanmeldung',
     ra_desc:
       'Eingeschaltet können sich andere Geräte mit dem API-Token zum Ansehen anmelden; zudem wird der Cloud-Server verbunden, eine öffentliche IP ist nicht nötig. Aus der Ferne ist nur Ansehen möglich, Einstellungen ändert man an diesem Computer. Ausgeschaltet ist DishyWarden nur an diesem Computer nutzbar.',
-    ra_lan_hint: 'Für den direkten Zugriff aus dem LAN muss außerdem HOST=0.0.0.0 gesetzt sein.',
+    ra_lan: 'Anmeldung aus dem LAN',
+    ra_lan_on:
+      'Geräte im selben Netzwerk öffnen die Adresse oben und melden sich mit dem API-Token an. Öffnet sie sich nicht, DishyWarden in der Firewall dieses Computers zulassen.',
+    ra_lan_off:
+      'Eingeschaltet verbinden sich Geräte im selben Netzwerk direkt, ohne den Cloud-Server (HOST wird 0.0.0.0). Ausgeschaltet ist nur dieser Computer erreichbar (localhost).',
+    'auth.lanFailed':
+      'Anmeldung aus dem LAN konnte nicht umgeschaltet werden; nichts wurde geändert',
     ra_signout_all: 'Überall abmelden',
     ra_signout_all_confirm:
       'Alle Clients abmelden? Für die erneute Anmeldung brauchen sie das API-Token.',

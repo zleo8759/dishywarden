@@ -24,10 +24,13 @@ function resolvePrivateKey(): Buffer | undefined {
 export const appConfig = {
   port: Number(env.PORT ?? 8731),
   // Default to localhost (loopback only) so the server is not exposed on the
-  // LAN by default. Set HOST=0.0.0.0 in config.env to listen on all interfaces.
+  // LAN by default. HOST=0.0.0.0 listens on all interfaces; the "sign-in from the
+  // local network" switch sets it while running (listen.ts), hence the getter.
   // Opened under a DNS name other than this machine's hostname (or through a
   // reverse proxy)? List the name in ALLOWED_HOSTS — see auth/request-origin.ts.
-  host: env.HOST ?? 'localhost',
+  get host(): string {
+    return env.HOST || 'localhost';
+  },
   dbPath: env.DB_PATH ?? paths.dbFile,
   ssh: {
     host: env.SSH_HOST,

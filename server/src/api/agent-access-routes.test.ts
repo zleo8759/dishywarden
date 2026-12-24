@@ -3,7 +3,7 @@
 
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,7 +11,9 @@ import { join } from 'node:path';
 // PUT /api/agent/access: the switch for remote login and the API token. The cloud server is a local stand-in without the relay (404).
 
 const dir = mkdtempSync(join(tmpdir(), 'agent-access-'));
-process.env.HOME = dir;
+process.env.HOME = process.env.USERPROFILE = dir;
+process.env.HOST = 'localhost';
+mkdirSync(join(dir, '.config', 'sl-monitor'), { recursive: true });
 process.env.DB_PATH = join(dir, 'test.db');
 
 const cloud = createServer((_req, res) => {
@@ -73,5 +75,13 @@ test('switching on makes the token; off keeps it; a new one signs everyone out',
   assert.equal((await pair(fresh.token)).json().error, 'auth.remoteOff');
   await put({ remote: true });
   assert.equal((await pair(on.token)).json().error, 'auth.invalidToken');
+
+  // The local network switch: this computer only, HOST in config.env follows.
+  const saved = () => readFileSync(join(dir, '.config', 'sl-monitor', 'config.env'), 'utf8');
+  assert.equal((await put({ lan: true }, '192.168.1.20')).statusCode, 403);
+  const lan = (await put({ lan: true })).json().data;
+  assert.deepEqual([lan.lan, lan.remote, saved()], [true, true, 'HOST=0.0.0.0\n']);
+  const noLan = (await put({ lan: false })).json().data;
+  assert.deepEqual([noLan.lan, noLan.lanUrls, saved()], [false, [], 'HOST=localhost\n']);
   await app.close();
 });

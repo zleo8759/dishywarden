@@ -29,6 +29,7 @@ import { startPositionModule, stopPositionModule } from './position/index.js';
 import { startSatSwitchMonitor, stopSatSwitchMonitor } from './satellites/monitor.js';
 import { startHeartbeatMonitor, stopHeartbeatMonitor } from './collector/heartbeat.js';
 import { registerStatic } from './static.js';
+import { bindAddress, manageListener } from './listen.js';
 import { installApiCompression } from './compression.js';
 import { checkConnectionOrigin, hostName, parseAllowedHosts } from './auth/request-origin.js';
 import { startRelay, stopRelay } from './relay/index.js';
@@ -137,8 +138,9 @@ async function main(): Promise<void> {
   // Serve the vanilla web/ frontend (zero-dep static handler; /api + /ws win).
   await registerStatic(app, webRoot);
 
-  await app.listen({ port: appConfig.port, host: appConfig.host });
+  await app.listen({ port: appConfig.port, host: bindAddress(appConfig.host) });
   initWs(app.server);
+  await manageListener(app.server);
   // Remote access through the cloud relay, when switched on (relay/index.ts).
   startRelay(app.server);
   if (process.send) process.send({ type: 'ready' });

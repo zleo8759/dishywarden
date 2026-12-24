@@ -20,6 +20,8 @@ function remoteAuth() {
     auth: null, // GET /api/auth/state
     remoteLogin: false, // GET /api/agent/access, with agentToken (index.html)
     accessBusy: false,
+    lanLogin: false, // the server listens on the local network (HOST=0.0.0.0)
+    lanUrls: [],
     qrOpen: true, // the sign-in link's QR code, on this computer only
     authSessions: [], // signed-in browsers
     authKeys: [], // GET /api/remote/keys: paired DishyWarden servers
@@ -73,6 +75,8 @@ function remoteAuth() {
     _setAccess(d) {
       this.remoteLogin = !!d?.remote;
       this.agentToken = d?.token || null;
+      this.lanLogin = !!d?.lan;
+      this.lanUrls = d?.lanUrls || [];
       const tok = this.agentToken || '';
       this.tokenMasked = tok.length > 12 ? tok.slice(0, 6) + '…' + tok.slice(-6) : tok;
     },
@@ -106,6 +110,11 @@ function remoteAuth() {
         }
       }
       box.checked = this.remoteLogin; // refused or cancelled: back to what holds
+    },
+
+    async toggleLanLogin(box) {
+      await this._putAccess({ lan: box.checked }, 'saved');
+      box.checked = this.lanLogin; // refused: back to what holds
     },
 
     async regenerateToken() {

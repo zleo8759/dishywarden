@@ -82,6 +82,9 @@ export function initWs(server: Server): void {
       cb(true);
     },
   });
+  // ws passes on the HTTP server's errors: a failed change of the listener is
+  // handled where it is made (listen.ts) and must not end the process here.
+  wss.on('error', () => {});
   wss.on('connection', (ws, req: Recheckable) => {
     clients.add(ws);
     if (req.dwRecheck) rechecks.set(ws, req.dwRecheck);

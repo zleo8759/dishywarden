@@ -146,6 +146,7 @@ import {
 import { generateAgentToken } from '../auth/agent-access.js';
 import { audit, revokeAll } from '../auth/remote-auth.js';
 import { recheckConnections } from '../realtime/ws.js';
+import { lanEnabled, lanUrls, setLanEnabled } from '../listen.js';
 import { setRelayEnabled } from '../relay/index.js';
 import { ctxOf } from './auth-routes.js';
 import { fetchStarlinkTle } from '../tle/fetcher.js';
@@ -2213,14 +2214,26 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   const accessState = () => ({
     remote: getRemoteLogin() === true,
     token: getAgentToken(),
+    lan: lanEnabled(),
+    lanUrls: lanUrls(),
   });
   app.get('/api/agent/access', { config: { access: 'local' } }, async () => ({
     data: accessState(),
   }));
 
-  app.put('/api/agent/access', { config: { access: 'local' } }, async (req) => {
-    const body = (req.body ?? {}) as { remote?: unknown; regenerate?: unknown };
+  app.put('/api/agent/access', { config: { access: 'local' } }, async (req, reply) => {
+    const body = (req.body ?? {}) as { remote?: unknown; regenerate?: unknown; lan?: unknown };
     const ctx = ctxOf(req);
+    // Reachable from the local network: moves the listener and sets HOST.
+    if (typeof body.lan === 'boolean' && body.lan !== lanEnabled()) {
+      try {
+        await setLanEnabled(body.lan);
+        audit(body.lan ? 'lan_on' : 'lan_off', ctx);
+      } catch (e) {
+        console.error('[listen] switching the local network failed', e);
+        return reply.code(500).send({ data: accessState(), error: 'auth.lanFailed' });
+      }
+    }
     const wasRemote = getRemoteLogin() === true;
     const remote = typeof body.remote === 'boolean' ? body.remote : wasRemote;
     // Switching off keeps the token, so an accidental off+on breaks no client;

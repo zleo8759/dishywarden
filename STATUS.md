@@ -4,6 +4,12 @@
 
 ## Recently completed
 
+### Switch for sign-in from the local network (not released)
+
+- **Requested**: a switch under remote login that sets `HOST` to `0.0.0.0` when on and `localhost` when off.
+- `listen.ts` moves the listener of the running server, no restart; the request that asks for it is answered. Off also ends open connections from the network, not those through the relay. `HOST` in `config.env` is replaced (other lines and the 0600 mode stay), and in the environment, which an update hands on. If saving or binding fails, everything goes back. `::1` has a listener of its own that never moves.
+- `PUT /api/agent/access { lan }`, this computer only; the state has `lan` and `lanUrls` (container and VM network cards left out). An install that has `HOST=0.0.0.0` shows the switch as on. A `HOST` set in the environment outside `config.env` still wins at the next start.
+
 ### Faster over a slow link; one position for all browsers (not released)
 
 - **Reported**: through the cloud relay, on a line losing about 20 % of its packets, the page timed out and the latency chart was slow to appear.
