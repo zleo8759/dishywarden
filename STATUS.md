@@ -4,6 +4,13 @@
 
 ## Recently completed
 
+### better-sqlite3 pinned to 13.2.0 for the portable packages (not released)
+
+- **Why**: an app starts only with a `platform/` of the same better-sqlite3 version, and packaging took whatever was newest in `^13.0.0`. All Windows packages from 0.9.0 to 0.11.0 carry 13.2.0; only `package-lock.json` was behind (13.0.3).
+- `package-lock.json` is now at 13.2.0, and `buildPortableApp` installs exactly the version found there or stops. The declared range stays `^13.0.0` on purpose: portables of 0.11.0 refuse to update themselves to a version that declares other dependencies. npm installs and self-updates take the newest 13.x with its own native module, where the two always match.
+- Checked: the published 0.11.0 package for Linux starts, restarts and stops with only `app/` replaced. This corrects the earlier warning that replacing only `app/` could stop an install from starting; that holds for a future change of the pinned version.
+- 0.11.2 was installed on a Windows computer by the user and runs (shown as portable).
+
 ### Shorter texts in the settings; sign-in list in pages (not released)
 
 - **Requested**. Explanations on the settings page are cut to a sentence or two in all 7 languages; those that only repeated a title or described the code are gone. Kept: what a switch cuts off, value ranges, and that the token is a secret. "Only one group is active at a time" was no longer true.
@@ -22,7 +29,7 @@
 ### 0.11.1 Windows package (built 2026-12-24, not published)
 
 - Contains the three entries below marked "not released". Built on Linux with the steps of `pack-exe.mjs`: official `node.exe` v22.23.5 (checksum verified), launcher compiled with Mono.
-- The package's `npm install` takes better-sqlite3 13.2.0, the repository has 13.0.3, and the app refuses a platform package of another version. **Replacing only `app/` can therefore stop an existing install from starting**; use the full package. To be settled before the release: pin the version, or say so in the README of the packages.
+- better-sqlite3 in this package is 13.2.0, as in every portable package since 0.9.0 (see the entry on the pinned version).
 - The packaged (obfuscated) program was tested on Linux with its own SQLite module: start, restart, stop, LAN switch, remote sign-in, charts. Not run on Windows.
 
 ### Switch for sign-in from the local network (not released)

@@ -48,6 +48,20 @@ export const dirSize = (d) =>
     );
 
 /**
+ * The better-sqlite3 version the portable packages are built with: the one in
+ * package-lock.json. Not in the declared range, which stays as published: 0.11.0
+ * portables refuse to update themselves to a version that declares other ones.
+ *
+ * Every portable package since 0.9.0 carries 13.2.0 in platform/, and the app
+ * starts only with the same version there (server/src/db/native.ts). Moving to
+ * another one means replacing app/ alone no longer works: say so in the release.
+ */
+export function pinnedSqliteVersion() {
+  const lock = JSON.parse(fs.readFileSync(new URL('../../package-lock.json', import.meta.url)));
+  return lock.packages['node_modules/better-sqlite3'].version;
+}
+
+/**
  * Build the main package of the portable layout once: dist-pack/…-app/app plus
  * its archives (…-app.zip and …-app.tar.gz, same content, root folder app/).
  * It is platform-independent: every dependency is plain JS except
@@ -76,7 +90,11 @@ export async function buildPortableApp(staging, distPack, ver) {
   // optional native crypto / cpu-features would need a C++ toolchain; ssh2 falls
   // back to pure JS without them.
   log('=> Installing production dependencies...');
-  execSync('npm install --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error', {
+  const flags = '--omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error';
+  const pinned = pinnedSqliteVersion();
+  // Installs everything, with better-sqlite3 at that version. --save=false:
+  // package.json keeps the declared range, and no lockfile is written.
+  execSync(`npm install ${flags} --save=false better-sqlite3@${pinned}`, {
     cwd: app,
     stdio: 'inherit',
   });
@@ -85,6 +103,9 @@ export async function buildPortableApp(staging, distPack, ver) {
   // binaries out of the app (to …-app/better-sqlite3, where startPlatformPackage
   // picks them up) and drop what only matters for building from source.
   const bs = path.join(app, 'node_modules', 'better-sqlite3');
+  const installed = JSON.parse(fs.readFileSync(path.join(bs, 'package.json'), 'utf8')).version;
+  if (installed !== pinned)
+    throw new Error(`better-sqlite3 ${installed} was installed, package-lock.json has ${pinned}.`);
   const sqlite = path.join(holder, 'better-sqlite3');
   fs.mkdirSync(sqlite);
   fs.renameSync(path.join(bs, 'prebuilds'), path.join(sqlite, 'prebuilds'));
