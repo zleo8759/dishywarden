@@ -497,6 +497,14 @@ async function refreshDashboardCharts() {
   if (document.getElementById('chart-latency') && !SL._charts.latency) initLatencyChart();
   if (document.getElementById('chart-throughput') && !SL._charts.throughput) initThroughputChart();
 
+  // Asked for together with the curves but not waited for: on a slow link the
+  // curves show as soon as they are here, the ticks follow. A failure (the monitor
+  // may have written nothing yet) must not cost us the latency/loss curves.
+  const rangeH = SL.rangeH;
+  const switches = API.get('/api/satellites/switches/history?from=' + from + '&to=' + now).catch(
+    () => null,
+  );
+
   try {
     const tl = await API.get(
       '/api/dashboard/timeline?from=' + from + '&to=' + now + '&points=360&slots=' + STRIP_SLOTS,
@@ -516,25 +524,6 @@ async function refreshDashboardCharts() {
     const dlData = seriesWithGaps(tl.points, tl.gaps, (p) => p.downBps);
     const ulData = seriesWithGaps(tl.points, tl.gaps, (p) => p.upBps);
 
-    // Satellite switches: one tick per predicted switch that latency has not
-    // confirmed; confirmed ones are not drawn. Its own try/catch: the
-    // monitor may have written nothing yet, and missing switches must not cost
-    // us the latency/loss curves.
-    let swPoints = [];
-    try {
-      const sw = await API.get('/api/satellites/switches/history?from=' + from + '&to=' + now);
-      if (sw && Array.isArray(sw.switches)) {
-        // Only switches latency has not confirmed (confirmed === false).
-        for (const s of sw.switches) {
-          if (s.confirmed === false) swPoints.push([s.t, 0.5, s.name || s.noradId || '']);
-        }
-      }
-      // The monitor does nothing without a site: say so beside the chart.
-      SL.dash.swNoSite = !!sw && sw.observerSet === false;
-    } catch (e) {
-      /* no switch history — markers stay empty */
-    }
-
     // Both charts span exactly the requested window, like the status strip, so
     // a grey block there lines up with a break here.
     const xAxis = { min: tl.from, max: tl.to };
@@ -546,7 +535,6 @@ async function refreshDashboardCharts() {
         series: [
           { data: latData, markArea },
           { data: lossData, markArea: { ...markArea, label: { show: false } } },
-          { data: swPoints },
         ],
       });
     }
@@ -557,12 +545,24 @@ async function refreshDashboardCharts() {
       });
     }
     const has = (d) => d.some((x) => x[1] != null);
-    setDashboardChartState(
-      'latency',
-      has(latData) || has(lossData) || swPoints.length ? 'ready' : 'empty',
-    );
+    const hasCurve = has(latData) || has(lossData);
+    if (hasCurve) setDashboardChartState('latency', 'ready');
     setDashboardChartState('throughput', has(dlData) || has(ulData) ? 'ready' : 'empty');
-    dashShownRange = SL.rangeH;
+    dashShownRange = rangeH;
+
+    // Satellite switches: one tick per predicted switch that latency has not
+    // confirmed; confirmed ones are not drawn.
+    const sw = await switches;
+    if (SL.rangeH !== rangeH) return; // another range was chosen meanwhile
+    const swPoints = (Array.isArray(sw?.switches) ? sw.switches : [])
+      .filter((s) => s.confirmed === false)
+      .map((s) => [s.t, 0.5, s.name || s.noradId || '']);
+    // The monitor does nothing without a site: say so beside the chart.
+    if (sw) SL.dash.swNoSite = sw.observerSet === false;
+    if (SL._charts.latency) {
+      SL._charts.latency.setOption({ series: [{}, {}, { data: swPoints }] });
+    }
+    if (!hasCurve) setDashboardChartState('latency', swPoints.length ? 'ready' : 'empty');
   } catch (e) {
     console.error('[dashboard charts] load error', e);
     setDashboardChartState('latency', 'error');

@@ -18,6 +18,7 @@ import {
   pruneAuthData,
 } from './db/dao.js';
 import { prepareRemoteLogin } from './auth/agent-access.js';
+import { startTokenRotation, stopTokenRotation } from './auth/token-rotation.js';
 import { AUTH_LOG_KEEP_MS } from './auth/remote-auth.js';
 import { initWs } from './realtime/ws.js';
 import { registerRoutes } from './api/routes.js';
@@ -29,6 +30,8 @@ import { startPositionModule, stopPositionModule } from './position/index.js';
 import { startSatSwitchMonitor, stopSatSwitchMonitor } from './satellites/monitor.js';
 import { startHeartbeatMonitor, stopHeartbeatMonitor } from './collector/heartbeat.js';
 import { registerStatic } from './static.js';
+import { bindAddress, manageListener } from './listen.js';
+import { installApiCompression } from './compression.js';
 import { checkConnectionOrigin, hostName, parseAllowedHosts } from './auth/request-origin.js';
 import { startRelay, stopRelay } from './relay/index.js';
 import { installAccessControl } from './auth/access.js';
@@ -71,6 +74,7 @@ async function main(): Promise<void> {
   });
   // Before any route: the access hook only sees routes registered after it.
   installAccessControl(app);
+  installApiCompression(app);
   // Shutting down (stopped from the settings page, or by a signal): a browser
   // that reloads in these last moments gets the "service is not running" page
   // (the same one the service worker shows once nothing answers at all); API
@@ -135,10 +139,13 @@ async function main(): Promise<void> {
   // Serve the vanilla web/ frontend (zero-dep static handler; /api + /ws win).
   await registerStatic(app, webRoot);
 
-  await app.listen({ port: appConfig.port, host: appConfig.host });
+  await app.listen({ port: appConfig.port, host: bindAddress(appConfig.host) });
   initWs(app.server);
+  await manageListener(app.server);
   // Remote access through the cloud relay, when switched on (relay/index.ts).
   startRelay(app.server);
+  // A new API token every 7 days, or as set (auth/token-rotation.ts).
+  startTokenRotation();
   if (process.send) process.send({ type: 'ready' });
   console.log(`[start] ready after ${process.uptime().toFixed(1)} s`);
 
@@ -159,6 +166,7 @@ async function main(): Promise<void> {
     stopProbes();
     stopUpdateChecker();
     stopRelay();
+    stopTokenRotation();
     if (retentionTimer) clearInterval(retentionTimer);
     deviceRegistry.closeAll();
     closeDb();

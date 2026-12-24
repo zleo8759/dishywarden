@@ -10,9 +10,9 @@
  */
 
 /** Recent sign-ins shown in settings (the log on the server holds more kinds). */
-const AUTH_LOG_LIMIT = 50;
-/** Of them, shown before "show all". */
-const AUTH_LOG_SHORT = 10;
+const AUTH_LOG_LIMIT = 200;
+/** Rows of the list on a page: clients first, then the sign-ins. */
+const AUTH_PAGE_SIZE = 10;
 
 function remoteAuth() {
   return {
@@ -20,16 +20,21 @@ function remoteAuth() {
     auth: null, // GET /api/auth/state
     remoteLogin: false, // GET /api/agent/access, with agentToken (index.html)
     accessBusy: false,
-    qrOpen: false, // the sign-in link's QR code; opened by switching on
+    lanLogin: false, // the server listens on the local network (HOST=0.0.0.0)
+    lanUrls: [],
+    rotateDays: 7, // a new token every so many days; 0 = never by itself
+    nextRotateAt: null,
+    qrOpen: false, // the sign-in link's QR code, on this computer only
     authSessions: [], // signed-in browsers
     authKeys: [], // GET /api/remote/keys: paired DishyWarden servers
     authLog: [],
-    authLogAll: false,
+    authPage: 0,
 
     relay: null, // GET /api/relay
     relayBusy: false,
     relayOpen: false, // the tunnel's details row
     _relayPoll: null,
+    _accessWatch: null,
 
     /* ---- who is looking ---- */
 
@@ -67,11 +72,17 @@ function remoteAuth() {
     async _loadRemoteAuth() {
       await this._loadAuthState();
       await Promise.all([this._loadAuthActivity(), this._loadRelay()]);
+      if (this.relay?.enabled && !this.relayReady()) this._pollRelay();
+      this._watchAccess();
     },
 
     _setAccess(d) {
       this.remoteLogin = !!d?.remote;
       this.agentToken = d?.token || null;
+      this.lanLogin = !!d?.lan;
+      this.lanUrls = d?.lanUrls || [];
+      this.rotateDays = d?.rotateDays ?? 7;
+      this.nextRotateAt = d?.nextRotateAt ?? null;
       const tok = this.agentToken || '';
       this.tokenMasked = tok.length > 12 ? tok.slice(0, 6) + '…' + tok.slice(-6) : tok;
     },
@@ -80,6 +91,20 @@ function remoteAuth() {
     async _loadAgentAccess() {
       const r = await API.raw('GET', '/api/agent/access');
       this._setAccess(r.error ? null : r.data);
+    },
+
+    /** The server replaces the token on schedule: while the settings are open, the
+     *  token, the link and the QR code follow. */
+    _watchAccess() {
+      clearInterval(this._accessWatch);
+      if (!this.authIsLocal()) return;
+      this._accessWatch = setInterval(async () => {
+        if (this.page !== 'settings') return clearInterval(this._accessWatch);
+        if (this.accessBusy) return;
+        const r = await API.raw('GET', '/api/agent/access', null, true);
+        // A change made here in the meantime has the newer answer.
+        if (!r.error && !this.accessBusy) this._setAccess(r.data);
+      }, 15_000);
     },
 
     async _putAccess(body, done) {
@@ -99,10 +124,35 @@ function remoteAuth() {
       const on = box.checked;
       if (on || confirm(t('ra_off_confirm'))) {
         const ok = await this._putAccess({ remote: on }, 'saved');
-        this.qrOpen = ok && on;
-        if (this.qrOpen) this._pollRelay();
+        if (ok && on) this._pollRelay();
       }
       box.checked = this.remoteLogin; // refused or cancelled: back to what holds
+    },
+
+    async toggleLanLogin(box) {
+      await this._putAccess({ lan: box.checked }, 'saved');
+      box.checked = this.lanLogin; // refused: back to what holds
+    },
+
+    /** The choices, with a period set some other way (the API) among them. */
+    rotateChoices() {
+      return [...new Set([1, 7, 14, 30, 90, this.rotateDays])]
+        .filter((n) => n > 0)
+        .sort((a, b) => a - b);
+    },
+
+    async setRotateDays(select) {
+      await this._putAccess({ rotateDays: Number(select.value) }, 'saved');
+      select.value = String(this.rotateDays); // refused: back to what holds
+    },
+
+    rotateHint() {
+      if (!this.nextRotateAt) return t('ra_rotate_never');
+      const date = new Date(this.nextRotateAt).toLocaleString(this.lang, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+      return tf('ra_rotate_hint', { date });
     },
 
     async regenerateToken() {
@@ -151,14 +201,16 @@ function remoteAuth() {
       if (!r.error) this.relay = r.data;
     },
 
-    /** Ask again every 2 s for a while after a change, until the tunnel settles. */
+    /** Ask again every 2 s, for up to 5 minutes, until the link can be opened. An
+     *  error does not end it: the server tries again by itself, and the link and
+     *  its QR code have to appear then. */
     _pollRelay() {
       clearInterval(this._relayPoll);
       let n = 0;
       this._relayPoll = setInterval(async () => {
         await this._loadRelay();
-        const st = this.relay?.tunnel?.state;
-        if (++n >= 15 || !this.relay?.enabled || st === 'online' || this.relay?.register) {
+        const done = !this.relay?.enabled || this.relayReady() || this.page !== 'settings';
+        if (++n >= 150 || done) {
           clearInterval(this._relayPoll);
         }
       }, 2000);
@@ -314,8 +366,24 @@ function remoteAuth() {
       return this.authIsLocal() && !this.remoteLogin;
     },
 
-    authLogRows() {
-      return this.authLogAll ? this.authLog : this.authLog.slice(0, AUTH_LOG_SHORT);
+    /** The connection to the cloud server is not counted: it heads every page. */
+    authPages() {
+      return Math.ceil((this.authClients().length + this.authLog.length) / AUTH_PAGE_SIZE) || 1;
+    },
+
+    /** The page shown; the last one when the list got shorter. */
+    authPageNow() {
+      return Math.min(this.authPage, this.authPages() - 1);
+    },
+
+    authPageClients() {
+      const from = this.authPageNow() * AUTH_PAGE_SIZE;
+      return this.authClients().slice(from, from + AUTH_PAGE_SIZE);
+    },
+
+    authPageLog() {
+      const from = this.authPageNow() * AUTH_PAGE_SIZE - this.authClients().length;
+      return this.authLog.slice(Math.max(0, from), Math.max(0, from + AUTH_PAGE_SIZE));
     },
 
     async revokeAuthClient(c) {

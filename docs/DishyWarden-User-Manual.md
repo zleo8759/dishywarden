@@ -140,7 +140,7 @@ The script installs dependencies, checks that SQLite loads, builds the service a
 
 Once the service is running, open **http://localhost:8731** in your browser.
 
-The interface also fits phone browsers: on a narrow screen tables become short blocks, and the time range, language and theme are behind the **⋮** button. By default the service only listens on this computer. To open it from other devices on your network, see `HOST` in Section 16.
+The interface also fits phone browsers: on a narrow screen tables become short blocks, and the time range, language and theme are behind the **⋮** button. By default the service only listens on this computer. To open it from other devices on your network, switch on **Sign-in from the local network** (Section 15.1).
 
 ### 4.2 Service commands
 
@@ -426,6 +426,8 @@ Your latitude and longitude are used to compute satellite positions.
 1. Click **Get current location** to use your browser's location (you'll be asked for permission), or type the coordinates.
 2. Click **Lock coordinates** to save them. Use **Unlock to edit** to change them later.
 
+This is set on the computer that runs DishyWarden. Browsers signed in from elsewhere always use the same position; they neither ask for their own location nor change it.
+
 The source is shown as _Browser GPS_ or _Manual entry_.
 
 ---
@@ -564,8 +566,8 @@ To watch several sites from one console:
 **On each remote site**
 
 1. Install DishyWarden and confirm it collects from its local dish with a **Local gRPC** device group.
-2. Set `HOST=0.0.0.0` in `config.env` so other machines can reach it, and restart.
-3. Under _Settings › General › Remote login_, switch on **Remote login** and copy the API token.
+2. Under _Settings › General › Remote login_, switch on **Remote login** and copy the API token.
+3. For a console on the same network, also switch on **Sign-in from the local network** there.
 
 A console always needs the token, and **Remote login** on at the site, over a private network as well as over a public address.
 
@@ -589,12 +591,14 @@ On the computer DishyWarden runs on, no sign-in is needed. Everywhere else, a br
 
 Tick _Keep me signed in on this device_ to stay signed in for up to 7 days (2 days without use); otherwise a sign-in lasts at most 12 hours and ends after 30 minutes without use.
 
-- **Connections and sign-ins** is one list; the _Type_ column tells the rows apart. First the connection to the cloud server (§15.2), then everyone signed in (browsers and paired DishyWarden servers, with address, access, sign-in time and last activity), then the successful sign-ins, newest first. **Sign out** ends one client, **Sign out everywhere** all of them. The list shows the last 10 sign-ins, or up to 50 with **Show all**. Everything else (failed attempts, sign-outs, remote login or the cloud connection going on or off) is not listed but still recorded for 90 days: `curl http://127.0.0.1:8731/api/auth/log` on this computer.
+- **Connections and sign-ins** is one list; the _Type_ column tells the rows apart. First the connection to the cloud server (§15.2), then everyone signed in (browsers and paired DishyWarden servers, with address, access, sign-in time and last activity), then the successful sign-ins, newest first. **Sign out** ends one client, **Sign out everywhere** all of them. The list is shown in pages of 10, with the last 200 sign-ins; the cloud connection stays on top of every page. Everything else (failed attempts, sign-outs, remote login or the cloud connection going on or off) is not listed but still recorded for 90 days: `curl http://127.0.0.1:8731/api/auth/log` on this computer.
 - **Regenerate** replaces the token: the old one stops working at once and every client is signed out. Do this if the token may have leaked.
+- **Replace token and QR code automatically**: every 7 days by default; choose another period, or _Never_, below the token. The old token, sign-in link and QR code then no longer sign anyone in. Browsers that are signed in and paired DishyWarden servers stay connected. So does a console on the local network that uses the token itself, from the same address, as long as it connects at least every 30 days; from a new address it needs the current token. Copies of the token kept elsewhere, in a script for example, have to be renewed. Changing the period starts it anew.
 - **Switching remote login off** shuts out every other device at once, on the local network and outside it. The token stays the same, and clients that were signed in are back when you switch it on again.
 - **From other devices you can only look.** The _Settings_ page and every button that changes something (muting an alert, marking a false alarm, clearing the obstruction map) are missing there, and the server refuses such requests. Change settings on the computer DishyWarden runs on.
 - **Limits**: five wrong attempts in a minute from one address, or 20 in an hour, block that address for a while. Ten failures in a row from outside raise a **Repeated failed sign-ins** alert.
 - **Signing in from outside needs HTTPS.** Over plain HTTP it is refused, so the token is never sent unencrypted.
+- **Sign-in from the local network** is a switch of its own below the token. On, DishyWarden listens on all network addresses (`HOST=0.0.0.0`) and shows the address to open; off, on this computer only (`HOST=localhost`), and devices connected over the local network are cut off. It takes effect at once and is saved in `config.env`. The way in through the cloud server does not depend on it. The firewall of this computer may ask for permission the first time.
 - **On the local network** the same applies as outside, only plain HTTP is allowed. In earlier versions no sign-in was needed there: after the update, switch on remote login on this computer, then sign in once on each LAN browser and enter the token on each console. Where agent mode or an administrator account was in use, remote login is switched on by the update.
 - **A server without a screen**: on that machine, switch remote login on with `curl -X PUT -H 'Content-Type: application/json' -d '{"remote":true}' http://127.0.0.1:8731/api/agent/access`, which also prints the token, or open the settings page through an SSH tunnel (`ssh -L 8731:127.0.0.1:8731 user@server`, then `http://localhost:8731`).
 - **Coming from 0.11.0** with an administrator account set up: remote login stays on, and the token replaces the user name, password and authenticator code. Copy it from the settings page.
@@ -605,7 +609,7 @@ Without a public IP address or port forwarding (as on most Starlink connections)
 
 The first row of the list _Connections and sign-ins_ shows the address, `https://<random name>.relay.cloud.dishywarden.com/`, and whether the connection is up. Open the address from any browser and enter the API token. **Details** opens the certificate, the traffic and the change of address described below. While the row says _Waiting_, the dish has not answered yet (the registration is tied to it), or the cloud server does not offer the relay yet; it connects by itself later.
 
-**Signing in by link or QR code**: once the address exists, _Settings › Remote login_ on this computer shows a **Sign-in link** and its QR code. Scan the code with a phone, or open the link on another device, and it is signed in without typing the token. In another DishyWarden, paste the link as the site's address when pairing (§15.3). The link contains the token, so treat it like the token; the cloud server does not receive that part. **Regenerate** makes older links and codes useless.
+**Signing in by link or QR code**: once the address exists, _Settings › Remote login_ on this computer shows a **Sign-in link**; **Show QR code** next to it opens its QR code, which is hidden otherwise. Scan the code with a phone, or open the link on another device, and it is signed in without typing the token. In another DishyWarden, paste the link as the site's address when pairing (§15.3). The link contains the token, so treat it like the token; the cloud server does not receive that part. **Regenerate** makes older links and codes useless.
 
 - **The cloud server cannot read your data.** The browser's encrypted connection is passed through to this computer, which holds the only copy of the certificate's key.
 - **Certificate**: DishyWarden gets one by itself, from Let's Encrypt, or from ZeroSSL when Let's Encrypt is busy. It takes about a minute after connecting, and is renewed 30 days before it expires. The certificate's key is made on this computer and stays there; it is the same key after every renewal and after a change of address. The details show who issued the certificate, when it is renewed, and why the last request failed if it did. If the authority could not reach the address (the connection was down, say), fix that and click **Get certificate now**. Until there is a certificate the row says so and the address cannot be opened.
@@ -636,20 +640,20 @@ A central console can collect from a site that has remote login switched on (§1
 
 All settings are optional. To customise, copy `server/.env.example` (included in the package) to `~/.config/sl-monitor/config.env`, edit it, and restart the service.
 
-| Variable                                 | Default                                   | Meaning                                                                                                                    |
-| ---------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`                                   | `8731`                                    | Web interface port                                                                                                         |
-| `HOST`                                   | `localhost`                               | Listen address. `0.0.0.0` makes it reachable from other devices on your network                                            |
-| `DB_PATH`                                | `~/.config/sl-monitor/data/sl_monitor.db` | Database location (leave unset normally)                                                                                   |
-| `SAMPLE_INTERVAL_MS`                     | `1000`                                    | Sampling interval in milliseconds                                                                                          |
-| `GRPC_PROTO_SOURCE`                      | (built-in)                                | Set to `reflection` to read message definitions from the dish instead of the built-in snapshot (useful after new firmware) |
-| `SSH_PRIVATE_KEY_PATH`, `SSH_PASSPHRASE` | —                                         | Fallback SSH credentials for SSH groups with blank fields                                                                  |
-| `SSH_STRICT_HOST_KEY`                    | `skip`                                    | `accept` verifies against `SSH_KNOWN_HOSTS`                                                                                |
-| `SSH_CONNECT_TIMEOUT_MS`                 | `10000`                                   | SSH connect timeout                                                                                                        |
-| `SSH_COMMAND_TIMEOUT_MS`                 | `8000`                                    | SSH command timeout                                                                                                        |
-| `POSITION_ENABLED`                       | `false`                                   | Experimental position estimation; leave off                                                                                |
-| `TRUSTED_NETWORKS`                       | —                                         | Extra address ranges (comma separated, CIDR) treated as your private network; see the security note below                  |
-| `TRUSTED_PROXIES`                        | —                                         | Reverse proxies (comma separated, CIDR) whose `X-Forwarded-For` header names the real client                               |
+| Variable                                 | Default                                   | Meaning                                                                                                                                       |
+| ---------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                                   | `8731`                                    | Web interface port                                                                                                                            |
+| `HOST`                                   | `localhost`                               | Listen address. `0.0.0.0` makes it reachable from other devices on your network; set by the switch **Sign-in from the local network** (§15.1) |
+| `DB_PATH`                                | `~/.config/sl-monitor/data/sl_monitor.db` | Database location (leave unset normally)                                                                                                      |
+| `SAMPLE_INTERVAL_MS`                     | `1000`                                    | Sampling interval in milliseconds                                                                                                             |
+| `GRPC_PROTO_SOURCE`                      | (built-in)                                | Set to `reflection` to read message definitions from the dish instead of the built-in snapshot (useful after new firmware)                    |
+| `SSH_PRIVATE_KEY_PATH`, `SSH_PASSPHRASE` | —                                         | Fallback SSH credentials for SSH groups with blank fields                                                                                     |
+| `SSH_STRICT_HOST_KEY`                    | `skip`                                    | `accept` verifies against `SSH_KNOWN_HOSTS`                                                                                                   |
+| `SSH_CONNECT_TIMEOUT_MS`                 | `10000`                                   | SSH connect timeout                                                                                                                           |
+| `SSH_COMMAND_TIMEOUT_MS`                 | `8000`                                    | SSH command timeout                                                                                                                           |
+| `POSITION_ENABLED`                       | `false`                                   | Experimental position estimation; leave off                                                                                                   |
+| `TRUSTED_NETWORKS`                       | —                                         | Extra address ranges (comma separated, CIDR) treated as your private network; see the security note below                                     |
+| `TRUSTED_PROXIES`                        | —                                         | Reverse proxies (comma separated, CIDR) whose `X-Forwarded-For` header names the real client                                                  |
 
 > **Security:** if you set `HOST=0.0.0.0`, other devices on your network can open the interface; they need remote login switched on and the API token (§15.1) to see anything.
 >

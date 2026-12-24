@@ -9,7 +9,7 @@ import { SESSION_COOKIE, cookieValue, sessionFor } from '../auth/remote-auth.js'
 import { apiKeyFor, bearerOf } from '../auth/api-keys.js';
 import { relayMetaOf } from '../relay/ingress.js';
 import { trustedProxies } from '../auth/proxies.js';
-import type { Zone } from '../auth/zone.js';
+import { clientIpOf, type Zone } from '../auth/zone.js';
 
 let wss: WebSocketServer | null = null;
 const clients = new Set<WebSocket>();
@@ -23,12 +23,13 @@ export const WS_CLOSE_UNAUTHORIZED = 4401;
 type Recheckable = IncomingMessage & { dwRecheck?: () => boolean };
 
 /** The access check for a handshake: null when it passes, else why not. */
-function handshakeVerdict(req: IncomingMessage, zone: Zone) {
+function handshakeVerdict(req: IncomingMessage, zone: Zone, ip?: string) {
   const cookie = cookieValue(req.headers.cookie, SESSION_COOKIE);
   const bearer = bearerOf(req.headers.authorization);
   return decideAccess('read', zone, {
     // Not through the relay: there a paired client uses its API key.
     token: relayMetaOf(req.socket) ? undefined : headerValue(req.headers['x-agent-token']),
+    ip,
     session: () => sessionFor(cookie, { touch: false }),
     bearer: !!bearer,
     apiKey: () => apiKeyFor(bearer, { touch: false }),
@@ -75,13 +76,22 @@ export function initWs(server: Server): void {
         extraLan,
         req.socket,
       );
-      const verdict = handshakeVerdict(req, zone);
+      const ip = clientIpOf(
+        req.socket.remoteAddress,
+        req.headers['x-forwarded-for'],
+        isTrustedProxy,
+      );
+      const verdict = handshakeVerdict(req, zone, ip);
       if (!verdict.ok) return cb(false, verdict.status ?? 403, verdict.error);
       // This computer needs no credentials, so nothing there can expire.
-      if (zone !== 'local') (req as Recheckable).dwRecheck = () => handshakeVerdict(req, zone).ok;
+      if (zone !== 'local')
+        (req as Recheckable).dwRecheck = () => handshakeVerdict(req, zone, ip).ok;
       cb(true);
     },
   });
+  // ws passes on the HTTP server's errors: a failed change of the listener is
+  // handled where it is made (listen.ts) and must not end the process here.
+  wss.on('error', () => {});
   wss.on('connection', (ws, req: Recheckable) => {
     clients.add(ws);
     if (req.dwRecheck) rechecks.set(ws, req.dwRecheck);

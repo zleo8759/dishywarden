@@ -11,14 +11,16 @@
   let busy = false;
 
   /**
-   * The token of a sign-in link (login.html#token=…, also as a QR code). Taken
-   * out of the address at once, so it stays neither there nor in the history.
+   * The token of a sign-in link (login.html#token=…, also as a QR code). It
+   * stays in the address until the server has answered, so that reloading a page
+   * stuck on a slow link tries again; then it goes, from the history too.
    */
-  function takeLinkToken() {
-    const m = /^#token=(\S+)$/.exec(location.hash);
-    if (!m) return '';
-    history.replaceState(null, '', location.pathname + location.search);
-    return m[1];
+  function linkToken() {
+    return /^#token=(\S+)$/.exec(location.hash)?.[1] || '';
+  }
+
+  function dropLinkToken() {
+    if (linkToken()) history.replaceState(null, '', location.pathname + location.search);
   }
 
   /** Where to go once signed in: a path on this server, nothing else. */
@@ -41,20 +43,39 @@
     el.textContent = code ? errText(code) : '';
   }
 
-  function note(text) {
+  function note(text, canRetry = false) {
     $('note').hidden = false;
     $('note').textContent = text;
     $('login').hidden = true;
+    $('retry').hidden = !canRetry;
   }
 
-  async function post(path, body) {
+  function showForm() {
+    $('note').hidden = $('retry').hidden = true;
+    $('login').hidden = false;
+    $('token').focus();
+  }
+
+  /** No answer, or one from something in between: worth another try. */
+  const isNetworkError = (code) => code === 'NETWORK' || /^HTTP_5/.test(code);
+
+  /** Repeat a request that got no answer: 4 tries, 1, 2 and 4 s apart. */
+  async function persist(request) {
+    for (let i = 0; ; i++) {
+      const r = await request();
+      if (!r.error || !isNetworkError(r.error) || i === 3) return r;
+      await new Promise((done) => setTimeout(done, 1000 * 2 ** i));
+    }
+  }
+
+  async function request(path, options) {
     let res;
     try {
       res = await fetch(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        cache: 'no-store',
         credentials: 'same-origin',
+        signal: AbortSignal.timeout(30_000),
+        ...options,
       });
     } catch (e) {
       return { error: 'NETWORK' };
@@ -66,22 +87,25 @@
       payload = null;
     }
     if (!res.ok || payload?.error) return { error: payload?.error || 'HTTP_' + res.status };
-    return { data: payload?.data };
+    // Cut off on the way: no answer either.
+    if (!payload?.data) return { error: 'NETWORK' };
+    return { data: payload.data };
   }
 
+  const post = (path, body) =>
+    request(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
   async function start() {
-    const linkToken = takeLinkToken();
     fill();
-    let state = null;
-    try {
-      const res = await fetch('/api/auth/state', { cache: 'no-store' });
-      state = (await res.json())?.data;
-    } catch (e) {
-      note(errText('NETWORK'));
-      return;
-    }
+    // From a link or QR code: say so, instead of an empty field to fill in.
+    if (linkToken()) note(t('ra_signing_in'));
+    const { data: state } = await persist(() => request('/api/auth/state'));
     if (!state) {
-      note(errText('NETWORK'));
+      note(errText('NETWORK'), true);
       return;
     }
     if (state.authenticated || !state.loginRequired) {
@@ -96,9 +120,31 @@
       note(t('auth.httpsRequired'));
       return;
     }
-    $('login').hidden = false;
-    $('token').focus();
-    if (linkToken) signIn(linkToken);
+    if (linkToken()) signInByLink();
+    else showForm();
+  }
+
+  /** Sign in with the link's token; the form only comes up when it is refused. */
+  async function signInByLink() {
+    if (busy) return;
+    busy = true;
+    error(null);
+    note(t('ra_signing_in'));
+    const token = linkToken();
+    // Remembered: whoever scans a code should not need it again tomorrow.
+    const r = await persist(() => post('/api/auth/login', { token, remember: true }));
+    busy = false;
+    if (r.error && isNetworkError(r.error)) {
+      note(errText('NETWORK'), true);
+      return;
+    }
+    dropLinkToken();
+    if (r.error) {
+      showForm();
+      error(r.error);
+      return;
+    }
+    location.replace(nextUrl());
   }
 
   async function signIn(token) {
@@ -107,12 +153,14 @@
     error(null);
     const r = await post('/api/auth/login', { token, remember: $('remember').checked });
     busy = false;
-    $('token').value = '';
     if (r.error) {
-      error(r.error);
+      // Not the token's fault: leave it there for the next try.
+      if (!isNetworkError(r.error)) $('token').value = '';
+      error(isNetworkError(r.error) ? 'NETWORK' : r.error);
       $('token').focus();
       return;
     }
+    $('token').value = '';
     location.replace(nextUrl());
   }
 
@@ -121,10 +169,11 @@
     signIn($('token').value.trim());
   });
 
+  $('retry').addEventListener('click', () => start());
+
   // A link opened in the tab that already shows this page: only the hash changes.
   window.addEventListener('hashchange', () => {
-    const token = takeLinkToken();
-    if (token && !$('login').hidden) signIn(token);
+    if (linkToken()) signInByLink();
   });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

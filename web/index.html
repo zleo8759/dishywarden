@@ -793,7 +793,14 @@
             <!-- Coordinate prompt — inline banner (NOT a blocking guard).
              The radar + cards + table always render so the layout is visible
              even in static previews with no backend. -->
-            <div class="alert-banner warn row mb-16" x-show="!positionReady">
+            <div
+              class="alert-banner warn row mb-16"
+              x-show="isRemote() && positionChecked && !positionReady"
+            >
+              <i class="fa-solid fa-satellite-dish"></i>
+              <div class="text-sm" x-text="t('geo_host_unset')"></div>
+            </div>
+            <div class="alert-banner warn row mb-16" x-show="!isRemote() && !positionReady">
               <i class="fa-solid fa-satellite-dish"></i>
               <div class="stack-8" style="flex: 1; min-width: 0">
                 <div>
@@ -977,7 +984,7 @@
                 </table>
               </div>
               <div class="empty-state" x-show="!satData.sats || !satData.sats.length">
-                <span x-text="positionReady ? t('rt_empty') : t('geo_prompt')"></span>
+                <span x-text="positionReady || isRemote() ? t('rt_empty') : t('geo_prompt')"></span>
               </div>
               <div class="pagination" x-show="satData.sats&&satData.sats.length>satPageSize">
                 <button :disabled="satPage<=0" @click="satPage--">←</button>
@@ -1448,8 +1455,6 @@
 
             <!-- ===== Tab 1: general ===== -->
             <div x-show="setTab==='general'">
-              <div class="text-xs text-muted mb-16" x-text="t('settings_note')"></div>
-
               <!-- Device connection (device groups: local gRPC / SSH tunnel / remote Agent).
                    First on the page: nothing else works until a device is connected. It
                    saves through its own dialogs, not the Save button below. -->
@@ -1464,7 +1469,6 @@
                   <div class="card-header flex-between flex-wrap" style="gap: 8px">
                     <div>
                       <span class="card-title" x-text="t('conn_groups')"></span>
-                      <div class="card-sub" x-text="t('conn_groups_sub')"></div>
                     </div>
                     <button class="btn btn-sm btn-primary" @click="openDeviceModal()">
                       <i class="fa-solid fa-plus"></i><span x-text="t('conn_add')"></span>
@@ -1679,7 +1683,65 @@
                           </div>
                           <div class="ra-field-hint" x-text="t('tok_hint')"></div>
                         </div>
-                        <div class="ra-field-hint" x-text="t('ra_lan_hint')"></div>
+                        <div>
+                          <div class="flex-between">
+                            <label
+                              class="ra-field-label"
+                              for="token-rotate"
+                              x-text="t('ra_rotate')"
+                            ></label>
+                            <select
+                              id="token-rotate"
+                              :disabled="accessBusy"
+                              @change="setRotateDays($event.target)"
+                            >
+                              <template x-for="n in rotateChoices()" :key="n">
+                                <option
+                                  :value="n"
+                                  :selected="n === rotateDays"
+                                  x-text="n === 1 ? t('ra_rotate_day') : tf('ra_rotate_days', { n })"
+                                ></option>
+                              </template>
+                              <option
+                                value="0"
+                                :selected="!rotateDays"
+                                x-text="t('ra_rotate_off')"
+                              ></option>
+                            </select>
+                          </div>
+                          <div class="ra-field-hint" x-text="rotateHint()"></div>
+                        </div>
+                        <div>
+                          <div class="flex-between">
+                            <div class="ra-field-label" x-text="t('ra_lan')"></div>
+                            <label class="toggle-switch"
+                              ><input
+                                type="checkbox"
+                                id="lan-login"
+                                :aria-label="t('ra_lan')"
+                                :checked="lanLogin"
+                                :disabled="accessBusy"
+                                @change="toggleLanLogin($event.target)" /><span
+                                class="toggle-slider"
+                              ></span
+                            ></label>
+                          </div>
+                          <template x-for="url in lanUrls" :key="url">
+                            <div class="ra-field mt-8">
+                              <code class="text-mono ra-token" x-text="url"></code>
+                              <button
+                                type="button"
+                                class="btn btn-sm btn-primary"
+                                @click="_copy(url, 'ra_relay_copied')"
+                                x-text="t('tok_copy')"
+                              ></button>
+                            </div>
+                          </template>
+                          <div
+                            class="ra-field-hint"
+                            x-text="lanLogin ? t('ra_lan_on') : t('ra_lan_off')"
+                          ></div>
+                        </div>
                       </div>
                       <template x-if="qrOpen && loginLink()">
                         <div class="ra-qr" x-html="qrSvg(loginLink())"></div>
@@ -1864,7 +1926,7 @@
                         </tbody>
                       </template>
                       <tbody>
-                        <template x-for="c in authClients()" :key="c.key">
+                        <template x-for="c in authPageClients()" :key="c.key">
                           <tr>
                             <td class="ra-c-kind">
                               <i
@@ -1915,7 +1977,7 @@
                         </template>
                       </tbody>
                       <tbody>
-                        <template x-for="(e, i) in authLogRows()" :key="i">
+                        <template x-for="(e, i) in authPageLog()" :key="i">
                           <tr class="ra-log">
                             <td class="ra-c-kind">
                               <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
@@ -1944,13 +2006,28 @@
                       </tbody>
                     </table>
                   </div>
-                  <button
-                    type="button"
-                    class="btn btn-xs btn-secondary mt-8"
-                    x-show="authLog.length > authLogRows().length || authLogAll"
-                    @click="authLogAll = !authLogAll"
-                    x-text="authLogAll ? t('ra_log_less') : tf('ra_log_all', { n: authLog.length })"
-                  ></button>
+                  <div class="pagination" x-show="authPages() > 1">
+                    <button
+                      type="button"
+                      :disabled="authPageNow() === 0"
+                      :aria-label="t('page_prev')"
+                      @click="authPage = authPageNow() - 1"
+                    >
+                      ←
+                    </button>
+                    <span
+                      class="page-info"
+                      x-text="(authPageNow() + 1) + ' / ' + authPages()"
+                    ></span>
+                    <button
+                      type="button"
+                      :disabled="authPageNow() >= authPages() - 1"
+                      :aria-label="t('page_next')"
+                      @click="authPage = authPageNow() + 1"
+                    >
+                      →
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -1959,7 +2036,6 @@
                 <div class="section-title">
                   <i class="fa-solid fa-database"></i><span x-text="t('mod_global')"></span>
                 </div>
-                <div class="section-desc" x-text="t('mod_global_sub')"></div>
 
                 <!-- The access-level / IP-whitelist / token card from the prototype is
                omitted: access is governed server-side (server/src/auth/access.ts), and there is
@@ -2500,7 +2576,6 @@
                         :class="notifyAdvOpen ? 'fa-chevron-down' : 'fa-chevron-right'"
                       ></i>
                       <span class="card-title" x-text="t('notify_advanced')"></span>
-                      <span class="text-xs text-muted" x-text="t('notify_advanced_sub')"></span>
                     </button>
                     <div x-show="notifyAdvOpen" class="mt-12">
                       <div class="setting-row">
@@ -2560,7 +2635,6 @@
                         </div>
                       </div>
                       <div class="card-sub mt-12 mb-8" x-text="t('notify_routing')"></div>
-                      <div class="card-sub mb-12" x-text="t('notify_routing_sub')"></div>
                       <div class="setting-row">
                         <div class="setting-info">
                           <div class="setting-label" x-text="t('notify_presets')"></div>
@@ -2831,7 +2905,6 @@
                   <i class="fa-solid fa-satellite-dish"></i><span x-text="t('pb_title')"></span>
                 </div>
                 <div class="section-desc" x-text="t('pb_sub')"></div>
-                <div class="section-desc" x-text="t('pb_note')"></div>
                 <div class="card mb-16">
                   <div class="table-scroll" x-show="probes.length">
                     <table class="data-table phone-rows">
@@ -3569,6 +3642,7 @@
           },
           /* satellite data */
           positionReady: false,
+          positionChecked: false, // the server was asked (see _restorePosition)
           obsLat: Number.isFinite(parseFloat(localStorage.getItem('sl-lat')))
             ? parseFloat(localStorage.getItem('sl-lat'))
             : null,
@@ -3762,7 +3836,7 @@
           /* ---- lifecycle ---- */
           init() {
             // Who is looking (remote login).
-            this._initAuth();
+            this._authReady = this._initAuth().catch(() => {});
             API.get('/api/version')
               .then((info) => {
                 this.appVersion = info?.version || null;
@@ -5815,30 +5889,38 @@
           },
 
           /* ---- position ---- */
-          _restorePosition() {
-            if (
+          async _restorePosition() {
+            // Who is looking decides whose position counts, so wait for that.
+            await this._authReady;
+            if (!this.authIsLocal()) {
+              // From another device: always the position set on the host. This
+              // browser's own (it is somewhere else) is neither used nor changed.
+              this.obsLat = this.obsLon = this.posSource = null;
+            } else if (
               this.obsLat != null &&
               this.obsLon != null &&
               !isNaN(this.obsLat) &&
               !isNaN(this.obsLon)
             ) {
-              this.positionReady = true;
+              this.positionReady = this.positionChecked = true;
               this._syncObserver();
+              if (this.page === 'satellites') this._loadSatellites();
               return;
             }
             // Nothing saved in this browser: use the position the server knows
             // (set from another browser), so it does not have to be typed again.
-            API.get('/api/config/observer')
-              .then((obs) => {
-                if (!obs || obs.lat == null || obs.lon == null || this.positionReady) return;
-                this.obsLat = obs.lat;
-                this.obsLon = obs.lon;
+            const obs = await API.get('/api/config/observer').catch(() => null);
+            if (obs && obs.lat != null && obs.lon != null && !this.positionReady) {
+              this.obsLat = obs.lat;
+              this.obsLon = obs.lon;
+              if (this.authIsLocal()) {
                 localStorage.setItem('sl-lat', obs.lat);
                 localStorage.setItem('sl-lon', obs.lon);
-                this.positionReady = true;
-                if (this.page === 'satellites') this._loadSatellites();
-              })
-              .catch(() => {});
+              }
+              this.positionReady = true;
+              if (this.page === 'satellites') this._loadSatellites();
+            }
+            this.positionChecked = true;
           },
           /** Tell the server where the dish is. The background monitor that
            *  records satellite switches (the markers on the dashboard's latency
@@ -5848,9 +5930,10 @@
             const lat = Number(this.obsLat);
             const lon = Number(this.obsLon);
             if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
-            if (!this.isRemote()) API.put('/api/config/observer', { lat, lon }).catch(() => {});
+            if (this.authIsLocal()) API.put('/api/config/observer', { lat, lon }).catch(() => {});
           },
           locateByBrowser() {
+            if (!this.authIsLocal()) return;
             if (!navigator.geolocation) {
               toast('error', 'Geolocation not available');
               return;
@@ -5868,6 +5951,7 @@
             );
           },
           lockPosition() {
+            if (!this.authIsLocal()) return;
             if (
               this.obsLat == null ||
               this.obsLon == null ||

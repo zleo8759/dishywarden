@@ -4,6 +4,50 @@
 
 ## Recently completed
 
+### better-sqlite3 pinned to 13.2.0 for the portable packages (not released)
+
+- **Why**: an app starts only with a `platform/` of the same better-sqlite3 version, and packaging took whatever was newest in `^13.0.0`. All Windows packages from 0.9.0 to 0.11.0 carry 13.2.0; only `package-lock.json` was behind (13.0.3).
+- `package-lock.json` is now at 13.2.0, and `buildPortableApp` installs exactly the version found there or stops. The declared range stays `^13.0.0` on purpose: portables of 0.11.0 refuse to update themselves to a version that declares other dependencies. npm installs and self-updates take the newest 13.x with its own native module, where the two always match.
+- Checked: the published 0.11.0 package for Linux starts, restarts and stops with only `app/` replaced. This corrects the earlier warning that replacing only `app/` could stop an install from starting; that holds for a future change of the pinned version.
+- 0.11.2 was installed on a Windows computer by the user and runs (shown as portable).
+
+### Shorter texts in the settings; sign-in list in pages (not released)
+
+- **Requested**. Explanations on the settings page are cut to a sentence or two in all 7 languages; those that only repeated a title or described the code are gone. Kept: what a switch cuts off, value ranges, and that the token is a secret. "Only one group is active at a time" was no longer true.
+- **Connections and sign-ins** is paged on the client, 10 rows each (clients first, then the last 200 sign-ins); the cloud connection heads every page.
+
+### API token and QR code replaced on schedule (not released)
+
+- **Requested**: a new token and QR code by itself, every 7 days unless set otherwise; the QR code hidden until asked for.
+- `auth/token-rotation.ts` looks once a minute whether the period is over, so a computer that slept catches up. `PUT /api/agent/access { rotateDays }` (0 to 365, 0 = never), this computer only; the state has `rotateDays` and `nextRotateAt`. A token from before the update counts from the first start after it; changing the period starts it anew. The open settings page follows within 15 s.
+- **Signed-in clients stay**: sessions and paired keys do not depend on the token. Consoles that send the token itself (agent method on the LAN) would have been cut off each week, so one that used a token keeps reading with it from the same address (`auth/consoles.ts`, 30 days without use at most); it can neither sign in nor pair. Regenerating by hand and "sign out everywhere" still end everything.
+
+### 0.11.2 Windows package (built 2026-12-24, not published)
+
+- Built like 0.11.1 below, with the two entries above. The packaged program was tested on Linux: starting on the data of 0.11.1 (token, remote login and LAN switch kept, 7 days from that start), scheduled replacement, sign-in, LAN switch, paged list. Not run on Windows.
+
+### 0.11.1 Windows package (built 2026-12-24, not published)
+
+- Contains the three entries below marked "not released". Built on Linux with the steps of `pack-exe.mjs`: official `node.exe` v22.23.5 (checksum verified), launcher compiled with Mono.
+- better-sqlite3 in this package is 13.2.0, as in every portable package since 0.9.0 (see the entry on the pinned version).
+- The packaged (obfuscated) program was tested on Linux with its own SQLite module: start, restart, stop, LAN switch, remote sign-in, charts. Not run on Windows.
+
+### Switch for sign-in from the local network (not released)
+
+- **Requested**: a switch under remote login that sets `HOST` to `0.0.0.0` when on and `localhost` when off.
+- `listen.ts` moves the listener of the running server, no restart; the request that asks for it is answered. Off also ends open connections from the network, not those through the relay. `HOST` in `config.env` is replaced (other lines and the 0600 mode stay), and in the environment, which an update hands on. If saving or binding fails, everything goes back. `::1` has a listener of its own that never moves.
+- `PUT /api/agent/access { lan }`, this computer only; the state has `lan` and `lanUrls` (container and VM network cards left out). An install that has `HOST=0.0.0.0` shows the switch as on. A `HOST` set in the environment outside `config.env` still wins at the next start.
+
+### Faster over a slow link; one position for all browsers (not released)
+
+- **Reported**: through the cloud relay, on a line losing about 20 % of its packets, the page timed out and the latency chart was slow to appear.
+- **Static files** (`static.ts`): text is sent gzipped (compressed once, kept in memory). Pages and stylesheets are served with `?v=<content hash>` on the files they refer to; an address with the current hash is cached for a year (`immutable`), everything else still revalidates, now by ETag. Nothing changes in `web/`; an upgrade changes the hashes, so new pages never run old scripts.
+- **API** (`compression.ts`): JSON answers from 1 KB are gzipped, except under paths that can carry tokens or keys (BREACH). Timeline values are rounded to what the charts show.
+- **Latency chart**: the satellite switches were asked for only after the curves had arrived, and both were waited for. Now asked together; the curves show first, the ticks follow.
+- **Position**: a browser signed in from elsewhere uses the position set on the host, never its own (`localStorage`, geolocation), and cannot enter one. Without one on the host it says where to set it. At the host itself nothing changes.
+- **Signing in by QR code**: on a slow link the page showed an empty token field while it was signing in, and one lost request dropped the token. It now shows "signing in", retries by itself, and offers the form only when the token is refused. The token stays in the address until the server has answered. These sessions are remembered.
+- **Sign-in QR code** (reported missing): opened by a button at the host (shown by default for a day, then hidden again on request). The settings page stopped asking for the relay's state at the first "waiting", so a link that became ready later never appeared; it now asks until the link can be opened (5 minutes at most).
+
 ### Remote login with one API token (not released)
 
 - **Requested**: no administrator name and password; switching remote login on makes an API token, which is the credential; no separate switch for the cloud server; the clients in one list; the API token card moved under remote login.

@@ -7,6 +7,7 @@ import { getAgentToken, getRemoteLogin } from '../db/dao.js';
 import { trustedProxies } from './proxies.js';
 import { relayMetaOf } from '../relay/ingress.js';
 import { SESSION_COOKIE, cookieValue, sessionFor, tokenMatches } from './remote-auth.js';
+import { consoleHolds, noteConsole } from './consoles.js';
 import { zoneMayLogIn } from './login-zones.js';
 import { apiKeyFor, bearerOf, type ApiKey } from './api-keys.js';
 import type { AuthSessionRow } from '../db/dao.js';
@@ -67,11 +68,18 @@ export interface AccessVerdict {
 export interface AgentCredentials {
   token: () => string | null;
   remote: () => boolean;
+  /** Consoles that keep reading with a token replaced on schedule (auth/consoles.ts). */
+  consoles?: {
+    note: (token: string, ip: string) => void;
+    holds: (token: string, ip: string) => boolean;
+  };
 }
 
 /** What a request presents. The session is looked up only when needed. */
 export interface Presented {
   token?: string;
+  /** The address the token came from. */
+  ip?: string;
   session?: () => object | null;
   /** An Authorization: Bearer token was sent; `apiKey` looks it up. */
   bearer?: boolean;
@@ -81,6 +89,7 @@ export interface Presented {
 const storedCredentials: AgentCredentials = {
   token: getAgentToken,
   remote: () => getRemoteLogin() === true,
+  consoles: { note: noteConsole, holds: consoleHolds },
 };
 
 /** The rule itself, for an HTTP request or a WebSocket handshake. */
@@ -102,8 +111,15 @@ export function decideAccess(
     if (!presented.apiKey?.()) return { ok: false, status: 401, error: 'auth.keyRevoked' };
     return { ok: true };
   }
-  if (mayLogIn && (tokenMatches(presented.token, creds.token()) || presented.session?.()))
-    return { ok: true };
+  if (mayLogIn) {
+    const { token, ip } = presented;
+    if (tokenMatches(token, creds.token())) {
+      if (token && ip) creds.consoles?.note(token, ip);
+      return { ok: true };
+    }
+    if (presented.session?.()) return { ok: true };
+    if (token && ip && creds.consoles?.holds(token, ip)) return { ok: true };
+  }
   return {
     ok: false,
     status: 401,
@@ -248,6 +264,7 @@ export function installAccessControl(app: FastifyInstance, opts: InstallOptions 
         req.zone,
         {
           token: headerValue(req.headers['x-agent-token']),
+          ip: req.ip,
           session: () => session(req),
           bearer: !!bearerOf(req.headers.authorization),
           apiKey: () => apiKey(req),
