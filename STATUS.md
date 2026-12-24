@@ -4,6 +4,12 @@
 
 ## Recently completed
 
+### 0.11.1 Windows package (built 2026-12-24, not published)
+
+- Contains the three entries below marked "not released". Built on Linux with the steps of `pack-exe.mjs`: official `node.exe` v22.23.5 (checksum verified), launcher compiled with Mono.
+- The package's `npm install` takes better-sqlite3 13.2.0, the repository has 13.0.3, and the app refuses a platform package of another version. **Replacing only `app/` can therefore stop an existing install from starting**; use the full package. To be settled before the release: pin the version, or say so in the README of the packages.
+- The packaged (obfuscated) program was tested on Linux with its own SQLite module: start, restart, stop, LAN switch, remote sign-in, charts. Not run on Windows.
+
 ### Switch for sign-in from the local network (not released)
 
 - **Requested**: a switch under remote login that sets `HOST` to `0.0.0.0` when on and `localhost` when off.
