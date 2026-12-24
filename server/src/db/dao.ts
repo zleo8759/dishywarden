@@ -971,9 +971,10 @@ export function getAgentToken(): string | null {
   return getConfig('agent_token');
 }
 
-/** Store the API token. */
-export function setAgentToken(token: string): void {
+/** Store the API token; its period (auth/token-rotation.ts) starts now. */
+export function setAgentToken(token: string, now = Date.now()): void {
   setConfig('agent_token', token);
+  setConfig('agent_token_since', String(now));
 }
 
 /** Query recent alert events, optionally filtered by severity and time window. */

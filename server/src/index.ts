@@ -18,6 +18,7 @@ import {
   pruneAuthData,
 } from './db/dao.js';
 import { prepareRemoteLogin } from './auth/agent-access.js';
+import { startTokenRotation, stopTokenRotation } from './auth/token-rotation.js';
 import { AUTH_LOG_KEEP_MS } from './auth/remote-auth.js';
 import { initWs } from './realtime/ws.js';
 import { registerRoutes } from './api/routes.js';
@@ -143,6 +144,8 @@ async function main(): Promise<void> {
   await manageListener(app.server);
   // Remote access through the cloud relay, when switched on (relay/index.ts).
   startRelay(app.server);
+  // A new API token every 7 days, or as set (auth/token-rotation.ts).
+  startTokenRotation();
   if (process.send) process.send({ type: 'ready' });
   console.log(`[start] ready after ${process.uptime().toFixed(1)} s`);
 
@@ -163,6 +166,7 @@ async function main(): Promise<void> {
     stopProbes();
     stopUpdateChecker();
     stopRelay();
+    stopTokenRotation();
     if (retentionTimer) clearInterval(retentionTimer);
     deviceRegistry.closeAll();
     closeDb();

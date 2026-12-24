@@ -4,6 +4,21 @@
 
 ## Recently completed
 
+### Shorter texts in the settings; sign-in list in pages (not released)
+
+- **Requested**. Explanations on the settings page are cut to a sentence or two in all 7 languages; those that only repeated a title or described the code are gone. Kept: what a switch cuts off, value ranges, and that the token is a secret. "Only one group is active at a time" was no longer true.
+- **Connections and sign-ins** is paged on the client, 10 rows each (clients first, then the last 200 sign-ins); the cloud connection heads every page.
+
+### API token and QR code replaced on schedule (not released)
+
+- **Requested**: a new token and QR code by itself, every 7 days unless set otherwise; the QR code hidden until asked for.
+- `auth/token-rotation.ts` looks once a minute whether the period is over, so a computer that slept catches up. `PUT /api/agent/access { rotateDays }` (0 to 365, 0 = never), this computer only; the state has `rotateDays` and `nextRotateAt`. A token from before the update counts from the first start after it; changing the period starts it anew. The open settings page follows within 15 s.
+- **Signed-in clients stay**: sessions and paired keys do not depend on the token. Consoles that send the token itself (agent method on the LAN) would have been cut off each week, so one that used a token keeps reading with it from the same address (`auth/consoles.ts`, 30 days without use at most); it can neither sign in nor pair. Regenerating by hand and "sign out everywhere" still end everything.
+
+### 0.11.2 Windows package (built 2026-12-24, not published)
+
+- Built like 0.11.1 below, with the two entries above. The packaged program was tested on Linux: starting on the data of 0.11.1 (token, remote login and LAN switch kept, 7 days from that start), scheduled replacement, sign-in, LAN switch, paged list. Not run on Windows.
+
 ### 0.11.1 Windows package (built 2026-12-24, not published)
 
 - Contains the three entries below marked "not released". Built on Linux with the steps of `pack-exe.mjs`: official `node.exe` v22.23.5 (checksum verified), launcher compiled with Mono.
@@ -24,7 +39,7 @@
 - **Latency chart**: the satellite switches were asked for only after the curves had arrived, and both were waited for. Now asked together; the curves show first, the ticks follow.
 - **Position**: a browser signed in from elsewhere uses the position set on the host, never its own (`localStorage`, geolocation), and cannot enter one. Without one on the host it says where to set it. At the host itself nothing changes.
 - **Signing in by QR code**: on a slow link the page showed an empty token field while it was signing in, and one lost request dropped the token. It now shows "signing in", retries by itself, and offers the form only when the token is refused. The token stays in the address until the server has answered. These sessions are remembered.
-- **Sign-in QR code** (reported missing): shown by default at the host, can still be hidden. The settings page stopped asking for the relay's state at the first "waiting", so a link that became ready later never appeared; it now asks until the link can be opened (5 minutes at most).
+- **Sign-in QR code** (reported missing): opened by a button at the host (shown by default for a day, then hidden again on request). The settings page stopped asking for the relay's state at the first "waiting", so a link that became ready later never appeared; it now asks until the link can be opened (5 minutes at most).
 
 ### Remote login with one API token (not released)
 

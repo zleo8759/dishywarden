@@ -17,6 +17,7 @@ import {
   type AuthSessionRow,
 } from '../db/dao.js';
 import { KEY_LIFETIME_MS, createApiKey, validClientName, type KeyScope } from './api-keys.js';
+import { forgetConsoles } from './consoles.js';
 import { zoneMayLogIn } from './login-zones.js';
 import type { Zone } from './zone.js';
 
@@ -25,7 +26,8 @@ import type { Zone } from './zone.js';
  * computer only, is the credential, on the LAN as well as from outside. A
  * browser trades it for a session, another DishyWarden for an API key of its
  * own (pairing), so every client shows in the list and can be signed out by
- * itself. A new token signs out everything that came in with the old one.
+ * itself. Regenerating the token signs all of them out; replacing it on schedule
+ * (auth/token-rotation.ts) does not.
  *
  * The token holds over 128 bits of randomness, so there is no account lockout
  * (it would only let a stranger lock the owner out); wrong attempts are limited
@@ -127,6 +129,7 @@ export function tokenMatches(sent: string | undefined, stored: string | null): b
 
 /** End every session and revoke every client's key. */
 export function revokeAll(): number {
+  forgetConsoles();
   return deleteAllAuthSessions() + revokeAllAuthApiKeys(Date.now());
 }
 

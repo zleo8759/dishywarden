@@ -1455,8 +1455,6 @@
 
             <!-- ===== Tab 1: general ===== -->
             <div x-show="setTab==='general'">
-              <div class="text-xs text-muted mb-16" x-text="t('settings_note')"></div>
-
               <!-- Device connection (device groups: local gRPC / SSH tunnel / remote Agent).
                    First on the page: nothing else works until a device is connected. It
                    saves through its own dialogs, not the Save button below. -->
@@ -1471,7 +1469,6 @@
                   <div class="card-header flex-between flex-wrap" style="gap: 8px">
                     <div>
                       <span class="card-title" x-text="t('conn_groups')"></span>
-                      <div class="card-sub" x-text="t('conn_groups_sub')"></div>
                     </div>
                     <button class="btn btn-sm btn-primary" @click="openDeviceModal()">
                       <i class="fa-solid fa-plus"></i><span x-text="t('conn_add')"></span>
@@ -1688,6 +1685,34 @@
                         </div>
                         <div>
                           <div class="flex-between">
+                            <label
+                              class="ra-field-label"
+                              for="token-rotate"
+                              x-text="t('ra_rotate')"
+                            ></label>
+                            <select
+                              id="token-rotate"
+                              :disabled="accessBusy"
+                              @change="setRotateDays($event.target)"
+                            >
+                              <template x-for="n in rotateChoices()" :key="n">
+                                <option
+                                  :value="n"
+                                  :selected="n === rotateDays"
+                                  x-text="n === 1 ? t('ra_rotate_day') : tf('ra_rotate_days', { n })"
+                                ></option>
+                              </template>
+                              <option
+                                value="0"
+                                :selected="!rotateDays"
+                                x-text="t('ra_rotate_off')"
+                              ></option>
+                            </select>
+                          </div>
+                          <div class="ra-field-hint" x-text="rotateHint()"></div>
+                        </div>
+                        <div>
+                          <div class="flex-between">
                             <div class="ra-field-label" x-text="t('ra_lan')"></div>
                             <label class="toggle-switch"
                               ><input
@@ -1901,7 +1926,7 @@
                         </tbody>
                       </template>
                       <tbody>
-                        <template x-for="c in authClients()" :key="c.key">
+                        <template x-for="c in authPageClients()" :key="c.key">
                           <tr>
                             <td class="ra-c-kind">
                               <i
@@ -1952,7 +1977,7 @@
                         </template>
                       </tbody>
                       <tbody>
-                        <template x-for="(e, i) in authLogRows()" :key="i">
+                        <template x-for="(e, i) in authPageLog()" :key="i">
                           <tr class="ra-log">
                             <td class="ra-c-kind">
                               <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
@@ -1981,13 +2006,28 @@
                       </tbody>
                     </table>
                   </div>
-                  <button
-                    type="button"
-                    class="btn btn-xs btn-secondary mt-8"
-                    x-show="authLog.length > authLogRows().length || authLogAll"
-                    @click="authLogAll = !authLogAll"
-                    x-text="authLogAll ? t('ra_log_less') : tf('ra_log_all', { n: authLog.length })"
-                  ></button>
+                  <div class="pagination" x-show="authPages() > 1">
+                    <button
+                      type="button"
+                      :disabled="authPageNow() === 0"
+                      :aria-label="t('page_prev')"
+                      @click="authPage = authPageNow() - 1"
+                    >
+                      ←
+                    </button>
+                    <span
+                      class="page-info"
+                      x-text="(authPageNow() + 1) + ' / ' + authPages()"
+                    ></span>
+                    <button
+                      type="button"
+                      :disabled="authPageNow() >= authPages() - 1"
+                      :aria-label="t('page_next')"
+                      @click="authPage = authPageNow() + 1"
+                    >
+                      →
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -1996,7 +2036,6 @@
                 <div class="section-title">
                   <i class="fa-solid fa-database"></i><span x-text="t('mod_global')"></span>
                 </div>
-                <div class="section-desc" x-text="t('mod_global_sub')"></div>
 
                 <!-- The access-level / IP-whitelist / token card from the prototype is
                omitted: access is governed server-side (server/src/auth/access.ts), and there is
@@ -2537,7 +2576,6 @@
                         :class="notifyAdvOpen ? 'fa-chevron-down' : 'fa-chevron-right'"
                       ></i>
                       <span class="card-title" x-text="t('notify_advanced')"></span>
-                      <span class="text-xs text-muted" x-text="t('notify_advanced_sub')"></span>
                     </button>
                     <div x-show="notifyAdvOpen" class="mt-12">
                       <div class="setting-row">
@@ -2597,7 +2635,6 @@
                         </div>
                       </div>
                       <div class="card-sub mt-12 mb-8" x-text="t('notify_routing')"></div>
-                      <div class="card-sub mb-12" x-text="t('notify_routing_sub')"></div>
                       <div class="setting-row">
                         <div class="setting-info">
                           <div class="setting-label" x-text="t('notify_presets')"></div>
@@ -2868,7 +2905,6 @@
                   <i class="fa-solid fa-satellite-dish"></i><span x-text="t('pb_title')"></span>
                 </div>
                 <div class="section-desc" x-text="t('pb_sub')"></div>
-                <div class="section-desc" x-text="t('pb_note')"></div>
                 <div class="card mb-16">
                   <div class="table-scroll" x-show="probes.length">
                     <table class="data-table phone-rows">
