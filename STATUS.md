@@ -1,44 +1,55 @@
 # Project status
 
-> Last updated: 2026-12-23. For the feature list and to-do items, see [README.md](./README.md).
+> Last updated: 2026-12-25. For the feature list and to-do items, see [README.md](./README.md).
 
 ## Recently completed
 
-### better-sqlite3 pinned to 13.2.0 for the portable packages (not released)
+### Release 0.11.2 (2026-12-25)
+
+Contents: every entry since 0.11.0 (0.11.1 was only built, never published). Headline: remote login with one API token, through the cloud relay, which is now open.
+
+- **Release notes**: `dist-pack/release-notes-0.11.2.md`. They begin with what changes on update: remote login starts off unless an account or agent mode was in use, so other devices on the LAN are shut out until it is switched on at the computer itself; the administrator account is gone; other devices only view.
+- **GitHub release** [v0.11.2](https://github.com/zleo8759/dishywarden/releases/tag/v0.11.2) "DishyWarden 0.11.2" (tag on `main` at `c8489dc`, CI green): 5 full packages, 2 main packages, 5 platform packages, `SHA256SUMS-linux.txt` (covers all of them, Windows too). The digests on GitHub match the local files. All packages hold the same 4469 app files.
+- **npm**: `dishywarden@0.11.2` is `latest` (174 files), visible about 8 minutes after publishing. Published without `optionalDependencies`: the `dishywarden-platform-*` packages do not exist on npm, and anyone could register those names. So npm installs on Windows and macOS have no start at login, as with 0.11.0. The published 0.11.0 still names `sl-monitor-platform-*`.
+- **Download page** (`cloud.dishywarden.com/downloads/`): from 0.9.0 to 0.11.2, files served by GitHub.
+- **Verification** after publishing, in clean Linux containers with the public files: a 0.11.0 portable package and a 0.11.0 npm install each updated themselves to 0.11.2 (6 s and 12 s); the Linux x64 package starts, restarts and stops without Node.js installed; a new npm install starts and reports 0.11.2. The 5 full packages downloaded from the public addresses match their checksums. The Windows package was run by the user, with sign-in by QR code and from the LAN.
+- **Not run**: macOS and Linux arm64 packages.
+
+### better-sqlite3 pinned to 13.2.0 for the portable packages (released in 0.11.2)
 
 - **Why**: an app starts only with a `platform/` of the same better-sqlite3 version, and packaging took whatever was newest in `^13.0.0`. All Windows packages from 0.9.0 to 0.11.0 carry 13.2.0; only `package-lock.json` was behind (13.0.3).
 - `package-lock.json` is now at 13.2.0, and `buildPortableApp` installs exactly the version found there or stops. The declared range stays `^13.0.0` on purpose: portables of 0.11.0 refuse to update themselves to a version that declares other dependencies. npm installs and self-updates take the newest 13.x with its own native module, where the two always match.
 - Checked: the published 0.11.0 package for Linux starts, restarts and stops with only `app/` replaced. This corrects the earlier warning that replacing only `app/` could stop an install from starting; that holds for a future change of the pinned version.
 - 0.11.2 was installed on a Windows computer by the user and runs (shown as portable).
 
-### Shorter texts in the settings; sign-in list in pages (not released)
+### Shorter texts in the settings; sign-in list in pages (released in 0.11.2)
 
 - **Requested**. Explanations on the settings page are cut to a sentence or two in all 7 languages; those that only repeated a title or described the code are gone. Kept: what a switch cuts off, value ranges, and that the token is a secret. "Only one group is active at a time" was no longer true.
 - **Connections and sign-ins** is paged on the client, 10 rows each (clients first, then the last 200 sign-ins); the cloud connection heads every page.
 
-### API token and QR code replaced on schedule (not released)
+### API token and QR code replaced on schedule (released in 0.11.2)
 
 - **Requested**: a new token and QR code by itself, every 7 days unless set otherwise; the QR code hidden until asked for.
 - `auth/token-rotation.ts` looks once a minute whether the period is over, so a computer that slept catches up. `PUT /api/agent/access { rotateDays }` (0 to 365, 0 = never), this computer only; the state has `rotateDays` and `nextRotateAt`. A token from before the update counts from the first start after it; changing the period starts it anew. The open settings page follows within 15 s.
 - **Signed-in clients stay**: sessions and paired keys do not depend on the token. Consoles that send the token itself (agent method on the LAN) would have been cut off each week, so one that used a token keeps reading with it from the same address (`auth/consoles.ts`, 30 days without use at most); it can neither sign in nor pair. Regenerating by hand and "sign out everywhere" still end everything.
 
-### 0.11.2 Windows package (built 2026-12-24, not published)
+### 0.11.2 Windows package (built 2026-12-24, released 2026-12-25)
 
 - Built like 0.11.1 below, with the two entries above. The packaged program was tested on Linux: starting on the data of 0.11.1 (token, remote login and LAN switch kept, 7 days from that start), scheduled replacement, sign-in, LAN switch, paged list. Not run on Windows.
 
 ### 0.11.1 Windows package (built 2026-12-24, not published)
 
-- Contains the three entries below marked "not released". Built on Linux with the steps of `pack-exe.mjs`: official `node.exe` v22.23.5 (checksum verified), launcher compiled with Mono.
+- Contains the three entries below up to "Remote login with one API token". Built on Linux with the steps of `pack-exe.mjs`: official `node.exe` v22.23.5 (checksum verified), launcher compiled with Mono.
 - better-sqlite3 in this package is 13.2.0, as in every portable package since 0.9.0 (see the entry on the pinned version).
 - The packaged (obfuscated) program was tested on Linux with its own SQLite module: start, restart, stop, LAN switch, remote sign-in, charts. Not run on Windows.
 
-### Switch for sign-in from the local network (not released)
+### Switch for sign-in from the local network (released in 0.11.2)
 
 - **Requested**: a switch under remote login that sets `HOST` to `0.0.0.0` when on and `localhost` when off.
 - `listen.ts` moves the listener of the running server, no restart; the request that asks for it is answered. Off also ends open connections from the network, not those through the relay. `HOST` in `config.env` is replaced (other lines and the 0600 mode stay), and in the environment, which an update hands on. If saving or binding fails, everything goes back. `::1` has a listener of its own that never moves.
 - `PUT /api/agent/access { lan }`, this computer only; the state has `lan` and `lanUrls` (container and VM network cards left out). An install that has `HOST=0.0.0.0` shows the switch as on. A `HOST` set in the environment outside `config.env` still wins at the next start.
 
-### Faster over a slow link; one position for all browsers (not released)
+### Faster over a slow link; one position for all browsers (released in 0.11.2)
 
 - **Reported**: through the cloud relay, on a line losing about 20 % of its packets, the page timed out and the latency chart was slow to appear.
 - **Static files** (`static.ts`): text is sent gzipped (compressed once, kept in memory). Pages and stylesheets are served with `?v=<content hash>` on the files they refer to; an address with the current hash is cached for a year (`immutable`), everything else still revalidates, now by ETag. Nothing changes in `web/`; an upgrade changes the hashes, so new pages never run old scripts.
@@ -48,7 +59,7 @@
 - **Signing in by QR code**: on a slow link the page showed an empty token field while it was signing in, and one lost request dropped the token. It now shows "signing in", retries by itself, and offers the form only when the token is refused. The token stays in the address until the server has answered. These sessions are remembered.
 - **Sign-in QR code** (reported missing): opened by a button at the host (shown by default for a day, then hidden again on request). The settings page stopped asking for the relay's state at the first "waiting", so a link that became ready later never appeared; it now asks until the link can be opened (5 minutes at most).
 
-### Remote login with one API token (not released)
+### Remote login with one API token (released in 0.11.2)
 
 - **Requested**: no administrator name and password; switching remote login on makes an API token, which is the credential; no separate switch for the cloud server; the clients in one list; the API token card moved under remote login.
 - **One token**: the token agent mode already had (`agent_token`). `PUT /api/agent/access { remote?, regenerate? }` (this computer only) sets the switch or replaces the token, which the first start makes. A browser trades it for a session (`POST /api/auth/login { token, remember }`), another DishyWarden for a key of its own (`POST /api/remote/pair { token, … }`), so each shows in the list and can be signed out alone. Regenerating signs out all of them. Off refuses every client outside, but keeps token and pairings.
@@ -78,7 +89,7 @@
 
 - `Service startup timed out`: the service did not report ready within the 20 s of `scripts/service.mjs` and was stopped. It did not exit by itself. Suspected, not confirmed: a slow first start while Defender scans the files. Waiting for `server.log` and a second attempt.
 - An upgrade that runs into this puts the previous version back and is not retried automatically.
-- **Changed for 0.11.1 (not released)**: `scripts/service.mjs` waits 45 s instead of 20. The Windows launcher stops the whole command after 60 s, also in older installs whose launcher an upgrade does not replace, so the extra time given for a database conversion (up to 30 s) now ends 55 s after the command began; the service is left running as before.
+- **Changed (released in 0.11.2)**: `scripts/service.mjs` waits 45 s instead of 20. The Windows launcher stops the whole command after 60 s, also in older installs whose launcher an upgrade does not replace, so the extra time given for a database conversion (up to 30 s) now ends 55 s after the command began; the service is left running as before.
 - `server.log` now has `[start]` lines (loading begins, program loaded, ready, with seconds), so a slow start shows where the time went.
 - **Verification** (Linux, start delayed on purpose): 25 s starts, which the old limit stopped; 60 s is stopped at 45 s; 40 s and then a 25 s database conversion returns at 55 s with the service left running. License, lint, format, typecheck, build, 388/388 tests, `test:service`, `test:update` pass. Not tried on Windows; the cause of the report is still not confirmed.
 - A later attempt on that computer did start, which fits a slow first start; `server.log` was not seen.
