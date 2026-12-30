@@ -4,13 +4,14 @@
 
 ## Recently completed
 
-### Docker image (2026-12-30, not yet pushed to Docker Hub)
+### Docker image, on Docker Hub (2026-12-30)
 
 - **Requested**: run in Docker, publish as `zleo8759/dishywarden`. `Dockerfile` (Node 22 on Debian 12, user `node`, amd64 and arm64, with ping and traceroute for the probes), `.dockerignore`, `compose.yaml`; manual §3.4 and a short section in the 7 READMEs. The JavaScript in the image is not obfuscated.
 - **Host networking on Linux** is the documented default: requests keep their real address, so the access rules need no change.
 - **Published port** (Docker Desktop): the host's browser arrives from the container gateway and counted as the LAN, so nothing could be set up. New `LOCAL_NETWORKS` (`auth/local-networks.ts`; addresses, CIDRs or `gateway`): these count as this computer. Empty by default, never guessed: it is safe only with the port published on `127.0.0.1`. With it set, the LAN switch is hidden and refused, since listening on the container's loopback would shut everyone out.
 - Containers are install kind `manual`: they report a new version but never update themselves.
 - **Verification**: license, lint, format, typecheck, 387/387 tests. amd64: both modes (local routes 200 from the host; 403 without `LOCAL_NETWORKS` and from a neighbouring container; foreign Host and Origin 403; not reachable on the LAN address with host networking), settings kept after the container is replaced, stop in 1 s, health check, ping and traceroute as `node`, data from the mock dish, settings page in Chromium. arm64 started under QEMU. Not run: Docker Desktop, real arm64 hardware, a real dish.
+- **Published**: `zleo8759/dishywarden` `0.11.2` and `latest` (index `sha256:9e61632c…`, amd64 and arm64, 89 MB each to download), built from commit `4bc143a` (PR #23). It is 0.11.2 plus the Docker changes, so newer than the `v0.11.2` tag. Pulled back without signing in: both start, serve the page and report healthy (arm64 under QEMU).
 
 ### READMEs and screenshots brought to 0.11.2 (2026-12-30)
 
