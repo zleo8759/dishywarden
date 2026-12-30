@@ -17,6 +17,17 @@ Starlink アンテナとルーターの監視・分析ソフトウェアです�
   </tr>
 </table>
 
+<table>
+  <tr>
+    <th width="72%">リモートログインと QR コード</th>
+    <th width="28%">スマートフォンのログイン画面</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/ja/remote-login.png" alt="リモートログインと QR コード"></td>
+    <td><img src="docs/images/ja/sign-in.png" alt="スマートフォンのログイン画面"></td>
+  </tr>
+</table>
+
 <sub>スクリーンショットはシミュレーションデータです。</sub>
 
 ## 機能

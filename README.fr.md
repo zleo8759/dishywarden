@@ -17,6 +17,17 @@ Surveillance et analyse de votre antenne et de votre routeur Starlink. DishyWard
   </tr>
 </table>
 
+<table>
+  <tr>
+    <th width="72%">Connexion à distance et QR code</th>
+    <th width="28%">Connexion sur un téléphone</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/fr/remote-login.png" alt="Connexion à distance et QR code"></td>
+    <td><img src="docs/images/fr/sign-in.png" alt="Connexion sur un téléphone"></td>
+  </tr>
+</table>
+
 <sub>Les captures d'écran montrent des données simulées.</sub>
 
 ## Fonctionnalités

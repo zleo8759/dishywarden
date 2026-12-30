@@ -4,6 +4,11 @@
 
 ## Recently completed
 
+### Screenshots of remote login and QR sign-in (2026-12-30)
+
+- Two more images per language in `docs/images/` and the 7 READMEs: `remote-login.png` (settings with the QR code and the sign-ins) and `sign-in.png` (the sign-in page at phone size). `shoot.mjs` takes them with the others; `SL_SHOT_ONLY=remote-login,sign-in` takes just those.
+- The demo never contacts the cloud server, so the browser gets made-up answers for the address, token and clients. The QR code holds the same made-up link and signs in nowhere.
+
 ### "Data security" section in the READMEs (2026-12-30)
 
 - All 7 READMEs: the privacy paragraph became a section of its own: what stays local, what the heartbeat holds, what is sent only when switched on, access from other devices, the relay, what the user has to protect, deleting data.
