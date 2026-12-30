@@ -5,6 +5,7 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'nod
 import type { Server } from 'node:http';
 import net from 'node:net';
 import { networkInterfaces } from 'node:os';
+import { hasLocalNetworks } from './auth/local-networks.js';
 import { isLoopbackIp, zoneOf } from './auth/zone.js';
 import { appConfig } from './config/index.js';
 import { paths, restrictToOwner } from './paths.js';
@@ -136,6 +137,9 @@ let last: Promise<unknown> = Promise.resolve();
 export function setLanEnabled(on: boolean): Promise<void> {
   const run = async () => {
     if (on === lanEnabled()) return;
+    // In a container with a published port, listening on loopback would shut out
+    // everyone, the host included.
+    if (hasLocalNetworks()) throw new Error('fixed by LOCAL_NETWORKS');
     const from = appConfig.host;
     const to = on ? LAN_HOST : LOCAL_HOST;
     saveHost(to);

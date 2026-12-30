@@ -25,10 +25,11 @@ Phần mềm giám sát và phân tích cho chảo và bộ định tuyến Star
 - **Lịch sử**: mọi mẫu đo được lưu cục bộ trong SQLite, để bạn xem lại hàng giờ, hàng ngày hoặc hàng tuần.
 - **Phân tích**: bản đồ che khuất bầu trời, hướng dẫn căn chỉnh chảo, radar các vệ tinh Starlink trong tầm nhìn và chẩn đoán nguyên nhân gốc.
 - **Cảnh báo và thông báo**: hơn 20 quy tắc có sẵn cùng các đầu dò mạng do bạn tự đặt, gửi qua email hoặc webhook (Telegram, Feishu, Bark, Home Assistant và các dịch vụ khác).
-- **Nhiều địa điểm** trên một bảng điều khiển, qua SSH hoặc một agent DishyWarden từ xa.
+- **Nhiều địa điểm** trên một bảng điều khiển, qua SSH, một agent DishyWarden từ xa hoặc máy chủ chuyển tiếp trên đám mây.
+- **Đăng nhập từ xa** (mặc định tắt): xem trạng thái chảo từ điện thoại hoặc máy tính khác bằng token API hoặc mã QR. Không cần IP công khai nhờ kết nối chuyển tiếp được mã hóa đầu cuối; các thiết bị khác chỉ xem được, không đổi được cài đặt.
 - **7 ngôn ngữ**: tiếng Anh, tiếng Trung, tiếng Nhật, tiếng Hàn, tiếng Việt, tiếng Pháp và tiếng Đức.
 
-Mọi dữ liệu đều nằm trên máy tính của bạn. Không có gì được gửi ra ngoài trừ khi bạn bật thông báo hoặc giám sát nhịp tim qua đám mây.
+Dữ liệu đo và vị trí chỉ được lưu trên máy tính của bạn. Theo mặc định, DishyWarden gửi heartbeat được mã hóa đến máy chủ đám mây của mình (gồm ID thiết bị và địa chỉ IP, không có dữ liệu đo hay vị trí), tải dữ liệu quỹ đạo vệ tinh từ CelesTrak và kiểm tra bản cập nhật trên npm. Thông báo và đăng nhập từ xa luôn tắt cho đến khi bạn bật.
 
 ## Cài đặt
 
@@ -46,6 +47,15 @@ macOS: chương trình chưa được Apple ký; hãy đọc `README.txt` trong 
 npm install -g dishywarden --ignore-scripts
 dishywarden
 ```
+
+**Docker** (Linux, x64 và arm64):
+
+```bash
+docker run -d --name dishywarden --restart unless-stopped --network host \
+  -v dishywarden:/home/node/.config/sl-monitor zleo8759/dishywarden
+```
+
+Với Docker Desktop trên Windows và macOS, Compose và cách cập nhật, xem [hướng dẫn sử dụng](docs/DishyWarden-User-Manual.md#34-docker) (tiếng Anh).
 
 Sau đó mở <http://localhost:8731>. Nếu máy tính đang ở trong mạng Starlink, dữ liệu sẽ xuất hiện sau vài giây: chảo được tìm thấy ở địa chỉ chuẩn `192.168.100.1`.
 

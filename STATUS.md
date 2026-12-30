@@ -1,8 +1,24 @@
 # Project status
 
-> Last updated: 2026-12-25. For the feature list and to-do items, see [README.md](./README.md).
+> Last updated: 2026-12-30. For the feature list and to-do items, see [README.md](./README.md).
 
 ## Recently completed
+
+### Docker image (2026-12-30, not yet pushed to Docker Hub)
+
+- **Requested**: run in Docker, publish as `zleo8759/dishywarden`. `Dockerfile` (Node 22 on Debian 12, user `node`, amd64 and arm64, with ping and traceroute for the probes), `.dockerignore`, `compose.yaml`; manual §3.4 and a short section in the 7 READMEs. The JavaScript in the image is not obfuscated.
+- **Host networking on Linux** is the documented default: requests keep their real address, so the access rules need no change.
+- **Published port** (Docker Desktop): the host's browser arrives from the container gateway and counted as the LAN, so nothing could be set up. New `LOCAL_NETWORKS` (`auth/local-networks.ts`; addresses, CIDRs or `gateway`): these count as this computer. Empty by default, never guessed: it is safe only with the port published on `127.0.0.1`. With it set, the LAN switch is hidden and refused, since listening on the container's loopback would shut everyone out.
+- Containers are install kind `manual`: they report a new version but never update themselves.
+- **Verification**: license, lint, format, typecheck, 387/387 tests. amd64: both modes (local routes 200 from the host; 403 without `LOCAL_NETWORKS` and from a neighbouring container; foreign Host and Origin 403; not reachable on the LAN address with host networking), settings kept after the container is replaced, stop in 1 s, health check, ping and traceroute as `node`, data from the mock dish, settings page in Chromium. arm64 started under QEMU. Not run: Docker Desktop, real arm64 hardware, a real dish.
+
+### READMEs and screenshots brought to 0.11.2 (2026-12-30)
+
+- **READMEs** (7 languages): remote login added to the features, the cloud relay to "Several sites". The privacy paragraph said nothing is sent unless notifications or heartbeat monitoring are on; the heartbeat is always on, so it now names what goes out by default: the encrypted heartbeat (device ID, IP address), satellite orbits from CelesTrak, the update check on npm.
+- **Screenshots**: all 21 in `docs/images/` taken again from the 0.11.2 build (they showed 0.9.1). The demo ran with `run.mjs --serve` in `node:22-bookworm-slim`, with three shooter containers at once.
+- **Limit**: the satellites page shows the bundled ephemeris, 27 days old and in red: CelesTrak refused another download from this address within 2 hours.
+- **Still open**: §1 and §13.4 of the user manual have the old statements (nothing sent by default; a switch for heartbeat reporting).
+- **Verification**: license headers and `format:check` pass; every page looked at in every language.
 
 ### Release 0.11.2 (2026-12-25)
 

@@ -25,10 +25,11 @@ Surveillance et analyse de votre antenne et de votre routeur Starlink. DishyWard
 - **Historique** : chaque mesure est enregistrée localement dans SQLite, pour revenir sur des heures, des jours ou des semaines.
 - **Analyse** : carte du ciel des obstructions, aide à l'alignement, radar des satellites Starlink visibles et diagnostic des causes.
 - **Alertes et notifications** : plus de 20 règles intégrées et vos propres sondes réseau, envoyées par e-mail ou webhook (Telegram, Feishu, Bark, Home Assistant et d'autres).
-- **Plusieurs sites** depuis une seule console, via SSH ou un agent DishyWarden distant.
+- **Plusieurs sites** depuis une seule console, via SSH, un agent DishyWarden distant ou le relais cloud.
+- **Connexion à distance** (désactivée par défaut) : consultez votre antenne depuis un téléphone ou un autre ordinateur avec un token API ou un QR code. Aucune adresse IP publique n'est requise grâce à un relais chiffré de bout en bout ; les autres appareils peuvent consulter, mais pas modifier les réglages.
 - **7 langues** : anglais, chinois, japonais, coréen, vietnamien, français et allemand.
 
-Toutes les données restent sur votre ordinateur. Rien n'est envoyé ailleurs, sauf si vous activez les notifications ou la surveillance par heartbeat dans le cloud.
+Vos mesures et votre position sont enregistrées uniquement sur votre ordinateur. Par défaut, DishyWarden envoie un heartbeat chiffré à son serveur cloud (un identifiant d'appareil et l'adresse IP, sans mesures ni position), télécharge les orbites des satellites depuis CelesTrak et cherche les mises à jour sur npm. Les notifications et la connexion à distance restent désactivées tant que vous ne les activez pas.
 
 ## Installation
 
@@ -46,6 +47,15 @@ macOS : le programme n'est pas signé par Apple ; lisez le `README.txt` du paque
 npm install -g dishywarden --ignore-scripts
 dishywarden
 ```
+
+**Docker** (Linux, x64 et arm64) :
+
+```bash
+docker run -d --name dishywarden --restart unless-stopped --network host \
+  -v dishywarden:/home/node/.config/sl-monitor zleo8759/dishywarden
+```
+
+Pour Docker Desktop sous Windows et macOS, Compose et les mises à jour, voir le [manuel d'utilisation](docs/DishyWarden-User-Manual.md#34-docker) (en anglais).
 
 Ouvrez ensuite <http://localhost:8731>. Si l'ordinateur est sur le réseau Starlink, les données apparaissent en quelques secondes : l'antenne est trouvée à son adresse standard `192.168.100.1`.
 

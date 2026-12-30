@@ -25,10 +25,11 @@ Monitoring and analysis for your Starlink dish and router. DishyWarden collects 
 - **History**: every sample is stored locally in SQLite, so you can look back over hours, days or weeks.
 - **Analysis**: obstruction sky map, alignment guidance, a radar of the Starlink satellites in view and a root-cause diagnosis.
 - **Alerts and notifications**: more than 20 built-in rules plus your own network probes, pushed by email or webhook (Telegram, Feishu, Bark, Home Assistant and others).
-- **Several sites** from one console, over SSH or a remote DishyWarden agent.
+- **Several sites** from one console, over SSH, a remote DishyWarden agent or the cloud relay.
+- **Remote login** (off by default): view your dish from a phone or another computer with an API token or QR code. Works without a public IP address through an end-to-end encrypted relay; other devices can only view, not change settings.
 - **7 languages**: English, Chinese, Japanese, Korean, Vietnamese, French and German.
 
-All data stays on your computer. Nothing is sent anywhere unless you turn on notifications or cloud heartbeat monitoring.
+Your measurements and location are stored on your computer only. By default, DishyWarden sends an encrypted heartbeat to its cloud server (a device ID and IP address, no measurements or location), downloads satellite orbits from CelesTrak and looks for updates on npm. Notifications and remote login stay off until you turn them on.
 
 ## Install
 
@@ -46,6 +47,15 @@ macOS: the program is not signed by Apple; see `README.txt` in the package befor
 npm install -g dishywarden --ignore-scripts
 dishywarden
 ```
+
+**Docker** (Linux, x64 and arm64):
+
+```bash
+docker run -d --name dishywarden --restart unless-stopped --network host \
+  -v dishywarden:/home/node/.config/sl-monitor zleo8759/dishywarden
+```
+
+For Docker Desktop on Windows and macOS, Compose and updates, see the [user manual](docs/DishyWarden-User-Manual.md#34-docker).
 
 Then open <http://localhost:8731>. If the computer is on the Starlink network, data appears within seconds: the dish is found at its standard address `192.168.100.1`.
 

@@ -99,11 +99,16 @@ export function isLoopbackIp(ip: string | undefined | null): boolean {
   return s === '::1' || /^127\.\d+\.\d+\.\d+$/.test(s);
 }
 
-/** The zone of a client address. `extraLan` comes from TRUSTED_NETWORKS. An
- *  address that cannot be parsed is `remote`. */
-export function zoneOf(ip: string | undefined | null, extraLan?: net.BlockList): Zone {
+/** The zone of a client address. `extraLan` comes from TRUSTED_NETWORKS, `local`
+ *  from LOCAL_NETWORKS (auth/local-networks.ts). An address that cannot be
+ *  parsed is `remote`. */
+export function zoneOf(
+  ip: string | undefined | null,
+  extraLan?: net.BlockList,
+  local?: net.BlockList,
+): Zone {
   const s = normalizeIp(ip);
-  if (isLoopbackIp(s)) return 'local';
+  if (isLoopbackIp(s) || (local && contains(local, s))) return 'local';
   if (contains(lanBuiltIn, s) || (extraLan && contains(extraLan, s))) return 'lan';
   return 'remote';
 }

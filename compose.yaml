@@ -1,0 +1,25 @@
+# DishyWarden on a Linux host: docker compose up -d, then http://localhost:8731
+#
+# Host networking, so that the program sees who is calling: this computer may
+# change settings, other devices only view after signing in.
+# Docker Desktop (Windows, macOS): use the commented lines instead of network_mode.
+services:
+  dishywarden:
+    image: zleo8759/dishywarden:latest
+    container_name: dishywarden
+    restart: unless-stopped
+    network_mode: host
+    # ports:
+    #   # Keep 127.0.0.1: LOCAL_NETWORKS gives full control to whoever gets in here.
+    #   - '127.0.0.1:8731:8731'
+    environment:
+      # Time zone for do-not-disturb hours and notification times.
+      TZ: ${TZ:-UTC}
+      # HOST: 0.0.0.0
+      # LOCAL_NETWORKS: gateway,192.168.65.1
+    volumes:
+      - dishywarden:/home/node/.config/sl-monitor
+
+volumes:
+  dishywarden:
+    name: dishywarden
