@@ -17,6 +17,17 @@ Phần mềm giám sát và phân tích cho chảo và bộ định tuyến Star
   </tr>
 </table>
 
+<table>
+  <tr>
+    <th width="72%">Đăng nhập từ xa và mã QR</th>
+    <th width="28%">Đăng nhập trên điện thoại</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/vi/remote-login.png" alt="Đăng nhập từ xa và mã QR"></td>
+    <td><img src="docs/images/vi/sign-in.png" alt="Đăng nhập trên điện thoại"></td>
+  </tr>
+</table>
+
 <sub>Ảnh chụp màn hình dùng dữ liệu mô phỏng.</sub>
 
 ## Tính năng

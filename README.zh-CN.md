@@ -17,6 +17,17 @@ Starlink 天线和路由器的监控与分析软件。DishyWarden 实时采集�
   </tr>
 </table>
 
+<table>
+  <tr>
+    <th width="72%">远程登录与二维码</th>
+    <th width="28%">手机登录页</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/zh/remote-login.png" alt="远程登录与二维码"></td>
+    <td><img src="docs/images/zh/sign-in.png" alt="手机登录页"></td>
+  </tr>
+</table>
+
 <sub>截图使用的是模拟数据。</sub>
 
 ## 功能

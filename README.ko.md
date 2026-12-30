@@ -17,6 +17,17 @@ Starlink 안테나와 라우터를 위한 모니터링·분석 소프트웨어�
   </tr>
 </table>
 
+<table>
+  <tr>
+    <th width="72%">원격 로그인과 QR 코드</th>
+    <th width="28%">휴대폰 로그인 화면</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/ko/remote-login.png" alt="원격 로그인과 QR 코드"></td>
+    <td><img src="docs/images/ko/sign-in.png" alt="휴대폰 로그인 화면"></td>
+  </tr>
+</table>
+
 <sub>스크린샷은 시뮬레이션 데이터입니다.</sub>
 
 ## 기능

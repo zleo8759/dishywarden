@@ -17,6 +17,17 @@ Monitoring and analysis for your Starlink dish and router. DishyWarden collects 
   </tr>
 </table>
 
+<table>
+  <tr>
+    <th width="72%">Remote login with a QR code</th>
+    <th width="28%">Sign-in on a phone</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/en/remote-login.png" alt="Remote login with a QR code"></td>
+    <td><img src="docs/images/en/sign-in.png" alt="Sign-in on a phone"></td>
+  </tr>
+</table>
+
 <sub>Screenshots show simulated data.</sub>
 
 ## Features

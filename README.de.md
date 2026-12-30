@@ -17,6 +17,17 @@
   </tr>
 </table>
 
+<table>
+  <tr>
+    <th width="72%">Fernanmeldung mit QR-Code</th>
+    <th width="28%">Anmeldung auf dem Handy</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/de/remote-login.png" alt="Fernanmeldung mit QR-Code"></td>
+    <td><img src="docs/images/de/sign-in.png" alt="Anmeldung auf dem Handy"></td>
+  </tr>
+</table>
+
 <sub>Die Bildschirmfotos zeigen simulierte Daten.</sub>
 
 ## Funktionen
