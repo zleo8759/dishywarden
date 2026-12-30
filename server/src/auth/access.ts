@@ -8,6 +8,7 @@ import { trustedProxies } from './proxies.js';
 import { relayMetaOf } from '../relay/ingress.js';
 import { SESSION_COOKIE, cookieValue, sessionFor, tokenMatches } from './remote-auth.js';
 import { consoleHolds, noteConsole } from './consoles.js';
+import { localNetworks } from './local-networks.js';
 import { zoneMayLogIn } from './login-zones.js';
 import { apiKeyFor, bearerOf, type ApiKey } from './api-keys.js';
 import type { AuthSessionRow } from '../db/dao.js';
@@ -162,13 +163,14 @@ export function zoneOfConnection(
   isTrustedProxy: (address: string) => boolean,
   extraLan?: net.BlockList,
   socket?: unknown,
+  local?: net.BlockList,
 ): Zone {
   // Through the cloud relay: from outside, always. Decided by the mark
   // relay/ingress.ts puts on the socket, not by any address or header.
   if (socket && relayMetaOf(socket)) return 'remote';
   const fromProxy = !!socketAddress && isTrustedProxy(socketAddress);
   if (fromProxy && !headerValue(forwardedFor)) return 'remote';
-  return zoneOf(clientIpOf(socketAddress, forwardedFor, isTrustedProxy), extraLan);
+  return zoneOf(clientIpOf(socketAddress, forwardedFor, isTrustedProxy), extraLan, local);
 }
 
 /** Is this route path one that must declare its access? */
@@ -191,6 +193,7 @@ export function extraLanNetworks(): net.BlockList {
 export interface InstallOptions {
   creds?: AgentCredentials;
   extraLan?: net.BlockList;
+  local?: net.BlockList;
   isTrustedProxy?: (address: string) => boolean;
   /** Session lookup for a request; defaults to the cookie + database (requestSession). */
   session?: (req: FastifyRequest) => object | null;
@@ -207,6 +210,7 @@ export interface InstallOptions {
 export function installAccessControl(app: FastifyInstance, opts: InstallOptions = {}): void {
   const creds = opts.creds ?? storedCredentials;
   const extraLan = opts.extraLan ?? extraLanNetworks();
+  const local = opts.local ?? localNetworks();
   const isTrustedProxy = opts.isTrustedProxy ?? trustedProxies();
   const onUndeclared =
     opts.onUndeclared ??
@@ -244,6 +248,7 @@ export function installAccessControl(app: FastifyInstance, opts: InstallOptions 
       isTrustedProxy,
       extraLan,
       req.socket,
+      local,
     );
     done();
   });

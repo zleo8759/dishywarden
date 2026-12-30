@@ -1,8 +1,30 @@
 # Project status
 
-> Last updated: 2026-12-25. For the feature list and to-do items, see [README.md](./README.md).
+> Last updated: 2026-12-30. For the feature list and to-do items, see [README.md](./README.md).
 
 ## Recently completed
+
+### "Data security" section in the READMEs (2026-12-30)
+
+- All 7 READMEs: the privacy paragraph became a section of its own: what stays local, what the heartbeat holds, what is sent only when switched on, access from other devices, the relay, what the user has to protect, deleting data.
+- Every statement was checked against the code (`heartbeat/payload.ts`, `heartbeat/contacts.ts`, `paths.ts`, `auth/`, `relay/`). SSH and SMTP passwords and the API token are not encrypted in the database (only the keys of paired sites are), and the section says so.
+- User manual: §1 said nothing is sent by default, and §13.4 described a switch and a server address for heartbeat reporting that no longer exist. Both now match the program.
+
+### Docker image, on Docker Hub (2026-12-30)
+
+- **Requested**: run in Docker, publish as `zleo8759/dishywarden`. `Dockerfile` (Node 22 on Debian 12, user `node`, amd64 and arm64, with ping and traceroute for the probes), `.dockerignore`, `compose.yaml`; manual §3.4 and a short section in the 7 READMEs. The JavaScript in the image is not obfuscated.
+- **Host networking on Linux** is the documented default: requests keep their real address, so the access rules need no change.
+- **Published port** (Docker Desktop): the host's browser arrives from the container gateway and counted as the LAN, so nothing could be set up. New `LOCAL_NETWORKS` (`auth/local-networks.ts`; addresses, CIDRs or `gateway`): these count as this computer. Empty by default, never guessed: it is safe only with the port published on `127.0.0.1`. With it set, the LAN switch is hidden and refused, since listening on the container's loopback would shut everyone out.
+- Containers are install kind `manual`: they report a new version but never update themselves.
+- **Verification**: license, lint, format, typecheck, 387/387 tests. amd64: both modes (local routes 200 from the host; 403 without `LOCAL_NETWORKS` and from a neighbouring container; foreign Host and Origin 403; not reachable on the LAN address with host networking), settings kept after the container is replaced, stop in 1 s, health check, ping and traceroute as `node`, data from the mock dish, settings page in Chromium. arm64 started under QEMU. Not run: Docker Desktop, real arm64 hardware, a real dish.
+- **Published**: `zleo8759/dishywarden` `0.11.2` and `latest` (index `sha256:9e61632c…`, amd64 and arm64, 89 MB each to download), built from commit `4bc143a` (PR #23). It is 0.11.2 plus the Docker changes, so newer than the `v0.11.2` tag. Pulled back without signing in: both start, serve the page and report healthy (arm64 under QEMU).
+
+### READMEs and screenshots brought to 0.11.2 (2026-12-30)
+
+- **READMEs** (7 languages): remote login added to the features, the cloud relay to "Several sites". The privacy paragraph said nothing is sent unless notifications or heartbeat monitoring are on; the heartbeat is always on, so it now names what goes out by default: the encrypted heartbeat (device ID, IP address), satellite orbits from CelesTrak, the update check on npm.
+- **Screenshots**: all 21 in `docs/images/` taken again from the 0.11.2 build (they showed 0.9.1). The demo ran with `run.mjs --serve` in `node:22-bookworm-slim`, with three shooter containers at once.
+- **Limit**: the satellites page shows the bundled ephemeris, 27 days old and in red: CelesTrak refused another download from this address within 2 hours.
+- **Verification**: license headers and `format:check` pass; every page looked at in every language.
 
 ### Release 0.11.2 (2026-12-25)
 

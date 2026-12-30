@@ -25,10 +25,19 @@ Surveillance et analyse de votre antenne et de votre routeur Starlink. DishyWard
 - **Historique** : chaque mesure est enregistrée localement dans SQLite, pour revenir sur des heures, des jours ou des semaines.
 - **Analyse** : carte du ciel des obstructions, aide à l'alignement, radar des satellites Starlink visibles et diagnostic des causes.
 - **Alertes et notifications** : plus de 20 règles intégrées et vos propres sondes réseau, envoyées par e-mail ou webhook (Telegram, Feishu, Bark, Home Assistant et d'autres).
-- **Plusieurs sites** depuis une seule console, via SSH ou un agent DishyWarden distant.
+- **Plusieurs sites** depuis une seule console, via SSH, un agent DishyWarden distant ou le relais cloud.
+- **Connexion à distance** (désactivée par défaut) : consultez votre antenne depuis un téléphone ou un autre ordinateur avec un token API ou un QR code. Aucune adresse IP publique n'est requise grâce à un relais chiffré de bout en bout ; les autres appareils peuvent consulter, mais pas modifier les réglages.
 - **7 langues** : anglais, chinois, japonais, coréen, vietnamien, français et allemand.
 
-Toutes les données restent sur votre ordinateur. Rien n'est envoyé ailleurs, sauf si vous activez les notifications ou la surveillance par heartbeat dans le cloud.
+## Sécurité des données
+
+- **Conservées sur votre ordinateur** : les mesures, l'historique, la position et les réglages se trouvent dans une base SQLite locale. Aucun compte n'est à créer. Sous Linux et macOS, seul votre utilisateur peut lire les fichiers ; sous Windows, ils se trouvent dans votre profil utilisateur.
+- **Envoyé par défaut** : un heartbeat chiffré au serveur cloud de DishyWarden, avec un identifiant d'appareil (un hachage, pas l'identifiant de l'antenne elle-même), un secret d'appareil aléatoire, votre adresse IP publique, l'intervalle d'envoi et la langue de l'interface. Il ne contient ni mesures ni position. DishyWarden télécharge aussi les orbites des satellites depuis CelesTrak et cherche les mises à jour sur npm.
+- **Envoyé seulement si vous l'activez** : les alertes partent vers l'adresse e-mail ou le webhook que vous indiquez, et les sondes réseau contactent les cibles que vous définissez. Si le cloud doit vous prévenir lorsque le site est hors ligne, il reçoit aussi cette adresse e-mail et l'URL du webhook.
+- **L'accès depuis d'autres appareils** est désactivé par défaut. Une fois activé, il exige le token API, ainsi que HTTPS depuis l'extérieur de votre réseau. Les autres appareils peuvent seulement consulter.
+- **Relais cloud** : les échanges sont chiffrés entre votre navigateur et votre ordinateur. La clé du certificat reste sur votre ordinateur, le serveur cloud ne peut donc pas lire vos données.
+- **Ce que vous devez protéger** : les mots de passe SSH et e-mail ainsi que le token API sont enregistrés sans chiffrement dans la base locale ; ne partagez donc ni le dossier de données (`~/.config/sl-monitor`) ni ses sauvegardes. Toute personne pouvant utiliser cet ordinateur peut ouvrir DishyWarden sans se connecter.
+- **Supprimer les données** : choisissez la durée de conservation de l'historique dans les réglages ; `dishywarden uninstall --purge` supprime toutes les données locales.
 
 ## Installation
 
@@ -46,6 +55,15 @@ macOS : le programme n'est pas signé par Apple ; lisez le `README.txt` du paque
 npm install -g dishywarden --ignore-scripts
 dishywarden
 ```
+
+**Docker** (Linux, x64 et arm64) :
+
+```bash
+docker run -d --name dishywarden --restart unless-stopped --network host \
+  -v dishywarden:/home/node/.config/sl-monitor zleo8759/dishywarden
+```
+
+Pour Docker Desktop sous Windows et macOS, Compose et les mises à jour, voir le [manuel d'utilisation](docs/DishyWarden-User-Manual.md#34-docker) (en anglais).
 
 Ouvrez ensuite <http://localhost:8731>. Si l'ordinateur est sur le réseau Starlink, les données apparaissent en quelques secondes : l'antenne est trouvée à son adresse standard `192.168.100.1`.
 

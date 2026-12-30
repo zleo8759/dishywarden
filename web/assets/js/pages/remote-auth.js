@@ -22,6 +22,7 @@ function remoteAuth() {
     accessBusy: false,
     lanLogin: false, // the server listens on the local network (HOST=0.0.0.0)
     lanUrls: [],
+    lanFixed: false, // in a container with a published port: no switch
     rotateDays: 7, // a new token every so many days; 0 = never by itself
     nextRotateAt: null,
     qrOpen: false, // the sign-in link's QR code, on this computer only
@@ -81,6 +82,7 @@ function remoteAuth() {
       this.agentToken = d?.token || null;
       this.lanLogin = !!d?.lan;
       this.lanUrls = d?.lanUrls || [];
+      this.lanFixed = !!d?.lanFixed;
       this.rotateDays = d?.rotateDays ?? 7;
       this.nextRotateAt = d?.nextRotateAt ?? null;
       const tok = this.agentToken || '';

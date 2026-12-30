@@ -25,10 +25,19 @@ Monitoring and analysis for your Starlink dish and router. DishyWarden collects 
 - **History**: every sample is stored locally in SQLite, so you can look back over hours, days or weeks.
 - **Analysis**: obstruction sky map, alignment guidance, a radar of the Starlink satellites in view and a root-cause diagnosis.
 - **Alerts and notifications**: more than 20 built-in rules plus your own network probes, pushed by email or webhook (Telegram, Feishu, Bark, Home Assistant and others).
-- **Several sites** from one console, over SSH or a remote DishyWarden agent.
+- **Several sites** from one console, over SSH, a remote DishyWarden agent or the cloud relay.
+- **Remote login** (off by default): view your dish from a phone or another computer with an API token or QR code. Works without a public IP address through an end-to-end encrypted relay; other devices can only view, not change settings.
 - **7 languages**: English, Chinese, Japanese, Korean, Vietnamese, French and German.
 
-All data stays on your computer. Nothing is sent anywhere unless you turn on notifications or cloud heartbeat monitoring.
+## Data security
+
+- **Kept on your computer**: measurements, history, location and settings are in a local SQLite database. There is no account to create. On Linux and macOS, only your own user can read the files; on Windows, they are in your user profile.
+- **Sent by default**: an encrypted heartbeat to the DishyWarden cloud server, with a device ID (a hash, not the dish's own ID), a random device secret, your public IP address, the reporting interval and the interface language. It contains no measurements and no location. DishyWarden also downloads satellite orbits from CelesTrak and looks for updates on npm.
+- **Sent only if you turn it on**: alerts go to the email address or webhook you enter, and network probes contact the targets you set. If the cloud is to notify you when the site goes offline, it also receives that email address and webhook URL.
+- **Access from other devices** is off by default. Once on, it needs the API token, and HTTPS from outside your network. Other devices can only view.
+- **Cloud relay**: traffic is encrypted between your browser and your computer. The certificate's key stays on your computer, so the cloud server cannot read your data.
+- **What you need to protect**: SSH and email passwords and the API token are stored unencrypted in the local database, so do not share the data folder (`~/.config/sl-monitor`) or its backups. Anyone who can use this computer can open DishyWarden without signing in.
+- **Deleting data**: set how long history is kept in the settings; `dishywarden uninstall --purge` deletes all local data.
 
 ## Install
 
@@ -46,6 +55,15 @@ macOS: the program is not signed by Apple; see `README.txt` in the package befor
 npm install -g dishywarden --ignore-scripts
 dishywarden
 ```
+
+**Docker** (Linux, x64 and arm64):
+
+```bash
+docker run -d --name dishywarden --restart unless-stopped --network host \
+  -v dishywarden:/home/node/.config/sl-monitor zleo8759/dishywarden
+```
+
+For Docker Desktop on Windows and macOS, Compose and updates, see the [user manual](docs/DishyWarden-User-Manual.md#34-docker).
 
 Then open <http://localhost:8731>. If the computer is on the Starlink network, data appears within seconds: the dish is found at its standard address `192.168.100.1`.
 

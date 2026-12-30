@@ -152,6 +152,7 @@ import {
 } from '../auth/token-rotation.js';
 import { audit, revokeAll } from '../auth/remote-auth.js';
 import { recheckConnections } from '../realtime/ws.js';
+import { hasLocalNetworks } from '../auth/local-networks.js';
 import { lanEnabled, lanUrls, setLanEnabled } from '../listen.js';
 import { setRelayEnabled } from '../relay/index.js';
 import { ctxOf } from './auth-routes.js';
@@ -2222,6 +2223,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     token: getAgentToken(),
     lan: lanEnabled(),
     lanUrls: lanUrls(),
+    // A container with a published port: who can reach it is decided there.
+    lanFixed: hasLocalNetworks(),
     rotateDays: rotateDays(),
     nextRotateAt: nextRotation(),
   });

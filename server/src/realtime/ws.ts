@@ -4,6 +4,7 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import type { IncomingMessage, Server } from 'node:http';
 import { checkConnectionOrigin, parseAllowedHosts } from '../auth/request-origin.js';
+import { localNetworks } from '../auth/local-networks.js';
 import { decideAccess, extraLanNetworks, headerValue, zoneOfConnection } from '../auth/access.js';
 import { SESSION_COOKIE, cookieValue, sessionFor } from '../auth/remote-auth.js';
 import { apiKeyFor, bearerOf } from '../auth/api-keys.js';
@@ -75,6 +76,7 @@ export function initWs(server: Server): void {
         isTrustedProxy,
         extraLan,
         req.socket,
+        localNetworks(),
       );
       const ip = clientIpOf(
         req.socket.remoteAddress,

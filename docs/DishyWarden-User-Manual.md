@@ -42,7 +42,7 @@ DishyWarden gives you a complete view of your Starlink connection:
 - **Multi-site** — monitor several dishes from one console.
 - **7 languages** — English, Chinese, Japanese, Korean, Vietnamese, French and German.
 
-All data stays on your computer. Nothing is sent to an outside service unless you turn on email/webhook notifications or cloud heartbeat monitoring.
+Your measurements and location are stored on your computer only. By default, DishyWarden sends an encrypted heartbeat without measurements or location to its cloud server (§13.4), downloads satellite orbits from CelesTrak and looks for updates on npm. Notifications and remote login send data only after you turn them on.
 
 ---
 
@@ -131,6 +131,46 @@ chmod +x install-deps.sh restart.sh
 ```
 
 The script installs dependencies, checks that SQLite loads, builds the service and starts it in the background. Use `restart.sh` / `restart.ps1` / `restart.bat` to restart it later.
+
+### 3.4 Docker
+
+Image: [`zleo8759/dishywarden`](https://hub.docker.com/r/zleo8759/dishywarden), for x64 and arm64. Settings and history are kept in the volume `dishywarden`.
+
+**Linux host**:
+
+```bash
+docker run -d --name dishywarden --restart unless-stopped --network host \
+  -e TZ=Europe/Berlin -v dishywarden:/home/node/.config/sl-monitor zleo8759/dishywarden
+```
+
+Open `http://localhost:8731` on that computer. With host networking everything in this manual applies as it does without Docker: that computer changes settings, other devices sign in and view (§15.1). On a server without a screen, open the page through an SSH tunnel (§15.1).
+
+**Docker Desktop (Windows, macOS)**, or wherever host networking is not wanted:
+
+```bash
+docker run -d --name dishywarden --restart unless-stopped -p 127.0.0.1:8731:8731 \
+  -e HOST=0.0.0.0 -e LOCAL_NETWORKS=gateway,192.168.65.1 \
+  -v dishywarden:/home/node/.config/sl-monitor zleo8759/dishywarden
+```
+
+- `LOCAL_NETWORKS` tells DishyWarden that requests from the container's gateway (`192.168.65.1` in Docker Desktop) come from this computer. Without it, the page can neither be used without signing in nor change settings.
+- **Keep `127.0.0.1:` in front of the port.** Without it, other devices may be taken for this computer and get full control. To view from other devices, use remote login (§15.2); the switch **Sign-in from the local network** is not shown in this mode.
+- If "This action is allowed from this machine only" appears, Docker uses another gateway address: find it with `docker network inspect bridge` and add it to `LOCAL_NETWORKS`.
+
+**Compose**: use [`compose.yaml`](../compose.yaml) from the repository; the lines for Docker Desktop are in it as comments.
+
+**Updating**: a container does not update itself, the page only says that a new version exists. Your data stays in the volume.
+
+```bash
+docker pull zleo8759/dishywarden
+docker rm -f dishywarden     # then the same "docker run" as before
+docker compose pull && docker compose up -d     # with Compose
+```
+
+- **Stop service** on the settings page restarts the container because of `--restart unless-stopped`; use `docker stop dishywarden`. The commands `dishywarden start`, `stop` and `autostart` are not used with Docker.
+- Settings of §16 can be given with `-e`; those win over `config.env` in the volume. `TZ` sets the time zone for do-not-disturb hours.
+- Logs: `docker logs dishywarden`. To delete everything: `docker rm -f dishywarden && docker volume rm dishywarden`.
+- With a folder instead of the volume, the folder must belong to user ID 1000.
 
 ---
 
@@ -488,12 +528,13 @@ Each channel has its own **Enabled** switch and **Minimum severity** (_Follow gl
 
 ### 13.4 Cloud heartbeat monitoring (dead-man switch)
 
-If the whole site loses power or internet, it cannot tell you so itself. With heartbeat reporting, DishyWarden periodically sends an encrypted heartbeat to a heartbeat server; when the heartbeats stop, the server notifies you.
+If the whole site loses power or internet, it cannot tell you so itself. DishyWarden therefore sends an encrypted heartbeat to its cloud server, by default every 60 seconds; when the heartbeats stop, the server can notify you.
+
+**The heartbeat is always on** while a device group is active; there is no switch for it. It carries a device ID (a hash of the dish's own ID), a random device secret and the time. When DishyWarden registers, at the start and when something changes, it also sends the public IP address, the reporting interval and the interface language. Measurements and location are never included. The switch on this card only decides whether the cloud server **notifies** you.
 
 1. Activate a device group first. Nothing is registered until DishyWarden has reached the dish over gRPC: the device ID is derived from the dish's own ID, so the same dish always reports under the same ID. Until then the status shows _Waiting for dish connection_.
-2. Turn on **Enable heartbeat reporting** and enter the **Heartbeat server URL** (must start with `https://`).
-3. Under **Notify through**, the server uses the first recipient of your first enabled email channel (preferring a _Sent by cloud_ email channel) and your first enabled **https** webhook. Edit your push channels to change them.
-4. The switch next to the card title turns offline notifications on or off. It is **off** by default; when off, the server only records that the device is alive.
+2. Turn on the switch next to the card title. It is **off** by default; while it is off, the server only records that the device is alive, and gets no email address or webhook.
+3. Under **Notify through**, the server uses the first recipient of your first enabled email channel (preferring a _Sent by cloud_ email channel) and your first enabled **https** webhook. Edit your push channels to change them. The email address and webhook URL shown are sent to the cloud server.
 
 The status shows _Report OK_, _Report failed_ or _No data yet_.
 
@@ -640,20 +681,21 @@ A central console can collect from a site that has remote login switched on (§1
 
 All settings are optional. To customise, copy `server/.env.example` (included in the package) to `~/.config/sl-monitor/config.env`, edit it, and restart the service.
 
-| Variable                                 | Default                                   | Meaning                                                                                                                                       |
-| ---------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`                                   | `8731`                                    | Web interface port                                                                                                                            |
-| `HOST`                                   | `localhost`                               | Listen address. `0.0.0.0` makes it reachable from other devices on your network; set by the switch **Sign-in from the local network** (§15.1) |
-| `DB_PATH`                                | `~/.config/sl-monitor/data/sl_monitor.db` | Database location (leave unset normally)                                                                                                      |
-| `SAMPLE_INTERVAL_MS`                     | `1000`                                    | Sampling interval in milliseconds                                                                                                             |
-| `GRPC_PROTO_SOURCE`                      | (built-in)                                | Set to `reflection` to read message definitions from the dish instead of the built-in snapshot (useful after new firmware)                    |
-| `SSH_PRIVATE_KEY_PATH`, `SSH_PASSPHRASE` | —                                         | Fallback SSH credentials for SSH groups with blank fields                                                                                     |
-| `SSH_STRICT_HOST_KEY`                    | `skip`                                    | `accept` verifies against `SSH_KNOWN_HOSTS`                                                                                                   |
-| `SSH_CONNECT_TIMEOUT_MS`                 | `10000`                                   | SSH connect timeout                                                                                                                           |
-| `SSH_COMMAND_TIMEOUT_MS`                 | `8000`                                    | SSH command timeout                                                                                                                           |
-| `POSITION_ENABLED`                       | `false`                                   | Experimental position estimation; leave off                                                                                                   |
-| `TRUSTED_NETWORKS`                       | —                                         | Extra address ranges (comma separated, CIDR) treated as your private network; see the security note below                                     |
-| `TRUSTED_PROXIES`                        | —                                         | Reverse proxies (comma separated, CIDR) whose `X-Forwarded-For` header names the real client                                                  |
+| Variable                                 | Default                                   | Meaning                                                                                                                                                            |
+| ---------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PORT`                                   | `8731`                                    | Web interface port                                                                                                                                                 |
+| `HOST`                                   | `localhost`                               | Listen address. `0.0.0.0` makes it reachable from other devices on your network; set by the switch **Sign-in from the local network** (§15.1)                      |
+| `DB_PATH`                                | `~/.config/sl-monitor/data/sl_monitor.db` | Database location (leave unset normally)                                                                                                                           |
+| `SAMPLE_INTERVAL_MS`                     | `1000`                                    | Sampling interval in milliseconds                                                                                                                                  |
+| `GRPC_PROTO_SOURCE`                      | (built-in)                                | Set to `reflection` to read message definitions from the dish instead of the built-in snapshot (useful after new firmware)                                         |
+| `SSH_PRIVATE_KEY_PATH`, `SSH_PASSPHRASE` | —                                         | Fallback SSH credentials for SSH groups with blank fields                                                                                                          |
+| `SSH_STRICT_HOST_KEY`                    | `skip`                                    | `accept` verifies against `SSH_KNOWN_HOSTS`                                                                                                                        |
+| `SSH_CONNECT_TIMEOUT_MS`                 | `10000`                                   | SSH connect timeout                                                                                                                                                |
+| `SSH_COMMAND_TIMEOUT_MS`                 | `8000`                                    | SSH command timeout                                                                                                                                                |
+| `POSITION_ENABLED`                       | `false`                                   | Experimental position estimation; leave off                                                                                                                        |
+| `TRUSTED_NETWORKS`                       | —                                         | Extra address ranges (comma separated, CIDR) treated as your private network; see the security note below                                                          |
+| `LOCAL_NETWORKS`                         | —                                         | Addresses (comma separated, CIDR, or `gateway`) that count as this computer, with full control. Only for a container whose port is published on `127.0.0.1` (§3.4) |
+| `TRUSTED_PROXIES`                        | —                                         | Reverse proxies (comma separated, CIDR) whose `X-Forwarded-For` header names the real client                                                                       |
 
 > **Security:** if you set `HOST=0.0.0.0`, other devices on your network can open the interface; they need remote login switched on and the API token (§15.1) to see anything.
 >

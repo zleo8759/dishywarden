@@ -1,0 +1,20 @@
+# Only what the image is built from (see Dockerfile).
+*
+!package.json
+!package-lock.json
+!COPYING
+!COPYING.LESSER
+!THIRD-PARTY-NOTICES.md
+!scripts/start.mjs
+!scripts/platform.mjs
+!scripts/platform
+!server
+!web
+**/node_modules
+**/dist
+**/.env
+**/*.db
+**/*.db-wal
+**/*.db-shm
+server/data/*
+!server/data/starlink_tle_snapshot.txt
