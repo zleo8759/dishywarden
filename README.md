@@ -29,7 +29,15 @@ Monitoring and analysis for your Starlink dish and router. DishyWarden collects 
 - **Remote login** (off by default): view your dish from a phone or another computer with an API token or QR code. Works without a public IP address through an end-to-end encrypted relay; other devices can only view, not change settings.
 - **7 languages**: English, Chinese, Japanese, Korean, Vietnamese, French and German.
 
-Your measurements and location are stored on your computer only. By default, DishyWarden sends an encrypted heartbeat to its cloud server (a device ID and IP address, no measurements or location), downloads satellite orbits from CelesTrak and looks for updates on npm. Notifications and remote login stay off until you turn them on.
+## Data security
+
+- **Kept on your computer**: measurements, history, location and settings are in a local SQLite database. There is no account to create. On Linux and macOS, only your own user can read the files; on Windows, they are in your user profile.
+- **Sent by default**: an encrypted heartbeat to the DishyWarden cloud server, with a device ID (a hash, not the dish's own ID), a random device secret, your public IP address, the reporting interval and the interface language. It contains no measurements and no location. DishyWarden also downloads satellite orbits from CelesTrak and looks for updates on npm.
+- **Sent only if you turn it on**: alerts go to the email address or webhook you enter, and network probes contact the targets you set. If the cloud is to notify you when the site goes offline, it also receives that email address and webhook URL.
+- **Access from other devices** is off by default. Once on, it needs the API token, and HTTPS from outside your network. Other devices can only view.
+- **Cloud relay**: traffic is encrypted between your browser and your computer. The certificate's key stays on your computer, so the cloud server cannot read your data.
+- **What you need to protect**: SSH and email passwords and the API token are stored unencrypted in the local database, so do not share the data folder (`~/.config/sl-monitor`) or its backups. Anyone who can use this computer can open DishyWarden without signing in.
+- **Deleting data**: set how long history is kept in the settings; `dishywarden uninstall --purge` deletes all local data.
 
 ## Install
 

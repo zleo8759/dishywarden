@@ -4,6 +4,12 @@
 
 ## Recently completed
 
+### "Data security" section in the READMEs (2026-12-30)
+
+- All 7 READMEs: the privacy paragraph became a section of its own: what stays local, what the heartbeat holds, what is sent only when switched on, access from other devices, the relay, what the user has to protect, deleting data.
+- Every statement was checked against the code (`heartbeat/payload.ts`, `heartbeat/contacts.ts`, `paths.ts`, `auth/`, `relay/`). SSH and SMTP passwords and the API token are not encrypted in the database (only the keys of paired sites are), and the section says so.
+- User manual: §1 said nothing is sent by default, and §13.4 described a switch and a server address for heartbeat reporting that no longer exist. Both now match the program.
+
 ### Docker image, on Docker Hub (2026-12-30)
 
 - **Requested**: run in Docker, publish as `zleo8759/dishywarden`. `Dockerfile` (Node 22 on Debian 12, user `node`, amd64 and arm64, with ping and traceroute for the probes), `.dockerignore`, `compose.yaml`; manual §3.4 and a short section in the 7 READMEs. The JavaScript in the image is not obfuscated.
@@ -18,7 +24,6 @@
 - **READMEs** (7 languages): remote login added to the features, the cloud relay to "Several sites". The privacy paragraph said nothing is sent unless notifications or heartbeat monitoring are on; the heartbeat is always on, so it now names what goes out by default: the encrypted heartbeat (device ID, IP address), satellite orbits from CelesTrak, the update check on npm.
 - **Screenshots**: all 21 in `docs/images/` taken again from the 0.11.2 build (they showed 0.9.1). The demo ran with `run.mjs --serve` in `node:22-bookworm-slim`, with three shooter containers at once.
 - **Limit**: the satellites page shows the bundled ephemeris, 27 days old and in red: CelesTrak refused another download from this address within 2 hours.
-- **Still open**: §1 and §13.4 of the user manual have the old statements (nothing sent by default; a switch for heartbeat reporting).
 - **Verification**: license headers and `format:check` pass; every page looked at in every language.
 
 ### Release 0.11.2 (2026-12-25)

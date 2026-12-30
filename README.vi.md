@@ -29,7 +29,15 @@ Phần mềm giám sát và phân tích cho chảo và bộ định tuyến Star
 - **Đăng nhập từ xa** (mặc định tắt): xem trạng thái chảo từ điện thoại hoặc máy tính khác bằng token API hoặc mã QR. Không cần IP công khai nhờ kết nối chuyển tiếp được mã hóa đầu cuối; các thiết bị khác chỉ xem được, không đổi được cài đặt.
 - **7 ngôn ngữ**: tiếng Anh, tiếng Trung, tiếng Nhật, tiếng Hàn, tiếng Việt, tiếng Pháp và tiếng Đức.
 
-Dữ liệu đo và vị trí chỉ được lưu trên máy tính của bạn. Theo mặc định, DishyWarden gửi heartbeat được mã hóa đến máy chủ đám mây của mình (gồm ID thiết bị và địa chỉ IP, không có dữ liệu đo hay vị trí), tải dữ liệu quỹ đạo vệ tinh từ CelesTrak và kiểm tra bản cập nhật trên npm. Thông báo và đăng nhập từ xa luôn tắt cho đến khi bạn bật.
+## Bảo mật dữ liệu
+
+- **Lưu trên máy tính của bạn**: dữ liệu đo, lịch sử, vị trí và cài đặt nằm trong cơ sở dữ liệu SQLite cục bộ. Không cần tạo tài khoản. Trên Linux và macOS, chỉ người dùng của bạn đọc được các tệp này; trên Windows, chúng nằm trong thư mục người dùng của bạn.
+- **Được gửi theo mặc định**: heartbeat được mã hóa đến máy chủ đám mây của DishyWarden, gồm ID thiết bị (một mã băm, không phải ID của chính chảo), khóa bí mật ngẫu nhiên của thiết bị, địa chỉ IP công khai, chu kỳ gửi và ngôn ngữ giao diện. Heartbeat không chứa dữ liệu đo hay vị trí. DishyWarden cũng tải dữ liệu quỹ đạo vệ tinh từ CelesTrak và kiểm tra bản cập nhật trên npm.
+- **Chỉ gửi khi bạn bật**: cảnh báo được gửi đến địa chỉ email hoặc webhook bạn nhập, còn các đầu dò mạng kết nối tới những đích bạn đặt. Nếu bạn muốn đám mây thông báo khi địa điểm mất kết nối, máy chủ đám mây cũng nhận địa chỉ email và URL webhook đó.
+- **Truy cập từ thiết bị khác** mặc định tắt. Khi bật, cần có token API, và phải dùng HTTPS nếu truy cập từ ngoài mạng của bạn. Các thiết bị khác chỉ xem được.
+- **Chuyển tiếp qua đám mây**: dữ liệu được mã hóa giữa trình duyệt và máy tính của bạn. Khóa của chứng chỉ chỉ nằm trên máy tính của bạn, nên máy chủ đám mây không đọc được dữ liệu.
+- **Những gì bạn cần tự bảo vệ**: mật khẩu SSH, mật khẩu email và token API được lưu không mã hóa trong cơ sở dữ liệu cục bộ, vì vậy đừng chia sẻ thư mục dữ liệu (`~/.config/sl-monitor`) hoặc các bản sao lưu của nó. Ai dùng được máy tính này đều mở được DishyWarden mà không cần đăng nhập.
+- **Xóa dữ liệu**: chọn thời gian lưu lịch sử trong phần cài đặt; `dishywarden uninstall --purge` xóa toàn bộ dữ liệu cục bộ.
 
 ## Cài đặt
 

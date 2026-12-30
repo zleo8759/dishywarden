@@ -29,7 +29,15 @@
 - **Fernanmeldung** (standardmäßig aus): Sehen Sie Ihre Antenne per API-Token oder QR-Code auf dem Handy oder einem anderen Computer. Dank eines Ende-zu-Ende-verschlüsselten Relays ist keine öffentliche IP-Adresse nötig; andere Geräte können nur ansehen, keine Einstellungen ändern.
 - **7 Sprachen**: Englisch, Chinesisch, Japanisch, Koreanisch, Vietnamesisch, Französisch und Deutsch.
 
-Ihre Messwerte und Ihr Standort werden nur auf Ihrem Computer gespeichert. Standardmäßig sendet DishyWarden einen verschlüsselten Heartbeat an seinen Cloud-Server (Geräte-ID und IP-Adresse, keine Messwerte und kein Standort), lädt Satellitenbahnen von CelesTrak herunter und sucht auf npm nach Updates. Benachrichtigungen und Fernanmeldung bleiben aus, bis Sie sie einschalten.
+## Datensicherheit
+
+- **Auf Ihrem Computer gespeichert**: Messwerte, Verlauf, Standort und Einstellungen liegen in einer lokalen SQLite-Datenbank. Ein Konto ist nicht nötig. Unter Linux und macOS kann nur Ihr eigener Benutzer die Dateien lesen; unter Windows liegen sie in Ihrem Benutzerprofil.
+- **Standardmäßig gesendet**: ein verschlüsselter Heartbeat an den Cloud-Server von DishyWarden mit einer Geräte-ID (ein Hash, nicht die ID der Antenne selbst), einem zufälligen Geräteschlüssel, Ihrer öffentlichen IP-Adresse, dem Sendeintervall und der Sprache der Oberfläche. Er enthält keine Messwerte und keinen Standort. Außerdem lädt DishyWarden Satellitenbahnen von CelesTrak herunter und sucht auf npm nach Updates.
+- **Nur gesendet, wenn Sie es einschalten**: Warnungen gehen an die E-Mail-Adresse oder den Webhook, den Sie eintragen, und Netzwerkproben kontaktieren die von Ihnen festgelegten Ziele. Soll die Cloud Sie benachrichtigen, wenn der Standort offline ist, erhält sie auch diese E-Mail-Adresse und die Webhook-URL.
+- **Zugriff von anderen Geräten** ist standardmäßig aus. Eingeschaltet erfordert er das API-Token und von außerhalb Ihres Netzwerks HTTPS. Andere Geräte können nur ansehen.
+- **Cloud-Relay**: Die Verbindung ist zwischen Ihrem Browser und Ihrem Computer verschlüsselt. Der Schlüssel des Zertifikats bleibt auf Ihrem Computer, daher kann der Cloud-Server Ihre Daten nicht lesen.
+- **Was Sie selbst schützen müssen**: SSH- und E-Mail-Passwörter sowie das API-Token liegen unverschlüsselt in der lokalen Datenbank. Geben Sie den Datenordner (`~/.config/sl-monitor`) und Sicherungskopien davon nicht weiter. Wer diesen Computer benutzen kann, kann DishyWarden ohne Anmeldung öffnen.
+- **Daten löschen**: Wie lange der Verlauf aufbewahrt wird, legen Sie in den Einstellungen fest; `dishywarden uninstall --purge` löscht alle lokalen Daten.
 
 ## Installation
 

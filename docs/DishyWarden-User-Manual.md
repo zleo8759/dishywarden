@@ -42,7 +42,7 @@ DishyWarden gives you a complete view of your Starlink connection:
 - **Multi-site** — monitor several dishes from one console.
 - **7 languages** — English, Chinese, Japanese, Korean, Vietnamese, French and German.
 
-All data stays on your computer. Nothing is sent to an outside service unless you turn on email/webhook notifications or cloud heartbeat monitoring.
+Your measurements and location are stored on your computer only. By default, DishyWarden sends an encrypted heartbeat without measurements or location to its cloud server (§13.4), downloads satellite orbits from CelesTrak and looks for updates on npm. Notifications and remote login send data only after you turn them on.
 
 ---
 
@@ -528,12 +528,13 @@ Each channel has its own **Enabled** switch and **Minimum severity** (_Follow gl
 
 ### 13.4 Cloud heartbeat monitoring (dead-man switch)
 
-If the whole site loses power or internet, it cannot tell you so itself. With heartbeat reporting, DishyWarden periodically sends an encrypted heartbeat to a heartbeat server; when the heartbeats stop, the server notifies you.
+If the whole site loses power or internet, it cannot tell you so itself. DishyWarden therefore sends an encrypted heartbeat to its cloud server, by default every 60 seconds; when the heartbeats stop, the server can notify you.
+
+**The heartbeat is always on** while a device group is active; there is no switch for it. It carries a device ID (a hash of the dish's own ID), a random device secret and the time. When DishyWarden registers, at the start and when something changes, it also sends the public IP address, the reporting interval and the interface language. Measurements and location are never included. The switch on this card only decides whether the cloud server **notifies** you.
 
 1. Activate a device group first. Nothing is registered until DishyWarden has reached the dish over gRPC: the device ID is derived from the dish's own ID, so the same dish always reports under the same ID. Until then the status shows _Waiting for dish connection_.
-2. Turn on **Enable heartbeat reporting** and enter the **Heartbeat server URL** (must start with `https://`).
-3. Under **Notify through**, the server uses the first recipient of your first enabled email channel (preferring a _Sent by cloud_ email channel) and your first enabled **https** webhook. Edit your push channels to change them.
-4. The switch next to the card title turns offline notifications on or off. It is **off** by default; when off, the server only records that the device is alive.
+2. Turn on the switch next to the card title. It is **off** by default; while it is off, the server only records that the device is alive, and gets no email address or webhook.
+3. Under **Notify through**, the server uses the first recipient of your first enabled email channel (preferring a _Sent by cloud_ email channel) and your first enabled **https** webhook. Edit your push channels to change them. The email address and webhook URL shown are sent to the cloud server.
 
 The status shows _Report OK_, _Report failed_ or _No data yet_.
 
