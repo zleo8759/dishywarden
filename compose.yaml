@@ -5,7 +5,7 @@
 # Docker Desktop (Windows, macOS): use the commented lines instead of network_mode.
 services:
   dishywarden:
-    image: zleo8759/dishywarden:latest
+    image: dishywarden/dishywarden:latest
     container_name: dishywarden
     restart: unless-stopped
     network_mode: host

@@ -134,13 +134,13 @@ The script installs dependencies, checks that SQLite loads, builds the service a
 
 ### 3.4 Docker
 
-Image: [`zleo8759/dishywarden`](https://hub.docker.com/r/zleo8759/dishywarden), for x64 and arm64. Settings and history are kept in the volume `dishywarden`.
+Image: [`dishywarden/dishywarden`](https://hub.docker.com/r/dishywarden/dishywarden), for x64 and arm64. Settings and history are kept in the volume `dishywarden`.
 
 **Linux host**:
 
 ```bash
 docker run -d --name dishywarden --restart unless-stopped --network host \
-  -e TZ=Europe/Berlin -v dishywarden:/home/node/.config/sl-monitor zleo8759/dishywarden
+  -e TZ=Europe/Berlin -v dishywarden:/home/node/.config/sl-monitor dishywarden/dishywarden
 ```
 
 Open `http://localhost:8731` on that computer. With host networking everything in this manual applies as it does without Docker: that computer changes settings, other devices sign in and view (§15.1). On a server without a screen, open the page through an SSH tunnel (§15.1).
@@ -150,7 +150,7 @@ Open `http://localhost:8731` on that computer. With host networking everything i
 ```bash
 docker run -d --name dishywarden --restart unless-stopped -p 127.0.0.1:8731:8731 \
   -e HOST=0.0.0.0 -e LOCAL_NETWORKS=gateway,192.168.65.1 \
-  -v dishywarden:/home/node/.config/sl-monitor zleo8759/dishywarden
+  -v dishywarden:/home/node/.config/sl-monitor dishywarden/dishywarden
 ```
 
 - `LOCAL_NETWORKS` tells DishyWarden that requests from the container's gateway (`192.168.65.1` in Docker Desktop) come from this computer. Without it, the page can neither be used without signing in nor change settings.
@@ -162,7 +162,7 @@ docker run -d --name dishywarden --restart unless-stopped -p 127.0.0.1:8731:8731
 **Updating**: a container does not update itself, the page only says that a new version exists. Your data stays in the volume.
 
 ```bash
-docker pull zleo8759/dishywarden
+docker pull dishywarden/dishywarden
 docker rm -f dishywarden     # then the same "docker run" as before
 docker compose pull && docker compose up -d     # with Compose
 ```

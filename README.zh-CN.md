@@ -71,7 +71,7 @@ dishywarden
 
 ```bash
 docker run -d --name dishywarden --restart unless-stopped --network host \
-  -v dishywarden:/home/node/.config/sl-monitor zleo8759/dishywarden
+  -v dishywarden:/home/node/.config/sl-monitor dishywarden/dishywarden
 ```
 
 Windows 和 macOS 上的 Docker Desktop、Compose 以及更新方法，见[用户手册](docs/DishyWarden-User-Manual.md#34-docker)（英文）。
