@@ -1,8 +1,13 @@
 # Project status
 
-> Last updated: 2026-12-30. For the feature list and to-do items, see [README.md](./README.md).
+> Last updated: 2026-12-31. For the feature list and to-do items, see [README.md](./README.md).
 
 ## Recently completed
+
+### Docker image renamed to `dishywarden/dishywarden` (2026-12-31)
+
+- The image now lives under the Docker Hub account `dishywarden`. `0.11.2` and `latest` were copied, not rebuilt: same index `sha256:9e61632c…`, amd64 and arm64.
+- READMEs (7), manual §3.4, `compose.yaml` and `CLAUDE.md` use the new name. The old `zleo8759/dishywarden` still exists but gets no new versions. The GitHub repository keeps its address.
 
 ### Screenshots of remote login and QR sign-in (2026-12-30)
 
